@@ -402,7 +402,7 @@
     if (file.size > 25 * 1024 * 1024) throw new Error('That file is too large (limit 25 MB).');
     var isPdf = /pdf/i.test(file.type) || /\.pdf$/i.test(file.name);
     if (isPdf) { if (file.size > 8 * 1024 * 1024) throw new Error('That PDF is over 8 MB. Please use a smaller file or a photo.'); return { bytes: new Uint8Array(await file.arrayBuffer()), mime: 'application/pdf', ext: 'pdf' }; }
-    try { var j = await L.toJpeg(file, 1600, 0.8); return { bytes: j.bytes, mime: 'image/jpeg', ext: 'jpg' }; }
+    try { var j = await L.toJpeg(file, 1400, 0.75); return { bytes: j.bytes, mime: 'image/jpeg', ext: 'jpg' }; }
     catch (x) { throw new Error('This image could not be opened. Please use a JPG or PNG photo, or a PDF.'); }
   }
   window.accPick = async function (k, input) {
@@ -411,11 +411,14 @@
       draft.busy = k; drawSlots();
       var r = await readFileBytes(file), g = GROUPS[draft.group], slot = g.docs.filter(function (d) { return d.k === k; })[0];
       var b64 = L.bytesToB64(r.bytes);
+      if (S.claudeReady && !draft.readDone && (k === 'receipt' || k === 'statement') && r.mime === 'image/jpeg') {   // read it at the same time as it uploads, from a small copy
+        draft.readDone = true;
+        L.toJpeg(file, 1000, 0.7).then(function (sm) { readReceipt(L.bytesToB64(sm.bytes), 'image/jpeg'); }).catch(function () { readReceipt(b64, r.mime); });
+      }
       var j = await post('uploadFile', { name: L.safeName(draft.group + '_' + k + '_' + (file.name || 'file').replace(/\.[^.]+$/, '')) + '.' + r.ext, mime: r.mime, kind: k, b64: b64 });
       var rec = j.result; rec.kind = k; cache[rec.id] = { bytes: r.bytes, mime: r.mime, name: rec.name };
       var old = draft.files[k]; if (old) dropFile(old);
       draft.files[k] = rec; draft.uploaded.push(rec.id); draft.busy = null; drawSlots();
-      if (S.claudeReady && !draft.readDone && (k === 'receipt' || k === 'statement')) { draft.readDone = true; readReceipt(b64, r.mime); }
     } catch (x) { draft.busy = null; drawSlots(); toast(x.message || String(x), true); }
   };
   function dropFile(f) { var i = draft.uploaded.indexOf(f.id); if (i >= 0) { draft.uploaded.splice(i, 1); post('discardFile', { id: f.id }).catch(function () {}); } }
