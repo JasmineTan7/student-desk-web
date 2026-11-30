@@ -1,0 +1,190 @@
+/* Student Desk v38: 24-hour time boxes, Available timings, default alarm settings, Android alarm sound.
+   Loaded after planner2.js. */
+(function () {
+  'use strict';
+  function $(i) { return document.getElementById(i); }
+
+  /* ---------- 24-hour time boxes (browsers show 12-hour clocks for type="time", so they become HH:MM boxes) ---------- */
+  function fix24(el) {
+    if (el.__t24) return; el.__t24 = 1;
+    var v = el.value; el.type = 'text'; el.value = v;
+    el.setAttribute('inputmode', 'numeric'); el.setAttribute('maxlength', '5'); el.setAttribute('placeholder', 'HH:MM'); el.setAttribute('autocomplete', 'off');
+    el.style.width = el.style.width || '96px'; el.style.textAlign = 'center';
+  }
+  function scan(root) { (root || document).querySelectorAll('input[type="time"]').forEach(fix24); }
+  new MutationObserver(function (ms) { ms.forEach(function (m) { m.addedNodes.forEach(function (n) { if (n.nodeType === 1) { if (n.matches && n.matches('input[type="time"]')) fix24(n); else if (n.querySelectorAll) scan(n); } }); }); }).observe(document.documentElement, { childList: true, subtree: true });
+  document.addEventListener('input', function (e) {
+    var el = e.target; if (!el || !el.__t24 || e.inputType === 'deleteContentBackward') return;
+    var d = el.value.replace(/\D/g, '').slice(0, 4); el.value = d.length > 2 ? d.slice(0, 2) + ':' + d.slice(2) : (d.length === 2 ? d + ':' : d);
+  });
+  document.addEventListener('change', function (e) {   // capture phase: tidy the value before the page's own handler reads it
+    var el = e.target; if (!el || !el.__t24) return;
+    var d = el.value.replace(/\D/g, ''); if (!d) { el.value = ''; return; }
+    var h, m; if (d.length <= 2) { h = +d; m = 0; } else if (d.length === 3) { h = +d.slice(0, 1); m = +d.slice(1); } else { h = +d.slice(0, 2); m = +d.slice(2); }
+    if (h > 23) h = 23; if (m > 59) m = 59; el.value = ('0' + h).slice(-2) + ':' + ('0' + m).slice(-2);
+  }, true);
+  scan();
+
+  /* ---------- Personal Holiday: planner alarms stay quiet from the first day to the last day, and ring again the next day ---------- */
+  var _plannerOn = window.plannerOn;
+  if (typeof _plannerOn === 'function') window.plannerOn = function (p) {
+    var d = String(p && p.date || '');
+    if ((S.plans || []).some(function (x) { return x.category === 'phol' && x.date <= d && (x.endDate && x.endDate >= x.date ? x.endDate : x.date) >= d; })) return false;
+    return _plannerOn(p);
+  };
+  var _alarmTag = window.alarmTag;
+  if (typeof _alarmTag === 'function') window.alarmTag = function (p) {
+    if (p && p.alarm === 'd') { var d = (window.alarmDefs ? alarmDefs() : {})[p.category]; return _alarmTag(Object.assign({}, p, { alarm: d && d.on ? 1 : '' })); }
+    return _alarmTag(p);
+  };
+
+  /* ---------- Available timings (pop-up) ---------- */
+  function t2m(t) { var a = String(t || '0:0').split(':'); return (+a[0] || 0) * 60 + (+a[1] || 0); }
+  function m2t(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+  function prefs() { var o = { from: '07:00', to: '22:00', min: 60 }; try { Object.assign(o, JSON.parse(localStorage.getItem('sd_avail') || '{}')); } catch (e) {} return o; }
+  function locOf(sid) { var s = (S.students || []).find(function (x) { return x.id === sid; }); return s && s.location ? s.location : ''; }
+  function freeSlots(iso, pf) {
+    var evs = dayEvents(iso), a0 = t2m(pf.from), a1 = t2m(pf.to);
+    if (evs.some(function (e) { return e.category === 'phol'; })) return { off: 'Personal holiday' };
+    var busy = [];
+    evs.forEach(function (e) {
+      if (e.category === 'phol' || e.category === 'shol' || e.category === 'wake' || e.holiday) return;
+      if (!e.time) return;
+      var st = t2m(e.time), en = e.endTime ? t2m(e.endTime) : st + 60; if (en <= st) en = st + 60;
+      busy.push({ s: st, e: en, sid: e.sid && e.kind !== 'commute' ? e.sid : (e.kind === 'commute' ? e.sid : ''), kind: e.kind || e.category });
+    });
+    busy.sort(function (x, y) { return x.s - y.s; });
+    var merged = []; busy.forEach(function (b) { var l = merged[merged.length - 1]; if (l && b.s <= l.e) { l.e = Math.max(l.e, b.e); if (b.sid && b.kind !== 'commute') l.sid = b.sid; if (b.sid) l.sidAny = b.sid; } else merged.push({ s: b.s, e: b.e, sid: b.kind === 'commute' ? '' : b.sid, sidAny: b.sid }); });
+    var out = [], cur = a0;
+    function push(x, y, prev, next) {
+      if (y - x < pf.min) return;
+      var pl = prev && prev.sid ? locOf(prev.sid) : '', nl = next ? locOf(next.sidAny || next.sid) : '';
+      var where = pl && nl ? (pl === nl ? pl : pl + ' → ' + nl) : pl ? 'after ' + pl : nl ? 'before ' + nl : 'no classes';
+      out.push({ s: x, e: y, where: where });
+    }
+    var prev = null;
+    merged.forEach(function (b) { if (b.e <= a0) { prev = b; return; } if (b.s >= a1) return; push(cur, Math.min(b.s, a1), prev, b); cur = Math.max(cur, b.e); prev = b; });
+    if (cur < a1) push(cur, a1, prev, null);
+    return { slots: out };
+  }
+  window.availTimes = function () {
+    var pf = prefs(), ws = wkStart(ui.pd), html = '';
+    var head = '<div class="row2" style="margin-bottom:6px"><div><label>From</label><input type="time" id="avF" value="' + pf.from + '" onchange="availSave()"></div><div><label>To</label><input type="time" id="avT" value="' + pf.to + '" onchange="availSave()"></div></div>'
+      + '<div style="margin-bottom:10px"><label>Shortest gap to list</label><select id="avM" onchange="availSave()">' + [30, 45, 60, 90, 120].map(function (m) { return '<option value="' + m + '"' + (pf.min === m ? ' selected' : '') + '>' + m + ' minutes</option>'; }).join('') + '</select></div>';
+    for (var i = 0; i < 7; i++) {
+      var iso = addD(ws, i), r = freeSlots(iso, pf);
+      html += '<div style="margin-top:12px"><div style="font-weight:700;color:var(--tx)">' + FULLDAY[dowOf(iso)] + ' ' + dmy(iso) + '</div>';
+      if (r.off) html += '<div class="sub">' + r.off + '</div>';
+      else if (!r.slots.length) html += '<div class="sub">No free time</div>';
+      else html += r.slots.map(function (x) { return '<div style="padding:3px 0"><span class="mono">' + m2t(x.s) + '–' + m2t(x.e) + '</span>, ' + esc(x.where) + '</div>'; }).join('');
+      html += '</div>';
+    }
+    openDrawer('Available timings: ' + dmy(ws) + ' – ' + dmy(addD(ws, 6)), head + '<div class="hint">Free gaps after your classes, commute and events. The place shows where you will be just before and after the gap.</div>' + html, '<button class="btn pri" onclick="closeDrawer()">Close</button>');
+  };
+  window.availSave = function () { try { localStorage.setItem('sd_avail', JSON.stringify({ from: $('avF').value || '07:00', to: $('avT').value || '22:00', min: +$('avM').value || 60 })); } catch (e) {} availTimes(); };
+  var _planner = PAGES.planner;
+  PAGES.planner = function () { return _planner().replace('<button class="btn pri" onclick="planForm(', '<button class="btn" onclick="availTimes()">Available timings</button><button class="btn pri" onclick="planForm('); };
+
+  /* ---------- Settings: default alarm settings + (Android) alarm sound ---------- */
+  var _settings = PAGES.settings;
+  PAGES.settings = function () {
+    var D = window.alarmDefs ? alarmDefs() : {}, L = window.ALARM_LBL || {};
+    var rows = Object.keys(L).map(function (k) {
+      var ths = (TH_BY_CAT[k] || []), thSel = ths.length ? '<label style="font-size:12px;color:var(--mut)">Alarm screen</label><select id="adTh_' + k + '"><option value="std"' + (D[k].theme === 'std' ? ' selected' : '') + '>Standard alarm</option>' + ths.map(function (t) { return '<option value="' + t + '"' + (D[k].theme === t ? ' selected' : '') + '>' + TH_NAMES[t] + '</option>'; }).join('') + '</select>' : '';
+      return '<div style="display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--bd)"><label class="chk"><input type="checkbox" id="adOn_' + k + '"' + (D[k].on ? ' checked' : '') + '> <b>' + L[k] + '</b>: ring an alarm</label>'
+        + '<input id="adNm_' + k + '" value="' + esc(D[k].name) + '" aria-label="Alarm name for ' + L[k] + '">' + thSel + '</div>';
+    }).join('');
+    var card = '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:4px"><strong>Default alarm settings</strong>'
+      + '<div class="hint">One default per category. Any event can use its category default or its own custom alarm. In names, <b>{student}</b>, <b>{classtime}</b> (class start), <b>{time}</b> and <b>{title}</b> are filled in automatically.</div>' + rows
+      + '<div style="padding:10px 0;border-top:1px solid var(--bd);display:grid;gap:8px"><b>Themed alarm screens</b>'
+      + '<label class="chk"><input type="checkbox" id="adWx"' + (thWeatherOn() ? ' checked' : '') + ' onchange="thAskLoc(this)"> Use my location to show the weather on my commute alarm</label>'
+      + '<div class="hint">Only the weather is looked up (Open-Meteo). Your location is not stored or sent anywhere else. It is asked for only here.</div>'
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap">' + ['lakeside', 'luggage', 'travel', 'commute'].map(function (t) { return '<label style="font-size:12px;color:var(--mut)">' + TH_NAMES[t] + ' snooze (min)<input id="adSz_' + t + '" type="number" min="1" max="30" value="' + thSnz(t) + '" style="width:90px"></label>'; }).join('') + '</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + ['lakeside', 'luggage', 'travel', 'commute'].map(function (t) { return '<button class="btn" onclick="thPreview(\'' + t + '\')">Preview ' + TH_NAMES[t] + '</button>'; }).join('') + '</div></div>'
+      + '<div style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" onclick="saveAlarmDefs()">Save defaults</button><button class="btn" onclick="resetAlarmDefs()">Reset to original</button></div></div>';
+    return _settings() + card + toneCard();
+  };
+  window.saveAlarmDefs = function () {
+    var o = {}; Object.keys(window.ALARM_LBL).forEach(function (k) { o[k] = { on: $('adOn_' + k).checked, name: $('adNm_' + k).value.trim() || ALARM_DEF[k].name, theme: $('adTh_' + k) ? $('adTh_' + k).value : 'std' }; });
+    o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
+    var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); toast('Default alarm settings saved'); render();
+  };
+  window.resetAlarmDefs = function () { S.settings = S.settings || {}; S.settings.alarmDefaults = ''; op('saveSettings', { alarmDefaults: '' }); stash(); toast('Defaults restored'); render(); };
+
+  function ti() { try { return JSON.parse(AndroidAlarm.toneInfo()); } catch (e) { return null; } }
+  function mmss(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+  function parseMs(v) { var a = String(v || '').split(':'); return a.length === 2 ? (+a[0] || 0) * 60 + (+a[1] || 0) : (+a[0] || 0); }
+  function toneCard() {
+    if (!window.AndroidAlarm || !AndroidAlarm.toneInfo) return '';
+    var t = ti() || {};
+    return '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Alarm sound</strong>'
+      + '<div class="sub">Now: <b>' + esc(t.name || 'Phone default alarm sound') + '</b>' + (t.name && t.end > 0 ? ' · ' + mmss(t.start) + ' to ' + mmss(t.end) : t.name ? ' · whole song' : '') + '</div>'
+      + '<div class="tb"><button class="btn pri" onclick="pickTone()">Choose a song from my phone</button>' + (t.name ? '<button class="btn" onclick="toneReset()">Use default sound</button>' : '') + '</div>'
+      + (t.name ? '<div><label class="chk"><input type="radio" name="tmode" value="all"' + (t.end > 0 ? '' : ' checked') + ' onchange="toneMode()"> Play the whole song</label><label class="chk" style="margin-top:6px"><input type="radio" name="tmode" value="part"' + (t.end > 0 ? ' checked' : '') + ' onchange="toneMode()"> Play only a section</label></div>'
+        + '<div class="row2" id="toneSec" style="' + (t.end > 0 ? '' : 'display:none') + '"><div><label>From (m:ss)</label><input id="tnS" value="' + mmss(t.start) + '" inputmode="numeric"></div><div><label>To (m:ss)</label><input id="tnE" value="' + mmss(t.end > 0 ? t.end : (t.len || 30)) + '" inputmode="numeric"></div></div>'
+        + '<div class="hint">Song length: ' + mmss(t.len || 0) + '. The section repeats until the alarm is snoozed or dismissed.</div>'
+        + '<div class="tb"><button class="btn" onclick="toneSave()">Save</button><button class="btn" onclick="tonePlay()">Preview</button><button class="btn" onclick="AndroidAlarm.stopTone()">Stop</button></div>' : '') + '</div>';
+  }
+  window.pickTone = function () { AndroidAlarm.pickTone(); var n = 0, h = setInterval(function () { var t = ti(); if ((t && t.pending === false && t.name) || ++n > 120) { clearInterval(h); render(); } }, 1000); };
+  window.toneMode = function () { var part = document.querySelector('input[name=tmode]:checked').value === 'part'; $('toneSec').style.display = part ? '' : 'none'; };
+  window.toneSave = function () {
+    var part = document.querySelector('input[name=tmode]:checked').value === 'part', st = part ? parseMs($('tnS').value) : 0, en = part ? parseMs($('tnE').value) : 0;
+    if (part && !(en > st)) { toast('The end must be after the start.', true); return; }
+    AndroidAlarm.setToneRange(st, en); toast('Alarm sound saved'); render();
+  };
+  window.tonePlay = function () { toneSave(); AndroidAlarm.previewTone(); };
+  window.toneReset = function () { AndroidAlarm.resetTone(); toast('Using the phone default sound'); render(); };
+
+  if (typeof render === 'function' && typeof ui !== 'undefined') render();
+
+  /* ---------- Themed alarm screens: picker, boarding pass, photo, preview ---------- */
+  var PASS = [['airline', 'Airline', 'Holiday Airlines'], ['fromCity', 'From city', 'Home'], ['fromCode', 'From code', 'HME'], ['toCity', 'To city', 'Holiday'], ['toCode', 'To code', 'HOL'], ['flight', 'Flight', 'HD 600'], ['gate', 'Gate', 'A1'], ['boarding', 'Boarding time (24-hour)', '06:00'], ['seat', 'Seat', 'WINDOW'], ['passenger', 'Passenger', 'YOU'], ['date', 'Date', 'TODAY']];
+  window.thAskLoc = function (el) { if (el.checked && window.AndroidAlarm && AndroidAlarm.askLocation) { try { AndroidAlarm.askLocation(); } catch (e) {} } };
+  window.thDraw = function () {
+    var box = $('pThBox'); if (!box) return; var c = $('pC').value, opts = TH_BY_CAT[c] || [];
+    if (!opts.length || c === 'phol' || c === 'shol') { box.innerHTML = ''; return; }
+    var E = window._thEdit || { theme: 'd', data: {} }, d = alarmDefs()[c] || {}, t = E.theme || 'd';
+    var h = '<label>Alarm screen</label><select id="pTh" onchange="thSel()"><option value="d"' + (t === 'd' ? ' selected' : '') + '>Default for this category (' + TH_NAMES[d.theme || 'std'] + ')</option><option value="std"' + (t === 'std' ? ' selected' : '') + '>Standard alarm</option>'
+      + opts.map(function (o) { return '<option value="' + o + '"' + (t === o ? ' selected' : '') + '>' + TH_NAMES[o] + '</option>'; }).join('') + '</select><div id="pThMore" style="display:grid;gap:10px;margin-top:8px"></div>';
+    box.innerHTML = h; thSel(true);
+  };
+  window.thSel = function (first) {
+    var more = $('pThMore'); if (!more) return; var E = window._thEdit, c = $('pC').value, v = $('pTh').value; if (!first) E.theme = v;
+    var eff = v === 'd' ? ((alarmDefs()[c] || {}).theme || 'std') : v, h = '';
+    if (eff === 'travel') h += '<div class="row2" style="gap:8px">' + PASS.map(function (f) { return '<div><label style="font-size:12px">' + f[1] + '</label><input class="pPs" data-k="' + f[0] + '" value="' + esc((E.data.pass || {})[f[0]] || '') + '" placeholder="' + esc(f[2]) + '"></div>'; }).join('') + '</div>';
+    if (eff === 'luggage' || eff === 'travel') { var has = !!(E.data.photoId && thPhotos()[E.data.photoId]); h += '<div><label style="font-size:12px">Photo</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="hint" id="pPhS">' + (has ? 'Your own photo (kept on this device).' : 'Supplied photo.') + '</span><input type="file" accept="image/*" id="pPhF" onchange="thPhoto(this)" style="max-width:220px"><button class="btn" type="button" onclick="thPhotoClear()">Use supplied photo</button></div></div>'; }
+    if (eff !== 'std') h += '<div><button class="btn" type="button" onclick="thPreview(\'' + eff + '\',true)">Preview this alarm screen</button></div>';
+    more.innerHTML = h;
+  };
+  window.thPhoto = function (inp) {
+    var f = inp.files && inp.files[0]; if (!f) return;
+    L.toJpeg(f, 900, 0.72).then(function (r) { var id = 'ph' + Date.now().toString(36), ph = thPhotos(); ph[id] = 'data:image/jpeg;base64,' + L.bytesToB64(r.bytes);
+      var ks = Object.keys(ph); if (ks.length > 12) delete ph[ks[0]];
+      try { localStorage.setItem('sd_tphotos', JSON.stringify(ph)); } catch (e) { toast('Not enough space to keep that photo.', true); return; }
+      window._thEdit.data.photoId = id; $('pPhS').textContent = 'Your own photo (kept on this device).'; toast('Photo added'); }).catch(function () { toast('Could not read that image.', true); });
+  };
+  window.thPhotoClear = function () { delete window._thEdit.data.photoId; if ($('pPhS')) $('pPhS').textContent = 'Supplied photo.'; };
+  window.thRead = function () {
+    var E = window._thEdit || { theme: 'd', data: {} }, sel = $('pTh'), t = sel ? sel.value : 'd', d = { photoId: E.data.photoId || '' }, pass = {};
+    [].slice.call(document.querySelectorAll('.pPs')).forEach(function (i) { if (i.value.trim()) pass[i.dataset.k] = i.value.trim(); });
+    if (Object.keys(pass).length) d.pass = pass; if (!d.photoId) delete d.photoId;
+    return { theme: t, data: Object.keys(d).length ? JSON.stringify(d) : '' };
+  };
+  /* what the page needs to draw itself, for the preview and for the phone */
+  window.thConfig = function (theme, data, time, title) {
+    var c = { time: time || '07:00', snoozeMin: thSnz(theme), label: title || '' };
+    if (data && data.pass) c.pass = data.pass; if (data && data.photoId) c.photo = thPhotos()[data.photoId] || '';
+    if (!c.photo) delete c.photo; if (!c.label) delete c.label; return c;
+  };
+  window.thPreview = function (theme, fromForm) {
+    var data = {}, time = '07:00', title = '';
+    if (fromForm) { var r = thRead(); try { data = JSON.parse(r.data || '{}'); } catch (e) {} if ($('pTm')) time = $('pTm').value || time; }
+    var cfg = thConfig(theme, data, time, title); cfg.preview = true;
+    var url = 'alarms/' + theme + '.html#' + btoa(unescape(encodeURIComponent(JSON.stringify(cfg))));
+    var o = $('thov'); if (!o) { o = document.createElement('div'); o.id = 'thov'; o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#000'; document.body.appendChild(o); }
+    o.innerHTML = '<iframe title="Alarm screen preview" style="position:absolute;inset:0;width:100%;height:100%;border:0" src="' + url + '"></iframe><button class="btn" onclick="thClose()" style="position:absolute;right:12px;top:12px;min-height:44px;min-width:44px;z-index:2">Close preview</button>';
+    o.style.display = 'block';
+  };
+  window.thClose = function () { var o = $('thov'); if (o) { o.style.display = 'none'; o.innerHTML = ''; } };
+  window.addEventListener('message', function (e) { var m = e.data || {}; if (m.sd === 'stop') setTimeout(thClose, 2200); });
+})();

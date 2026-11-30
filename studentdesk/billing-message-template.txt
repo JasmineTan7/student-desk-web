@@ -1,0 +1,43 @@
+BILLING MESSAGE TEMPLATE (as currently used by Student Desk)
+=============================================================
+
+--- Main message -------------------------------------------
+Good {greeting} {name}, the fees for {month} is RM{total} in total. The breakdown is as follows:
+
+{breakdown}
+
+The following is my bank details for your reference.
+{bank}
+
+Thank you.
+
+--- Breakdown line, repeated for each student ---------------
+{student}
+*{hours}* - {dates}
+
+--- What the placeholders become ----------------------------
+{greeting}   morning, afternoon or evening (from the time you open the bill)
+{name}       the "Bill to" name, e.g. Mrs Tan
+{month}      the month name, e.g. November
+{total}      total amount without "RM", e.g. 200.00
+{breakdown}  one block per student, built from the breakdown line above
+{bank}       your bank details from Settings (the whole line is left out if empty)
+{student}    student name
+{hours}      hours of ONE lesson, e.g. 1.5 hours (if a student's lessons differ, e.g. 1 hour / 1.5 hours)
+{lessons}    (optional) number of lessons in the month, e.g. 2
+{totalhours} (optional) all billable hours in the month, e.g. 3 hours
+{dates}      lesson dates, e.g. 04/11, 16/11, 25/11
+
+--- Example output ------------------------------------------
+Good morning Mrs Tan, the fees for November is RM150.00 in total. The breakdown is as follows:
+
+Alya
+*1 hour* - 04/11, 16/11, 25/11
+
+The following is my bank details for your reference.
+Maybank 123
+
+Thank you.
+
+Tip: *text between stars* shows in bold in WhatsApp.
+You can now edit all of this in the app: Settings > Billing message template.
