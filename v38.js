@@ -141,21 +141,63 @@
   /* ---------- Themed alarm screens: picker, boarding pass, photo, preview ---------- */
   var PASS = [['airline', 'Airline', 'Holiday Airlines'], ['fromCity', 'From city', 'Home'], ['fromCode', 'From code', 'HME'], ['toCity', 'To city', 'Holiday'], ['toCode', 'To code', 'HOL'], ['flight', 'Flight', 'HD 600'], ['gate', 'Gate', 'A1'], ['boarding', 'Boarding time (24-hour)', '06:00'], ['seat', 'Seat', 'WINDOW'], ['passenger', 'Passenger', 'YOU'], ['date', 'Date', 'TODAY']];
   window.thAskLoc = function (el) { if (el.checked && window.AndroidAlarm && AndroidAlarm.askLocation) { try { AndroidAlarm.askLocation(); } catch (e) {} } };
+  /* the alarm options of an event: scene and song, each with a "follow the default" tick */
+  function sgInfo(id) { try { return JSON.parse(AndroidAlarm.toneInfoFor(id)); } catch (e) { return {}; } }
   window.thDraw = function () {
-    var box = $('pThBox'); if (!box) return; var c = $('pC').value, opts = TH_BY_CAT[c] || [];
-    if (!opts.length || c === 'phol' || c === 'shol') { box.innerHTML = ''; return; }
-    var E = window._thEdit || { theme: 'd', data: {} }, d = alarmDefs()[c] || {}, t = E.theme || 'd';
-    var h = '<label>Alarm screen</label><select id="pTh" onchange="thSel()"><option value="d"' + (t === 'd' ? ' selected' : '') + '>Default for this category (' + TH_NAMES[d.theme || 'std'] + ')</option><option value="std"' + (t === 'std' ? ' selected' : '') + '>Standard alarm</option>'
-      + opts.map(function (o) { return '<option value="' + o + '"' + (t === o ? ' selected' : '') + '>' + TH_NAMES[o] + '</option>'; }).join('') + '</select><div id="pThMore" style="display:grid;gap:10px;margin-top:8px"></div>';
-    box.innerHTML = h; thSel(true);
+    var box = $('pThBox'); if (!box) return; var c = $('pC').value;
+    if (c === 'phol' || c === 'shol') { box.innerHTML = ''; return; }
+    var E = window._thEdit || { theme: 'd', data: {} }, d = alarmDefs()[c] || {}, isD = !E.theme || E.theme === 'd';
+    var h = '<div style="display:grid;gap:8px"><label class="chk"><input type="checkbox" id="pThD"' + (isD ? ' checked' : '') + ' onchange="thSel()"> <b>Alarm scene:</b> follow the default (' + TH_NAMES[d.theme || 'std'] + ')</label>'
+      + '<div id="pThSelBox" style="' + (isD ? 'display:none' : '') + '"><select id="pTh" onchange="thSel()"><option value="std"' + (E.theme === 'std' ? ' selected' : '') + '>Standard alarm</option>'
+      + TH_ALL.map(function (o) { return '<option value="' + o + '"' + (E.theme === o ? ' selected' : '') + '>' + TH_NAMES[o] + '</option>'; }).join('') + '</select></div>'
+      + '<div id="pThMore" style="display:grid;gap:10px"></div></div>'
+      + '<div style="display:grid;gap:8px;margin-top:10px"><label class="chk"><input type="checkbox" id="pSgD"' + (E.data.song ? '' : ' checked') + ' onchange="sgSel()"> <b>Alarm song:</b> follow the default song</label><div id="pSgMore" style="display:grid;gap:8px"></div></div>';
+    box.innerHTML = h; thSel(true); sgSel(true);
   };
   window.thSel = function (first) {
-    var more = $('pThMore'); if (!more) return; var E = window._thEdit, c = $('pC').value, v = $('pTh').value; if (!first) E.theme = v;
-    var eff = v === 'd' ? ((alarmDefs()[c] || {}).theme || 'std') : v, h = '';
+    var more = $('pThMore'); if (!more) return; var E = window._thEdit, c = $('pC').value, isD = $('pThD').checked;
+    $('pThSelBox').style.display = isD ? 'none' : ''; if (!first) E.theme = isD ? 'd' : $('pTh').value;
+    var eff = isD ? ((alarmDefs()[c] || {}).theme || 'std') : $('pTh').value, h = '';
     if (eff === 'travel') h += '<div class="row2" style="gap:8px">' + PASS.map(function (f) { return '<div><label style="font-size:12px">' + f[1] + '</label><input class="pPs" data-k="' + f[0] + '" value="' + esc((E.data.pass || {})[f[0]] || '') + '" placeholder="' + esc(f[2]) + '"></div>'; }).join('') + '</div>';
     if (eff === 'luggage' || eff === 'travel') { var has = !!(E.data.photoId && thPhotos()[E.data.photoId]); h += '<div><label style="font-size:12px">Photo</label><div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><span class="hint" id="pPhS">' + (has ? 'Your own photo (kept on this device).' : 'Supplied photo.') + '</span><input type="file" accept="image/*" id="pPhF" onchange="thPhoto(this)" style="max-width:220px"><button class="btn" type="button" onclick="thPhotoClear()">Use supplied photo</button></div></div>'; }
     if (eff !== 'std') h += '<div><button class="btn" type="button" onclick="thPreview(\'' + eff + '\',true)">Preview this alarm screen</button></div>';
     more.innerHTML = h;
+  };
+  window.sgSel = function (first) {
+    var more = $('pSgMore'); if (!more) return; var E = window._thEdit, on = !$('pSgD').checked, h = '';
+    if (!on) { delete E.data.song; more.innerHTML = '<div class="hint">The default song is set in Settings → Alarm sound (the phone\'s alarm sound if none is chosen).</div>'; return; }
+    if (!window.AndroidAlarm || !AndroidAlarm.toneInfoFor) {
+      var sg = E.data.song; more.innerHTML = '<div class="hint">' + (sg ? 'Song: <b>' + esc(sg.name) + '</b>. ' : '') + 'Songs are chosen in the Android app, because they come from the songs on your phone. Open this event there to choose one.</div>';
+      if (!sg) { $('pSgD').checked = true; } return;
+    }
+    var t = sgInfo(E.id), sg2 = E.data.song || {}, nm = t.name || sg2.name || '', part = (t.name ? t.end > 0 : sg2.end > 0);
+    h = '<div class="sub">Song for this event: <b>' + esc(nm || 'none chosen yet') + '</b></div>'
+      + '<div class="tb"><button class="btn pri" type="button" onclick="sgPick()">Choose a song from my phone</button></div>';
+    if (nm) h += '<div><label class="chk"><input type="radio" name="sgm" value="all"' + (part ? '' : ' checked') + ' onchange="sgMode()"> Play the whole song</label><label class="chk" style="margin-top:6px"><input type="radio" name="sgm" value="part"' + (part ? ' checked' : '') + ' onchange="sgMode()"> Play only a section</label></div>'
+      + '<div class="row2" id="sgSec" style="' + (part ? '' : 'display:none') + '"><div><label>From (m:ss)</label><input id="sgS" value="' + mmss(t.name ? t.start : sg2.start || 0) + '" inputmode="numeric"></div><div><label>To (m:ss)</label><input id="sgE" value="' + mmss((t.name ? t.end : sg2.end) > 0 ? (t.name ? t.end : sg2.end) : (t.len || 30)) + '" inputmode="numeric"></div></div>'
+      + '<div class="tb"><button class="btn" type="button" onclick="sgPlay()">Preview</button><button class="btn" type="button" onclick="AndroidAlarm.stopTone()">Stop</button></div>';
+    more.innerHTML = h;
+  };
+  window.sgMode = function () { var part = document.querySelector('input[name=sgm]:checked').value === 'part'; $('sgSec').style.display = part ? '' : 'none'; };
+  window.sgPick = function () {
+    var id = window._thEdit.id; AndroidAlarm.pickToneFor(id);
+    var n = 0, h = setInterval(function () { var t = sgInfo(id); if ((t && t.pending === false && t.name) || ++n > 120) { clearInterval(h); if ($('pSgMore')) sgSel(); } }, 1000);
+  };
+  function sgApply() {   // writes the chosen section to the phone and returns the song details to keep with the event
+    var E = window._thEdit, id = E.id; if (!$('pSgD') || $('pSgD').checked || !window.AndroidAlarm || !AndroidAlarm.toneInfoFor) return null;
+    var t = sgInfo(id); if (!t.name) return null;
+    var partEl = document.querySelector('input[name=sgm]:checked'), part = partEl && partEl.value === 'part', st = part ? parseMs($('sgS').value) : 0, en = part ? parseMs($('sgE').value) : 0;
+    if (part && !(en > st)) { st = 0; en = 0; }
+    AndroidAlarm.setToneRangeFor(id, st, en); return { name: t.name, start: st, end: en, len: t.len || 0 };
+  }
+  window.sgPlay = function () { sgApply(); AndroidAlarm.previewToneFor(window._thEdit.id); };
+  window.thRead = function () {
+    var E = window._thEdit || { theme: 'd', data: {} }, isD = !$('pThD') || $('pThD').checked, t = isD ? 'd' : $('pTh').value, d = { photoId: E.data.photoId || '' }, pass = {};
+    [].slice.call(document.querySelectorAll('.pPs')).forEach(function (i) { if (i.value.trim()) pass[i.dataset.k] = i.value.trim(); });
+    if (Object.keys(pass).length) d.pass = pass; if (!d.photoId) delete d.photoId;
+    var sg = sgApply() || (($('pSgD') && !$('pSgD').checked) ? E.data.song : null); if (sg) d.song = sg;
+    else if (window.AndroidAlarm && AndroidAlarm.clearToneFor) { try { AndroidAlarm.clearToneFor(E.id); } catch (e) {} }
+    return { theme: t, data: Object.keys(d).length ? JSON.stringify(d) : '' };
   };
   window.thPhoto = function (inp) {
     var f = inp.files && inp.files[0]; if (!f) return;
@@ -165,12 +207,6 @@
       window._thEdit.data.photoId = id; $('pPhS').textContent = 'Your own photo (kept on this device).'; toast('Photo added'); }).catch(function () { toast('Could not read that image.', true); });
   };
   window.thPhotoClear = function () { delete window._thEdit.data.photoId; if ($('pPhS')) $('pPhS').textContent = 'Supplied photo.'; };
-  window.thRead = function () {
-    var E = window._thEdit || { theme: 'd', data: {} }, sel = $('pTh'), t = sel ? sel.value : 'd', d = { photoId: E.data.photoId || '' }, pass = {};
-    [].slice.call(document.querySelectorAll('.pPs')).forEach(function (i) { if (i.value.trim()) pass[i.dataset.k] = i.value.trim(); });
-    if (Object.keys(pass).length) d.pass = pass; if (!d.photoId) delete d.photoId;
-    return { theme: t, data: Object.keys(d).length ? JSON.stringify(d) : '' };
-  };
   /* what the page needs to draw itself, for the preview and for the phone */
   window.thConfig = function (theme, data, time, title) {
     var c = { time: time || '07:00', snoozeMin: thSnz(theme), label: title || '' };

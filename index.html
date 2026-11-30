@@ -5,11 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=42" defer></script>
-<script src="accounts.js?v=42" defer></script>
-<script src="layout.js?v=42" defer></script>
-<script src="planner2.js?v=42" defer></script>
-<script src="v38.js?v=42" defer></script>
+<script src="lib.js?v=43" defer></script>
+<script src="accounts.js?v=43" defer></script>
+<script src="layout.js?v=43" defer></script>
+<script src="planner2.js?v=43" defer></script>
+<script src="v38.js?v=43" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -450,7 +450,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 42</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 43</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -1275,11 +1275,11 @@ function nativeSync(){
     if(devStyle()==='native')(window.alarmPlans?alarmPlans():(S.plans||[])).forEach(function(p){
       if(!p.alarm||(p.deviceId&&p.deviceId!==DEVICE)||!plannerOn(p))return;
       var t=planMs(p);if(t<=now)return;
-      var th=p.theme&&p.theme!=='std'?p.theme:'',tcfg='';
+      var th=p.theme&&p.theme!=='std'?p.theme:'',tcfg='',toneId='';try{var tdd=JSON.parse(p.themeData||'{}')||{};if(tdd.song&&tdd.song.name)toneId=String(p.id).split('@')[0]}catch(e){}
       if(th&&window.thConfig){var td={};try{td=JSON.parse(p.themeData||'{}')||{}}catch(e){}
         var cf=thConfig(th,td,p.time,'');delete cf.photo;if(td.photoId){cf.photoId=td.photoId;var ph=thPhotos()[td.photoId];if(ph&&AndroidAlarm.themePhoto&&!pushedPh[td.photoId]){try{AndroidAlarm.themePhoto(td.photoId,ph);pushedPh[td.photoId]=1}catch(e){}}}
         cf.weather=!!thWeatherOn();cf.label=p.title;tcfg=JSON.stringify(cf)}
-      list.push({key:p.id+p.date+p.time,title:p.title,note:p.note||'',category:p.category,time:p.time,at:t,maxRings:p.maxRing||0,snoozeMs:th?thSnz(th)*60000:(p.snoozeMs||0),theme:th,tcfg:tcfg});
+      list.push({key:p.id+p.date+p.time,title:p.title,note:p.note||'',category:p.category,time:p.time,at:t,maxRings:p.maxRing||0,snoozeMs:th?thSnz(th)*60000:(p.snoozeMs||0),theme:th,toneId:toneId,tcfg:tcfg});
     });
     var js=JSON.stringify(list);if(js===lastNative)return;lastNative=js;
     AndroidAlarm.sync(js);

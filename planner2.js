@@ -11,9 +11,10 @@
   /* ---- alarm settings: a default per category, optionally replaced on one event ---- */
   var ALARM_DEF = { commute: { on: true, name: '{student}, {classtime}hrs', theme: 'commute' }, end: { on: true, name: 'Class ends!!' }, work: { on: true, name: '{title}' }, personal: { on: true, name: '{title}' }, wake: { on: true, name: 'Wake up!', theme: 'lakeside' }, hpack: { on: true, name: 'Pack your luggage', theme: 'luggage' }, htrip: { on: true, name: 'Travel day', theme: 'travel' } };
   var TH_NAMES = { std: 'Standard alarm', lakeside: 'Lakeside Sunrise', luggage: 'Pack your luggage', travel: 'Travel day', commute: 'Commute' };
-  var TH_BY_CAT = { wake: ['lakeside'], personal: ['luggage', 'travel'], commute: ['commute'], work: [], end: [], hpack: ['luggage'], htrip: ['travel'] };
+  var TH_ALL = ['lakeside', 'luggage', 'travel', 'commute'];
+  var TH_BY_CAT = { wake: TH_ALL, personal: TH_ALL, commute: TH_ALL, work: TH_ALL, end: TH_ALL, hpack: TH_ALL, htrip: TH_ALL };
   var TH_SNZ = { lakeside: 9, luggage: 10, travel: 10, commute: 10 };
-  window.TH_NAMES = TH_NAMES; window.TH_BY_CAT = TH_BY_CAT; window.TH_SNZ = TH_SNZ;
+  window.TH_ALL = TH_ALL; window.TH_NAMES = TH_NAMES; window.TH_BY_CAT = TH_BY_CAT; window.TH_SNZ = TH_SNZ;
   var ALARM_LBL = { commute: 'Commute (time to leave)', end: 'Class end', work: 'Work events', personal: 'Personal events', wake: 'Wake-up', hpack: 'Personal holiday: packing (evening before)', htrip: 'Personal holiday: travel day (first day)' };
   function alDefs() { var o = {}; try { o = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) {} var r = {}; Object.keys(ALARM_DEF).forEach(function (k) { r[k] = Object.assign({}, ALARM_DEF[k], o[k] || {}); }); return r; }
   function fmtName(t, p) { return String(t).split('{title}').join(p.title || '').split('{time}').join(p.time || '').split('{student}').join(p.student || '').split('{classtime}').join(p.classtime || ''); }
@@ -308,12 +309,12 @@
       + '<div id="pThBox"></div>'
       + '<div><label>Note (optional)</label><input id="pN" value="' + esc(p.note) + '"></div>',
       (id ? '<button class="btn dng" onclick="delPlan(\'' + id + '\')">Delete</button>' : '') + (id && p.category === 'phol' ? '<button class="btn" onclick="holidayDrafts(S.plans.find(function(x){return x.id===\'' + id + '\'}))">Draft messages</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="savePlan(\'' + (id || '') + '\')">Save</button>');
-    window._thEdit = { theme: p.theme || 'd', data: (function () { try { return JSON.parse(p.themeData || '{}') || {}; } catch (e) { return {}; } })() };
+    window._thEdit = { id: id || uid(), theme: p.theme || 'd', data: (function () { try { return JSON.parse(p.themeData || '{}') || {}; } catch (e) { return {}; } })() };
     pcat();
   };
   window.savePlan = function (id) {
     var old = id ? S.plans.find(function (x) { return x.id === id; }) : null, c = $('pC').value, h = isHol(c);
-    var o = { id: id || uid(), title: $('pT').value.trim(), date: $('pD').value, category: c, note: $('pN').value.trim(),
+    var o = { id: id || (window._thEdit && window._thEdit.id) || uid(), title: $('pT').value.trim(), date: $('pD').value, category: c, note: $('pN').value.trim(),
       time: h ? '00:00' : $('pTm').value, endTime: h ? '' : $('pEt').value, endDate: h ? ($('pEd').value || $('pD').value) : '',
       studentIds: c === 'shol' ? [].slice.call(document.querySelectorAll('.pst:checked')).map(function (x) { return x.value; }).join(',') : '',
       alarm: h ? '' : ($('pAM').value === 'd' ? 'd' : ($('pA').checked ? 1 : '')), alarmName: !h && $('pAM').value === 'c' ? $('pAN').value.trim() : '', repeat: c === 'wake' ? $('pRep').value : '',
