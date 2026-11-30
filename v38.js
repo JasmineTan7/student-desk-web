@@ -29,6 +29,7 @@
   var _plannerOn = window.plannerOn;
   if (typeof _plannerOn === 'function') window.plannerOn = function (p) {
     var d = String(p && p.date || '');
+    if (p && p.hol) return _plannerOn(p);   // the holiday's own packing and travel alarms still ring
     if ((S.plans || []).some(function (x) { return x.category === 'phol' && x.date <= d && (x.endDate && x.endDate >= x.date ? x.endDate : x.date) >= d; })) return false;
     return _plannerOn(p);
   };

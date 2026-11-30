@@ -9,12 +9,12 @@
   window.HOL_TPL = HOL_TPL;
 
   /* ---- alarm settings: a default per category, optionally replaced on one event ---- */
-  var ALARM_DEF = { commute: { on: true, name: '{student}, {classtime}hrs', theme: 'commute' }, end: { on: true, name: 'Class ends!!' }, work: { on: true, name: '{title}' }, personal: { on: true, name: '{title}' }, wake: { on: true, name: 'Wake up!', theme: 'lakeside' } };
+  var ALARM_DEF = { commute: { on: true, name: '{student}, {classtime}hrs', theme: 'commute' }, end: { on: true, name: 'Class ends!!' }, work: { on: true, name: '{title}' }, personal: { on: true, name: '{title}' }, wake: { on: true, name: 'Wake up!', theme: 'lakeside' }, hpack: { on: true, name: 'Pack your luggage', theme: 'luggage' }, htrip: { on: true, name: 'Travel day', theme: 'travel' } };
   var TH_NAMES = { std: 'Standard alarm', lakeside: 'Lakeside Sunrise', luggage: 'Pack your luggage', travel: 'Travel day', commute: 'Commute' };
-  var TH_BY_CAT = { wake: ['lakeside'], personal: ['luggage', 'travel'], commute: ['commute'], work: [], end: [] };
+  var TH_BY_CAT = { wake: ['lakeside'], personal: ['luggage', 'travel'], commute: ['commute'], work: [], end: [], hpack: ['luggage'], htrip: ['travel'] };
   var TH_SNZ = { lakeside: 9, luggage: 10, travel: 10, commute: 10 };
   window.TH_NAMES = TH_NAMES; window.TH_BY_CAT = TH_BY_CAT; window.TH_SNZ = TH_SNZ;
-  var ALARM_LBL = { commute: 'Commute (time to leave)', end: 'Class end', work: 'Work events', personal: 'Personal events', wake: 'Wake-up' };
+  var ALARM_LBL = { commute: 'Commute (time to leave)', end: 'Class end', work: 'Work events', personal: 'Personal events', wake: 'Wake-up', hpack: 'Personal holiday: packing (evening before)', htrip: 'Personal holiday: travel day (first day)' };
   function alDefs() { var o = {}; try { o = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) {} var r = {}; Object.keys(ALARM_DEF).forEach(function (k) { r[k] = Object.assign({}, ALARM_DEF[k], o[k] || {}); }); return r; }
   function fmtName(t, p) { return String(t).split('{title}').join(p.title || '').split('{time}').join(p.time || '').split('{student}').join(p.student || '').split('{classtime}').join(p.classtime || ''); }
   window.alarmDefs = alDefs; window.ALARM_LBL = ALARM_LBL; window.ALARM_DEF = ALARM_DEF;
@@ -167,6 +167,12 @@
         var on = alOn(p), def = D[p.category] || D.work;
         out.push(Object.assign({}, p, { date: d, id: p.repeat ? p.id + '@' + d : p.id, alarm: on ? 1 : '', theme: on ? thRes(p) : 'std', title: on ? (p.alarmName || fmtName(def.name, { title: p.title, time: p.time })) : p.title }));
       });
+    });
+    (S.plans || []).forEach(function (p) {   // personal holiday: packing alarm the evening before, travel-day alarm on the first day
+      if (p.category !== 'phol') return;
+      var pk = D.hpack, tr = D.htrip, ttl = p.title || 'Holiday';
+      if (pk.on && addD(p.date, -1) >= today) out.push({ id: 'pk-' + p.id, title: fmtName(pk.name, { title: ttl }), date: addD(p.date, -1), time: '21:00', category: 'personal', alarm: 1, deviceId: '', note: ttl, virtual: 1, hol: 1, theme: pk.theme || 'std', themeData: p.themeData || '' });
+      if (tr.on && p.date >= today) out.push({ id: 'tr-' + p.id, title: fmtName(tr.name, { title: ttl }), date: p.date, time: p.time || '06:00', category: 'personal', alarm: 1, deviceId: '', note: ttl, virtual: 1, hol: 1, theme: tr.theme || 'std', themeData: p.themeData || '' });
     });
     (S.plans || []).forEach(function (p) {
       if (p.category !== 'shol') return;
