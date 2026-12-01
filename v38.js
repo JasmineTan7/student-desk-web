@@ -107,10 +107,10 @@
   };
   window.saveAlarmDefs = function () {
     var o = {}; Object.keys(window.ALARM_LBL).forEach(function (k) { o[k] = { on: $('adOn_' + k).checked, name: $('adNm_' + k).value.trim() || ALARM_DEF[k].name, theme: $('adTh_' + k) ? $('adTh_' + k).value : 'std' }; });
-    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
+    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; if (_o0._st) o._st = _o0._st; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
     var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); toast('Default alarm settings saved'); render();
   };
-  window.resetAlarmDefs = function () { S.settings = S.settings || {}; S.settings.alarmDefaults = ''; op('saveSettings', { alarmDefaults: '' }); stash(); toast('Defaults restored'); render(); };
+  window.resetAlarmDefs = function () { S.settings = S.settings || {}; var _k = {}; try { var _o1 = JSON.parse(S.settings.alarmDefaults || '{}') || {}; if (_o1._ov) _k._ov = _o1._ov; if (_o1._st) _k._st = _o1._st; } catch (e) {} var _js = Object.keys(_k).length ? JSON.stringify(_k) : ''; S.settings.alarmDefaults = _js; op('saveSettings', { alarmDefaults: _js }); stash(); toast('Defaults restored'); render(); };
 
   function ti() { try { return JSON.parse(AndroidAlarm.toneInfo()); } catch (e) { return null; } }
   function mmss(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -334,4 +334,73 @@
     if (!ks.length) delete all._ov;
     var js = JSON.stringify(all); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); closeDrawer(); toast('Alarm saved for this event'); render();
   };
+
+  /* ---- a student coming back online (start / resume date) must not clash with the current schedule ---- */
+  function tmin(t) { var a = String(t || '').split(':'); return (+a[0] || 0) * 60 + (+a[1] || 0); }
+  function mhm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+  function addDaysISO(iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return new Intl.DateTimeFormat('en-CA').format(d); }
+  function span(e) {
+    if (!e.time || e.category === 'phol' || e.category === 'shol') return null;
+    var s = tmin(e.time), en = e.em != null ? e.em : (e.endTime ? tmin(e.endTime) : s + 60);
+    if (en <= s) en = s + 1;
+    return [s, en];
+  }
+  window.clashScan = function () {
+    var t = todayISO(), out = {}, keep = ui.pc; ui.pc = '';
+    try {
+      (S.students || []).forEach(function (s) {
+        var f = typeof stFrom === 'function' ? stFrom(s) : '';
+        if (!f || f > addDaysISO(t, 14) || f < addDaysISO(t, -14)) return;
+        var from = f > t ? f : t;
+        for (var i = 0; i < 42; i++) {
+          var iso = addDaysISO(from, i), ev = window.dayEvents(iso);
+          ev.forEach(function (a) {
+            if (!(a.virtual && a.kind === 'class' && a.sid === s.id)) return;
+            var sa = span(a); if (!sa) return;
+            ev.forEach(function (b) {
+              if (b === a || (b.virtual && b.sid === s.id)) return;
+              var sb = span(b); if (!sb || sb[0] >= sa[1] || sb[1] <= sa[0]) return;
+              var o = out[s.id] || (out[s.id] = { sid: s.id, name: s.name, from: f, list: [] });
+              if (o.list.length < 5) o.list.push({ date: iso, mine: mhm(sa[0]) + '–' + mhm(sa[1]), other: b.title || 'Event', otherT: mhm(sb[0]) + '–' + mhm(sb[1]) });
+              o.n = (o.n || 0) + 1;
+            });
+          });
+        }
+      });
+    } catch (e) { }
+    ui.pc = keep;
+    return Object.keys(out).map(function (k) { return out[k]; });
+  };
+  function clashPopup(cl) {
+    if (document.getElementById('clashBox')) return;
+    var o = document.createElement('div'); o.id = 'clashBox';
+    o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,25,35,.72);display:flex;align-items:center;justify-content:center;padding:14px';
+    o.innerHTML = '<div style="background:#fff;color:#16323b;border-radius:18px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.4)"><h3 style="margin:0 0 6px;font-size:18px">Schedule clash</h3><div class="sub" style="margin-bottom:12px">A student who is coming back online has classes that overlap your current schedule. Change the class days or times, or the other event, so they no longer overlap. This message comes back every time you open the app until it is fixed.</div>'
+      + cl.map(function (c) { return '<div style="border:1px solid #E8A9A0;background:#FDECEA;border-radius:12px;padding:10px 12px;margin-bottom:10px"><b>' + esc(c.name) + '</b> <span class="sub">online from ' + dmy(c.from) + ' · ' + c.n + ' clash' + (c.n === 1 ? '' : 'es') + '</span>'
+        + c.list.map(function (x) { return '<div class="mono" style="font-size:13px;margin-top:4px">' + dmy(x.date) + ' · class ' + x.mine + ' overlaps <b>' + esc(x.other) + '</b> ' + x.otherT + '</div>'; }).join('')
+        + (c.n > c.list.length ? '<div class="sub" style="margin-top:4px">and ' + (c.n - c.list.length) + ' more</div>' : '')
+        + '<div style="margin-top:8px"><button class="btn sm" onclick="document.getElementById(\'clashBox\').remove();openStudent(\'' + c.sid + '\')">Open ' + esc(c.name) + '</button></div></div>'; }).join('')
+      + '<div style="text-align:right"><button class="btn pri" style="min-height:44px" onclick="document.getElementById(\'clashBox\').remove()">Close</button></div></div>';
+    document.body.appendChild(o);
+  }
+  var clashAt = 0;
+  function clashCheck(force) {
+    try {
+      if (typeof CFG === 'undefined' || !CFG || !S || !S.students || !S.students.length || ui.page === 'connect') return;
+      if (!force && Date.now() - clashAt < 300000) return;
+      clashAt = Date.now();
+      var cl = window.clashScan(); if (!cl.length) return;
+      clashPopup(cl);
+      var sig = todayISO() + '|' + cl.map(function (c) { return c.sid + c.n; }).join(',');
+      if (localStorage.getItem('sd_clash_n') !== sig) {
+        localStorage.setItem('sd_clash_n', sig);
+        var body = cl.map(function (c) { return c.name + ' (' + c.n + ')'; }).join(', ') + ' clash with your schedule. Open Student Desk to fix it.';
+        if (window.AndroidAlarm && AndroidAlarm.notify) { try { AndroidAlarm.notify('Student Desk: schedule clash', body); } catch (e) { } }
+        else if (typeof notify === 'function') notify('Student Desk: schedule clash', body, 'clash');
+      }
+    } catch (e) { }
+  }
+  window.clashCheck = clashCheck;
+  var clashTimer = setInterval(function () { if (window.S && S.students && S.students.length && typeof CFG !== 'undefined' && CFG) { clearInterval(clashTimer); setTimeout(function () { clashCheck(true); }, 1200); } }, 1500);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(function () { clashCheck(false); }, 800); });
 })();

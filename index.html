@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=55" defer></script>
-<script src="accounts.js?v=55" defer></script>
-<script src="layout.js?v=55" defer></script>
-<script src="planner2.js?v=55" defer></script>
-<script src="v38.js?v=55" defer></script>
-<script src="pay.js?v=55" defer></script>
+<script src="lib.js?v=59" defer></script>
+<script src="accounts.js?v=59" defer></script>
+<script src="layout.js?v=59" defer></script>
+<script src="planner2.js?v=59" defer></script>
+<script src="v38.js?v=59" defer></script>
+<script src="pay.js?v=59" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -457,7 +457,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 57</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 59</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -498,7 +498,15 @@ function parseDMY(s){
 }
 function hrs(n){n=r2(n);return n+' hour'+(n===1?'':'s')}
 function monthLabel(m){return MONTHS[+m.slice(5)-1]+' '+m.slice(0,4)}
-function isActive(st){return st.active!==false&&String(st.active).toUpperCase()!=='FALSE'}
+function stFlag(st){return st.active!==false&&String(st.active).toUpperCase()!=='FALSE'}
+/* start / resume dates live inside the alarmDefaults setting (_st: {studentId:'yyyy-mm-dd'}), so the Google Sheet script needs no change */
+var _stC={s:null,o:{}};
+function stMap(){var s=(S.settings||{}).alarmDefaults||'';if(s!==_stC.s){_stC.s=s;try{_stC.o=(JSON.parse(s||'{}')||{})._st||{}}catch(e){_stC.o={}}}return _stC.o}
+function stFrom(st){return stMap()[st.id]||''}
+function stState(st){var f=stFrom(st),t=todayISO();if(f&&f<=t)return'active';if(f)return stFlag(st)?'upcoming':'archived';return stFlag(st)?'active':'archived'}
+function isActive(st){return stState(st)==='active'}
+function isActiveOn(st,iso){var f=stFrom(st);return f?iso>=f:stFlag(st)}
+function setStFrom(id,iso){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._st=o._st||{};if(iso)o._st[id]=iso;else delete o._st[id];if(!Object.keys(o._st).length)delete o._st;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
 function stName(id){var s=S.students.find(function(x){return x.id===id});return s?s.name:'(deleted)'}
 function ratesOf(id){return S.rates.filter(function(r){return r.studentId===id}).sort(function(a,b){return a.effectiveFrom<b.effectiveFrom?-1:1})}
 function rateFor(id,iso){var v=null;ratesOf(id).forEach(function(r){if(r.effectiveFrom<=iso)v=+r.rate});return v}
@@ -794,6 +802,10 @@ function saveLesson(id){
 }
 function delLesson(id){confirmBox('Delete this lesson?','<div class="sub">This removes it from attendance and billing.</div>','Delete').then(function(ok){if(!ok)return;S.lessons=S.lessons.filter(function(x){return x.id!==id});op('deleteLesson',{id:id});stash();closeDrawer();toast('Lesson deleted');render()})}
 
+function stBadge(s){var f=stFrom(s),k=stState(s);
+  if(k==='upcoming')return '<span class="badge b-a">Starts '+dmy(f)+'</span>';
+  if(k==='archived')return '<span class="badge b-m">Archived</span>'+(f?' <span class="sub">resumes '+dmy(f)+'</span>':'');
+  return '<span class="badge b-g">Active</span>'}
 PAGES.students=function(){
   var t=todayISO();
   var body=S.students.map(function(s){
@@ -803,7 +815,7 @@ PAGES.students=function(){
     return '<tr style="cursor:pointer" onclick="studentForm(\''+s.id+'\')"><td>'+bullets(s)+' '+namePill(s)+(s.syllabus?' <span class="sub">'+esc(sitLabel(s))+'</span>':'')+'</td><td>'+esc(s.billTo)+'</td><td class="mono">'+esc(schedDays(s).join(' · ')||'–')+'</td>'
       +'<td class="num mono">'+(cur==null?'<span class="badge b-a">no rate</span>':rm(cur))+'</td><td class="mono">'+(since?dmy(since):'–')+'</td>'
       +'<td>'+(fut?'<span class="badge b-a">'+rm(fut.rate)+' from '+dmy(fut.effectiveFrom)+'</span>':'')+'</td>'
-      +'<td class="num mono">'+r2(s.defaultHours)+'</td><td><span class="badge '+(isActive(s)?'b-g':'b-m')+'">'+(isActive(s)?'Active':'Archived')+'</span></td></tr>';
+      +'<td class="num mono">'+r2(s.defaultHours)+'</td><td>'+stBadge(s)+'</td></tr>';
   }).join('');
   return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="summaryReport()">Income Summary</button><button class="btn" onclick="incomeFull()">Full Income Report (PDF)</button><button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
    +(S.students.length?'<div class="tw"><table><thead><tr><th>Name</th><th>Bill to</th><th>Class days</th><th class="num">Rate / hr</th><th>Since</th><th>Upcoming change</th><th class="num">Default hrs</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table></div>'
@@ -815,7 +827,8 @@ function studentForm(id){
   var h='<div><label>Student name</label><input id="sName" value="'+esc(s.name)+'"></div>'
    +'<div><label>Bill to (addressee in the message)</label><input id="sBill" value="'+esc(s.billTo)+'" placeholder="e.g. Mrs Tan"><div class="hint">Students with the same Bill to are combined into one message.</div></div>'
    +'<div class="row2"><div><label>Default hours per lesson</label><input id="sHrs" type="number" step="0.25" min="0.25" value="'+s.defaultHours+'"></div>'
-   +'<div><label>Status</label><select id="sAct"><option value="1"'+(isActive(s)?' selected':'')+'>Active</option><option value="0"'+(isActive(s)?'':' selected')+'>Archived</option></select></div></div>'
+   +'<div><label>Status</label><select id="sAct" onchange="stDateHint()"><option value="1"'+(stState(s)==='archived'?'':' selected')+'>Active</option><option value="0"'+(stState(s)==='archived'?' selected':'')+'>Archived</option></select></div></div>'
+   +'<div><label id="sFromLb">Starts on (DD/MM/YY)</label><input id="sFrom" placeholder="DD/MM/YY" inputmode="numeric" value="'+(stFrom(s)>todayISO()?dmy(stFrom(s)):'')+'"><div class="hint" id="sFromHint"></div></div>'
    +'<div><label>Weekly class days</label><div class="days">'+DOW7.map(function(d){return '<label class="chk day"><input type="checkbox" class="dayc" onchange="timesRefresh()" value="'+d+'"'+(schedDays(s).indexOf(d)>=0?' checked':'')+'> '+d+'</label>'}).join('')+'</div><div class="hint">The student appears on that day\'s attendance tick list.</div></div>'
    +'<div><label>Class start time (each day is blocked on the Planner for the lesson hours)</label><div id="sTimes" class="subcols" data-base="'+esc(s.times||'{}')+'"></div></div>'
    +'<div><label>Commute before class</label><select id="sCom"><option value="0"'+(+s.commute?'':' selected')+'>None</option><option value="30"'+(+s.commute===30?' selected':'')+'>30 minutes</option><option value="60"'+(+s.commute===60?' selected':'')+'>1 hour</option></select><div class="hint">Shown on the Planner in a paler Work colour before the class.</div></div>'
@@ -841,8 +854,9 @@ function studentForm(id){
   }
   openDrawer(id?s.name:'New student',h,
     (id?'<button class="btn dng" onclick="delStudent(\''+id+'\')">Delete</button><span style="flex:1"></span>':'')+'<button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="saveStudent(\''+(id||'')+'\')">Save student</button>');
-  sylChange();subCols();timesRefresh();if(window.stAlDraw)stAlDraw(s,id);
+  sylChange();subCols();timesRefresh();stDateHint();if(window.stAlDraw)stAlDraw(s,id);
 }
+function stDateHint(){var a=$('sAct').value==='1';$('sFromLb').textContent=a?'Starts on (DD/MM/YY, optional)':'Resumes on (DD/MM/YY, optional)';$('sFromHint').textContent=a?'Leave empty if the student starts now. With a date, the student shows as Upcoming and joins attendance, the planner and alarms on that day.':'Leave empty to keep the student archived. With a date (for example the next school year), the student becomes Active again on that day by itself.'}
 function timesRefresh(){
   var el=$('sTimes');if(!el)return;
   var cur={},base={};try{base=JSON.parse(el.dataset.base||'{}')||{}}catch(e){}
@@ -861,6 +875,7 @@ function saveStudent(id){
   var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
   (function(){var t={};document.querySelectorAll('.dayt').forEach(function(i){if(i.value)t[i.dataset.d]=i.value});p.times=JSON.stringify(t);p.commute=+$('sCom').value||0;p.location=$('sLoc').value.trim();p.address=$('sAddr').value.trim();p.alarmCfg=window.stAlRead?stAlRead():''})();
   if(!p.location){toast('Enter the class location.',true);return}
+  var fromIso='';if($('sFrom').value.trim()){fromIso=parseDMY($('sFrom').value);if(!fromIso){toast('Enter the date as DD/MM/YY, for example 04/01/27.',true);return}if(fromIso<=todayISO()){toast('Choose a date after today, or leave it empty.',true);return}}
   if(!id){
     var iso=parseDMY($('sEff').value);
     if(!iso){toast('Enter the rate start date as DD/MM/YY, for example 01/12/26.',true);return}
@@ -873,6 +888,7 @@ function saveStudent(id){
   var ix=S.students.findIndex(function(x){return x.id===nid});
   if(ix>=0)S.students[ix]=Object.assign({},S.students[ix],loc);else{S.students.push(loc);S.rates.push({studentId:nid,effectiveFrom:p.effectiveFrom,rate:+p.rate})}
   if(!id)p.newId=nid;
+  setStFrom(nid,fromIso);
   window._stId_new=null;stash();closeDrawer();toast('Student saved');render();
   op('saveStudent',p);   // sent in the background with the other changes
 
@@ -964,7 +980,7 @@ PAGES.attendance=function(){
 };
 function dailyView(){
   var day=ui.day,dw=dowOf(day),dl=S.lessons.filter(function(l){return l.date===day});
-  var sched=S.students.filter(function(s){return isActive(s)&&schedDays(s).indexOf(dw)>=0}).sort(function(a,b){return a.name.localeCompare(b.name)});
+  var sched=S.students.filter(function(s){return isActiveOn(s,day)&&schedDays(s).indexOf(dw)>=0}).sort(function(a,b){return a.name.localeCompare(b.name)});
   var tickIds={};
   var rows=sched.map(function(s){
     var l=dl.find(function(x){return x.studentId===s.id&&!x.extra});
@@ -1037,9 +1053,9 @@ function namePill(s){return '<span class="pill" style="--pc:'+sylColor(s)+'">'+e
 function missedFor(s,month){
   var t=todayISO(),out=[],last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();
   var ds=schedDays(s),rs=ratesOf(s.id);
-  if(isActive(s)&&ds.length&&rs.length)for(var d=1;d<=last;d++){
+  if(ds.length&&rs.length)for(var d=1;d<=last;d++){
     var iso=month+'-'+('0'+d).slice(-2);
-    if(iso>=t||iso<rs[0].effectiveFrom||ds.indexOf(dowOf(iso))<0)continue;
+    if(!isActiveOn(s,iso)||iso>=t||iso<rs[0].effectiveFrom||ds.indexOf(dowOf(iso))<0)continue;
     if(!S.lessons.some(function(l){return l.studentId===s.id&&l.date===iso&&!l.extra}))out.push(iso);
   }
   S.lessons.forEach(function(l){if(l.studentId===s.id&&String(l.date).indexOf(month)===0&&(l.status==='Absent'||l.status==='Absent – charged'))out.push(l.date)});

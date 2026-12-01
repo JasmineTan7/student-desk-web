@@ -51,7 +51,7 @@
   window.classesOn = function (iso) {
     var dw = dowOf(iso), out = [];
     (S.students || []).forEach(function (s) {
-      if (!isActive(s) || schedDays(s).indexOf(dw) < 0) return;
+      if (!isActiveOn(s, iso) || schedDays(s).indexOf(dw) < 0) return;
       var tm = studentTimes(s)[dw]; if (!tm) return;
       var st = t2m(tm), en = st + Math.round((+s.defaultHours || 1) * 60);
       out.push({ id: 'v:' + s.id + ':' + iso, virtual: 1, kind: 'class', sid: s.id, date: iso, time: m2t(st), endTime: m2t(en), em: en, sm: st,
