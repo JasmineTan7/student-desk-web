@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Class end alarm</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:Outfit,Manrope,"Segoe UI",Roboto,Arial,sans-serif;-webkit-tap-highlight-color:transparent}
+#sdroot{background:#d9c9a8;color:#1d2a44;height:844px}
+#vid,#rev,#still{position:absolute;left:0;top:0;width:390px;height:844px;object-fit:cover;object-position:46% 50%;display:block}
+.shade{position:absolute;left:0;right:0;pointer-events:none}
+.top{top:0;height:230px;background:linear-gradient(180deg,rgba(247,234,216,.78),rgba(247,234,216,0))}
+.bot{bottom:0;height:260px;background:linear-gradient(0deg,rgba(20,28,48,.5),rgba(20,28,48,0))}
+.pill{position:absolute;left:50%;top:58px;transform:translateX(-50%);white-space:nowrap;padding:8px 20px;border-radius:999px;background:rgba(255,255,255,.62);border:1px solid rgba(29,42,68,.14);backdrop-filter:blur(8px);font-size:15px;font-weight:600;letter-spacing:.02em}
+.big{position:absolute;left:0;right:0;top:100px;text-align:center;font-weight:200;font-size:84px;line-height:1;letter-spacing:-3px;font-variant-numeric:tabular-nums;text-shadow:0 2px 18px rgba(255,255,255,.55)}
+.ctl{position:absolute;left:0;right:0;bottom:54px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.btn{width:58%;min-width:210px;cursor:pointer;font-family:inherit;transition:transform .15s}
+.btn:active{transform:scale(.97)}
+.glass{height:56px;border:1.5px solid rgba(255,255,255,.55);border-radius:28px;background:rgba(255,255,255,.62);backdrop-filter:blur(10px);color:#1d2a44;font-weight:600;font-size:17px}
+.solid{height:60px;border:0;border-radius:30px;background:#1d2a44;color:#fff;font-weight:700;font-size:18px}
+[hidden]{display:none!important}
+</style>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#000!important;display:block!important}
+#sdroot,#phone.phone{position:absolute!important;left:50%;top:50%;width:390px!important;max-height:none!important;transform-origin:50% 50%;overflow:hidden;border-radius:0!important}
+body:not(.preview) #replayBtn,body:not(.preview) [data-click=replay]{display:none!important}</style>
+<script>
+(function(){
+ var cfg={};
+ try{if(window.AndroidThemed)cfg=JSON.parse(AndroidThemed.config())}catch(e){}
+ try{var h=location.hash.slice(1);if(h&&!Object.keys(cfg).length)cfg=JSON.parse(decodeURIComponent(escape(atob(h))))}catch(e){}
+ window.SDCFG=cfg;
+ function send(k){try{if(window.AndroidThemed){AndroidThemed[k]();return}}catch(e){}try{parent.postMessage({sd:k},'*')}catch(e){}}
+ window.NB={snooze:function(){send('snooze')},stop:function(){send('stop')},ringNow:function(){send('ringNow')}};
+ window.SD={};
+ window.p2=function(n){return String(n).padStart(2,'0')};
+ window.hhmm=function(ms){var d=new Date(ms);return p2(d.getHours())+':'+p2(d.getMinutes())};
+ function fit(){var r=document.getElementById('sdroot')||document.querySelector('#phone.phone');if(!r)return;var wa=innerWidth/390,ha=innerHeight/844,port=innerWidth/innerHeight<=0.7,s=port?wa:Math.min(wa,ha),h=port?innerHeight/s:844;r.style.setProperty('height',h+'px','important');r.style.transform='translate(-50%,-50%) scale('+s+')'}
+ addEventListener('resize',fit);
+ document.addEventListener('DOMContentLoaded',function(){fit();if(cfg.preview)document.body.classList.add('preview')});
+ addEventListener('message',function(e){var m=e.data||{};if(!m.sd)return;var f=SD[m.sd];if(f)f(m.a,m.b)});
+})();
+</script>
+</head>
+<body>
+<div id="sdroot">
+  <video id="rev" src="classend_rev.mp4" muted playsinline preload="auto" disablepictureinpicture hidden></video>
+  <video id="vid" src="classend.mp4" muted loop playsinline autoplay preload="auto" disablepictureinpicture></video>
+  <img id="still" src="classend_snooze.jpg" alt="" hidden>
+  <div class="shade top"></div><div class="shade bot"></div>
+  <div class="pill" id="pill"><span id="lbl">Class ends!!</span></div>
+  <div class="big" id="clock">17:00</div>
+  <div class="ctl">
+    <div id="ringCtl" style="display:contents">
+      <button class="btn glass" id="snoozeBtn" type="button">Snooze <span style="font-weight:500;opacity:.8">&middot; <span id="snoozeLabel">10</span> min</span></button>
+      <button class="btn solid" id="stopBtn" type="button">Stop</button>
+    </div>
+    <div id="snzCtl" style="display:contents" hidden>
+      <button class="btn glass" id="ringBtn" type="button">Ring now</button>
+      <button class="btn solid" id="stopBtn2" type="button">Stop alarm</button>
+    </div>
+  </div>
+</div>
+<script>
+(function(){
+  var SNZ=SDCFG.snoozeMin||10;
+  var mode='ringing', left=0, tick=null;
+  var vid=document.getElementById('vid'), still=document.getElementById('still');
+  function $(i){return document.getElementById(i)}
+  function pad(n){return String(n).padStart(2,'0')}
+  var label=SDCFG.label||'Class ends!!', time=SDCFG.time||'17:00';
+  /* load both clips fully into memory so seeking works on any server */
+  ['vid','rev'].forEach(function(id){ var el=document.getElementById(id), u=el.getAttribute('src'); if(!u||!window.fetch||!window.URL)return;
+    fetch(u).then(function(r){ if(!r.ok)throw 0; return r.blob(); }).then(function(b){ if(!b.size)throw 0; var t=0; try{t=el.currentTime}catch(e){} var w=!el.paused; el.src=URL.createObjectURL(b); el.load(); el.onloadedmetadata=function(){ try{ if(id==='vid'&&last!=='snoozed'&&last!=='stopped'){ el.currentTime=t; if(w)el.play(); } }catch(e){} }; }).catch(function(){}); });
+  var fb; var rev=document.getElementById('rev'), SPEED=1, revT=null;
+  function dur(){ return (vid.duration&&isFinite(vid.duration))?vid.duration:10; }
+  function stopRev(){ if(typeof fb!=='undefined')clearTimeout(fb); if(revT){clearInterval(revT);revT=null} try{rev.pause()}catch(e){} rev.onended=null; rev.hidden=true; }
+  function pos(){ return revT ? Math.max(0,dur()-(rev.currentTime||0)) : (vid.currentTime||0); }
+  /* back at the first scene: the film plays on normally (1x, looping) */
+  /* back at the first scene: it rests there (0.00s-0.01s) until the alarm rings again */
+  function showFirst(){ stopRev(); vid.hidden=false; still.hidden=true; try{ vid.pause(); vid.loop=false; vid.playbackRate=1; vid.currentTime=0; }catch(e){} }
+  function playVideo(){ stopRev(); vid.loop=true; vid.playbackRate=1; still.hidden=true; vid.hidden=false; try{ vid.currentTime=0; var p=vid.play(); if(p&&p.catch)p.catch(function(){}); }catch(e){} }
+  /* snoozed: the film rewinds at half speed (reversed copy, played from the matching point) back to the first scene, then plays on at 1x */
+  function freeze(){
+    var T=pos(); try{vid.pause()}catch(e){}
+    if(T<0.15){ showFirst(); return; }
+    stopRev(); rev.hidden=false; vid.hidden=true; still.hidden=true; rev.playbackRate=SPEED;
+    var go=function(){ try{ rev.currentTime=Math.max(0,dur()-T); var p=rev.play(); if(p&&p.catch)p.catch(function(){}); }catch(e){} };
+    if(rev.readyState>=1) go(); else rev.onloadedmetadata=go;
+    rev.onended=showFirst;
+    fb=setTimeout(function(){ if(revT) showFirst(); }, (T/SPEED)*1000+1500);
+    revT=setInterval(function(){ if(rev.ended||rev.currentTime>=dur()-0.05){ showFirst(); } },100);
+  }
+  var last='', stopFrom=0;
+  /* stopped: carries on from the scene it is at, at double speed, to the end */
+  function finishVideo(){
+    var T=pos(); stopFrom=T; stopRev(); vid.loop=false; still.hidden=true; vid.hidden=false;
+    try{ vid.currentTime=T; vid.playbackRate=2; var p=vid.play(); if(p&&p.catch)p.catch(function(){}); }catch(e){}
+  }
+  function holdFor(){ return Math.round(Math.max(0,dur()-pos())/2*1000)+500; }
+  function render(){
+    $('ringCtl').hidden=mode!=='ringing'; $('snzCtl').hidden=mode!=='snoozed'; $('snoozeLabel').textContent=SNZ;
+    if(mode!==last){ if(mode==='snoozed')freeze(); else if(mode==='ringing')playVideo(); else finishVideo(); last=mode; }
+    if(mode==='ringing'){ $('lbl').textContent=label; $('clock').textContent=time; }
+    else if(mode==='snoozed'){ $('lbl').textContent='Snoozed \u00b7 rings at '+hhmm(Date.now()+left*1000); $('clock').textContent=Math.floor(left/60)+':'+pad(left%60); }
+    else { $('lbl').textContent='Class ended'; $('clock').textContent=time; }
+  }
+  function countdown(){
+    if(tick)clearInterval(tick);
+    tick=setInterval(function(){ if(mode!=='snoozed')return; left=Math.max(0,left-1); if(left<=0){ if(window.AndroidThemed){left=1}else{mode='ringing';left=0} } render(); },1000);
+  }
+  $('snoozeBtn').onclick=function(){mode='snoozed';left=SNZ*60;render();NB.snooze()};
+  $('ringBtn').onclick=function(){NB.ringNow();mode='ringing';left=0;render()};
+  $('stopBtn').onclick=$('stopBtn2').onclick=function(){ try{ if(window.AndroidThemed&&AndroidThemed.hold)AndroidThemed.hold(holdFor()); }catch(e){} mode='stopped';render();NB.stop()};
+  SD.ring=function(){mode='ringing';left=0;render()};
+  SD.snoozed=function(until){mode='snoozed';left=Math.max(1,Math.round((until-Date.now())/1000));render()};
+  SD.stopped=function(){mode='stopped';render()};
+  document.addEventListener('click',function(){ if(mode==='ringing'&&vid.paused){var p=vid.play();if(p&&p.catch)p.catch(function(){})} },true);
+  countdown(); render();
+})();
+</script>
+</body></html>

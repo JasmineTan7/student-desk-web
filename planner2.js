@@ -9,11 +9,11 @@
   window.HOL_TPL = HOL_TPL;
 
   /* ---- alarm settings: a default per category, optionally replaced on one event ---- */
-  var ALARM_DEF = { commute: { on: true, name: '{student}, {classtime}hrs', theme: 'commute' }, end: { on: true, name: 'Class ends!!' }, work: { on: true, name: '{title}' }, personal: { on: true, name: '{title}' }, wake: { on: true, name: 'Wake up!', theme: 'lakeside' }, hpack: { on: true, name: 'Pack your luggage', theme: 'luggage' }, htrip: { on: true, name: 'Travel day', theme: 'travel' } };
-  var TH_NAMES = { std: 'Standard alarm', lakeside: 'Lakeside Sunrise', luggage: 'Pack your luggage', travel: 'Travel day', commute: 'Commute' };
-  var TH_ALL = ['lakeside', 'luggage', 'travel', 'commute'];
+  var ALARM_DEF = { commute: { on: true, name: '{student}, {classtime}hrs', theme: 'commute' }, end: { on: true, name: 'Class ends!!', theme: 'classend' }, work: { on: true, name: '{title}' }, personal: { on: true, name: '{title}' }, wake: { on: true, name: 'Wake up!', theme: 'lakeside' }, hpack: { on: true, name: 'Pack your luggage', theme: 'luggage' }, htrip: { on: true, name: 'Travel day', theme: 'travel' } };
+  var TH_NAMES = { std: 'Standard alarm', lakeside: 'Lakeside Sunrise', luggage: 'Pack your luggage', travel: 'Travel day', commute: 'Commute', classend: 'Class end' };
+  var TH_ALL = ['lakeside', 'luggage', 'travel', 'commute', 'classend'];
   var TH_BY_CAT = { wake: TH_ALL, personal: TH_ALL, commute: TH_ALL, work: TH_ALL, end: TH_ALL, hpack: TH_ALL, htrip: TH_ALL };
-  var TH_SNZ = { lakeside: 9, luggage: 10, travel: 10, commute: 10 };
+  var TH_SNZ = { lakeside: 9, luggage: 10, travel: 10, commute: 10, classend: 10 };
   window.TH_ALL = TH_ALL; window.TH_NAMES = TH_NAMES; window.TH_BY_CAT = TH_BY_CAT; window.TH_SNZ = TH_SNZ;
   var ALARM_LBL = { commute: 'Commute (time to leave)', end: 'Class end', work: 'Work events', personal: 'Personal events', wake: 'Wake-up', hpack: 'Personal holiday: packing (evening before)', htrip: 'Personal holiday: travel day (first day)' };
   function alDefs() { var o = {}; try { o = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) {} var r = {}; Object.keys(ALARM_DEF).forEach(function (k) { r[k] = Object.assign({}, ALARM_DEF[k], o[k] || {}); }); return r; }
@@ -161,6 +161,8 @@
   /* ---- day-before reminder, fed into the alarm engine ---- */
   /* this student's own alarm settings (title, scene, song) for the commute ('c') or class-end ('e') alarm */
   function stCfg(sid, k) { var s = stu(sid) || {}, o = {}; try { o = (JSON.parse(s.alarmCfg || '{}') || {})[k] || {}; } catch (e) {} return o; }
+  function evOv(key, k) { var o = {}; try { o = ((JSON.parse((S.settings || {}).alarmDefaults || '{}') || {})._ov || {})[key] || {}; } catch (e) {} return o[k] || {}; }
+  window.evOv = evOv;
   function stTh(o, def) { return o.theme && (o.theme === 'std' || TH_NAMES[o.theme]) ? o.theme : (def || 'std'); }
   window.alarmPlans = function () {
     var out = [], today = todayISO(), D = alDefs();
@@ -189,11 +191,11 @@
     for (var i = 0; i < 14; i++) {
       var d = addD(today, i), cls = classesOn(d);
       if (D.commute.on) commutesFor(cls).forEach(function (c) {   // rings when it is time to leave
-        var s = stu(c.sid) || {}, sc = stCfg(c.sid, 'c');
-        out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: sc.song ? 'st:' + c.sid + ':c' : '', title: fmtName(sc.name || D.commute.name, { student: s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
+        var s = stu(c.sid) || {}, sc = Object.assign({}, stCfg(c.sid, 'c'), evOv(c.id, 'c')), ovC = evOv(c.id, 'c');
+        out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: ovC.song ? 'ov:' + c.id + ':c' : (sc.song ? 'st:' + c.sid + ':c' : ''), title: fmtName(sc.name || D.commute.name, { student: s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
       });
       if (on && D.end.on) cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0; })).forEach(function (c) {   // first ring + 3 snoozes of 5 min
-        var sc = stCfg(c.sid, 'e'); out.push({ id: 'end-' + c.id, theme: stTh(sc, D.end.theme), toneId: sc.song ? 'st:' + c.sid + ':e' : '', title: fmtName(sc.name || D.end.name, { title: c.title, time: c.endTime, student: (stu(c.sid) || {}).name }), date: d, time: c.endTime, category: 'work', alarm: 1, deviceId: '', note: c.title, virtual: 1, maxRing: END_RINGS, snoozeMs: END_SNOOZE });
+        var ovE = evOv(c.id, 'e'), sc = Object.assign({}, stCfg(c.sid, 'e'), ovE); out.push({ id: 'end-' + c.id, theme: stTh(sc, D.end.theme), toneId: ovE.song ? 'ov:' + c.id + ':e' : (sc.song ? 'st:' + c.sid + ':e' : ''), title: fmtName(sc.name || D.end.name, { title: c.title, time: c.endTime, student: (stu(c.sid) || {}).name }), date: d, time: c.endTime, category: 'work', alarm: 1, deviceId: '', note: c.title, virtual: 1, maxRing: END_RINGS, snoozeMs: END_SNOOZE });
       });
     }
     return out;
@@ -230,8 +232,10 @@
   window.waDraft = function (i) { window.open('https://wa.me/?text=' + encodeURIComponent($('hd' + i).value), '_blank'); };
 
   /* ---- planner page ---- */
+  window._pvMap = window._pvMap || {};
   function pRow2(p) {
-    var open = p.open || (p.virtual ? "studentForm('" + p.sid + "')" : "planForm('" + p.id + "')");
+    if (p.virtual) window._pvMap[p.id] = p;
+    var open = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
     var tm = isHol(p.category) ? '<span class="mono">All day</span>' : (p.category === 'extra' && !p.time) ? '<span class="mono">No time</span>' : '<span class="mono">' + esc(p.time) + (p.endTime ? '–' + esc(p.endTime) : '') + '</span>';
     var sub = p.virtual ? '' : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
     var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(function (i) { return (stu(i) || {}).name; }).join(', ') + '</span>' : '';
@@ -248,7 +252,8 @@
         var iso = y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + d).slice(-2), ps = dayEvents(iso).filter(function (p) { return p.category !== 'commute'; });
         body += '<div class="cell' + (iso === t ? ' today' : '') + '" onclick="planForm(null,\'' + iso + '\')"><button class="dn" onclick="event.stopPropagation();pDay(\'' + iso + '\')" aria-label="Open day">' + d + '</button>'
           + ps.slice(0, 4).map(function (p) {
-            var go = p.open || (p.virtual ? "studentForm('" + p.sid + "')" : "planForm('" + p.id + "')");
+            if (p.virtual) window._pvMap[p.id] = p;
+            var go = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
             return '<span class="chip c-' + p.category + '" onclick="event.stopPropagation();' + go + '">' + (p.alarm ? '⏰ ' : '') + (isHol(p.category) || !p.time ? '' : esc(p.time) + ' ') + esc(p.title || CATS[p.category]) + '</span>';
           }).join('')
           + (ps.length > 4 ? '<span class="sub" style="font-size:11px">+' + (ps.length - 4) + ' more</span>' : '') + '</div>';

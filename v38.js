@@ -100,14 +100,14 @@
       + '<div style="padding:10px 0;border-top:1px solid var(--bd);display:grid;gap:8px"><b>Themed alarm screens</b>'
       + '<label class="chk"><input type="checkbox" id="adWx"' + (thWeatherOn() ? ' checked' : '') + ' onchange="thAskLoc(this)"> Use my location to show the weather on my commute alarm</label>'
       + '<div class="hint">Only the weather is looked up (Open-Meteo). Your location is not stored or sent anywhere else. It is asked for only here.</div>'
-      + '<div style="display:flex;gap:10px;flex-wrap:wrap">' + ['lakeside', 'luggage', 'travel', 'commute'].map(function (t) { return '<label style="font-size:12px;color:var(--mut)">' + TH_NAMES[t] + ' snooze (min)<input id="adSz_' + t + '" type="number" min="1" max="30" value="' + thSnz(t) + '" style="width:90px"></label>'; }).join('') + '</div>'
-      + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + ['lakeside', 'luggage', 'travel', 'commute'].map(function (t) { return '<button class="btn" onclick="thPreview(\'' + t + '\')">Preview ' + TH_NAMES[t] + '</button>'; }).join('') + '</div></div>'
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap">' + ['lakeside', 'luggage', 'travel', 'commute', 'classend'].map(function (t) { return '<label style="font-size:12px;color:var(--mut)">' + TH_NAMES[t] + ' snooze (min)<input id="adSz_' + t + '" type="number" min="1" max="30" value="' + thSnz(t) + '" style="width:90px"></label>'; }).join('') + '</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + ['lakeside', 'luggage', 'travel', 'commute', 'classend'].map(function (t) { return '<button class="btn" onclick="thPreview(\'' + t + '\')">Preview ' + TH_NAMES[t] + '</button>'; }).join('') + '</div></div>'
       + '<div style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" onclick="saveAlarmDefs()">Save defaults</button><button class="btn" onclick="resetAlarmDefs()">Reset to original</button></div></div>';
     return _settings() + card + toneCard();
   };
   window.saveAlarmDefs = function () {
     var o = {}; Object.keys(window.ALARM_LBL).forEach(function (k) { o[k] = { on: $('adOn_' + k).checked, name: $('adNm_' + k).value.trim() || ALARM_DEF[k].name, theme: $('adTh_' + k) ? $('adTh_' + k).value : 'std' }; });
-    o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
+    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
     var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); toast('Default alarm settings saved'); render();
   };
   window.resetAlarmDefs = function () { S.settings = S.settings || {}; S.settings.alarmDefaults = ''; op('saveSettings', { alarmDefaults: '' }); stash(); toast('Defaults restored'); render(); };
@@ -286,4 +286,52 @@
   };
   window.thClose = function () { var o = $('thov'); if (o) { o.style.display = 'none'; o.innerHTML = ''; } };
   window.addEventListener('message', function (e) { var m = e.data || {}; if (m.sd === 'stop') setTimeout(thClose, 2200); });
+
+  /* ---- alarm choices for one automatic class event (commute, class start, class end) ---- */
+  function ovAll() { try { return JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) { return {}; } }
+  function ovKey(id, kind, sid) { var m = /^c:([^:]+):(.+)$/.exec(id); return m ? 'v:' + m[1] + ':' + m[2] : id; }
+  window.evAlarm = function (id, sid) {
+    var p = (window._pvMap || {})[id] || {}, key = ovKey(id, p.kind, sid), st = (S.students.find(function (x) { return x.id === sid; }) || {}), ov = (ovAll()._ov || {})[key] || {}, D = alarmDefs();
+    var secs = []; if (p.kind !== 'extra') secs.push(['c', 'Commute alarm (time to leave)']); secs.push(['e', 'Class end alarm']);
+    window._evKey = key;
+    var html = '<div class="sub"><b>' + esc(p.title || 'Class') + '</b> · ' + dmy(p.date || '') + ' ' + esc(p.time || '') + (st.name ? ' · ' + esc(st.name) : '') + '</div><div class="hint">Only this one event uses what you choose here. Tick “follow default” to use the student’s setting or the default.</div>';
+    secs.forEach(function (x) {
+      var k = x[0], o = ov[k] || {}, dTh = k === 'c' ? ((D.commute || {}).theme || 'std') : ((D.end || {}).theme || 'std'), tid = 'ov:' + key + ':' + k, sg = o.song || null;
+      html += '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>' + x[1] + '</b>'
+        + '<label class="chk"><input type="checkbox" id="evTD_' + k + '"' + (o.theme ? '' : ' checked') + ' onchange="$(\'evTS_' + k + '\').style.display=this.checked?\'none\':\'\'"> Alarm scene: follow default (' + esc(TH_NAMES[dTh] || 'Standard alarm') + ')</label>'
+        + '<select id="evTS_' + k + '" style="' + (o.theme ? '' : 'display:none') + '"><option value="std"' + (o.theme === 'std' ? ' selected' : '') + '>Standard alarm</option>' + TH_ALL.map(function (t) { return '<option value="' + t + '"' + (o.theme === t ? ' selected' : '') + '>' + TH_NAMES[t] + '</option>'; }).join('') + '</select>'
+        + '<div><label style="font-size:12px">Alarm title (empty = default)</label><input id="evN_' + k + '" value="' + esc(o.name || '') + '"></div>'
+        + '<label class="chk"><input type="checkbox" id="evSD_' + k + '"' + (sg ? '' : ' checked') + ' onchange="evSong(\'' + k + '\')"> Alarm song: follow default</label><div id="evSG_' + k + '"></div></div>';
+    });
+    openDrawer('Alarm for this event', html, '<button class="btn" onclick="closeDrawer();studentForm(\'' + sid + '\')">Edit student</button><span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="evSave()">Save</button>');
+    window._evSecs = secs.map(function (x) { return x[0]; }); window._evOv = JSON.parse(JSON.stringify(ov)); window._evSecs.forEach(evSong);
+  };
+  window.evSong = function (k) {
+    var box = $('evSG_' + k), on = !$('evSD_' + k).checked, tid = 'ov:' + window._evKey + ':' + k, o = (window._evOv[k] = window._evOv[k] || {});
+    if (!box) return; if (!on) { box.innerHTML = ''; return; }
+    if (!window.AndroidAlarm || !AndroidAlarm.toneInfoFor) { box.innerHTML = '<div class="hint">Songs are chosen in the Android app, from the songs on your phone.</div>'; $('evSD_' + k).checked = true; return; }
+    var t = sgInfo(tid), nm = t.name || (o.song || {}).name || '', part = t.name ? t.end > 0 : ((o.song || {}).end > 0);
+    box.innerHTML = '<div class="sub">Song: <b>' + esc(nm || 'none chosen yet') + '</b></div><div class="tb"><button class="btn" type="button" onclick="evPick(\'' + k + '\')">Choose a song from my phone</button></div>'
+      + (nm ? '<div class="row2"><div><label style="font-size:12px">From (m:ss, 0:00 = start)</label><input id="evSS_' + k + '" value="' + mmss(t.name ? t.start : (o.song || {}).start || 0) + '"></div><div><label style="font-size:12px">To (m:ss, 0:00 = whole song)</label><input id="evSE_' + k + '" value="' + mmss(part ? (t.name ? t.end : o.song.end) : 0) + '"></div></div>' : '');
+  };
+  window.evPick = function (k) {
+    var tid = 'ov:' + window._evKey + ':' + k; AndroidAlarm.pickToneFor(tid);
+    var n = 0, h = setInterval(function () { var t = sgInfo(tid); if ((t && t.pending === false && t.name) || ++n > 120) { clearInterval(h); if ($('evSG_' + k)) evSong(k); } }, 1000);
+  };
+  window.evSave = function () {
+    var all = ovAll(), ov = all._ov = all._ov || {}, key = window._evKey, rec = {}, today = todayISO();
+    window._evSecs.forEach(function (k) {
+      var o = {}; if (!$('evTD_' + k).checked) o.theme = $('evTS_' + k).value; var nm = $('evN_' + k).value.trim(); if (nm) o.name = nm;
+      var tid = 'ov:' + key + ':' + k;
+      if (!$('evSD_' + k).checked && window.AndroidAlarm && AndroidAlarm.toneInfoFor) {
+        var t = sgInfo(tid); if (t.name) { var s0 = $('evSS_' + k) ? parseMs($('evSS_' + k).value) : 0, e0 = $('evSE_' + k) ? parseMs($('evSE_' + k).value) : 0; if (!(e0 > s0)) { s0 = 0; e0 = 0; } AndroidAlarm.setToneRangeFor(tid, s0, e0); o.song = { name: t.name, start: s0, end: e0 }; }
+      } else if (window.AndroidAlarm && AndroidAlarm.clearToneFor) { try { AndroidAlarm.clearToneFor(tid); } catch (e) {} }
+      if (Object.keys(o).length) rec[k] = o;
+    });
+    if (Object.keys(rec).length) ov[key] = rec; else delete ov[key];
+    Object.keys(ov).forEach(function (kk) { var d = kk.slice(-10); if (/^\d{4}-\d\d-\d\d$/.test(d) && d < today) delete ov[kk]; });   // past events are dropped
+    var ks = Object.keys(ov); while (ks.length > 25) delete ov[ks.shift()];
+    if (!ks.length) delete all._ov;
+    var js = JSON.stringify(all); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); closeDrawer(); toast('Alarm saved for this event'); render();
+  };
 })();

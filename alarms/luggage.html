@@ -27,7 +27,15 @@ a{color:#e9b872}a:hover{color:#f3cf98}
 <style>html,body{height:100%}body{background:#0b0d11;display:flex;align-items:center;justify-content:center}</style>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000!important;display:block!important}
 #sdroot,#phone.phone{position:absolute!important;left:50%;top:50%;width:390px!important;max-height:none!important;transform-origin:50% 50%;overflow:hidden;border-radius:0!important}
-body:not(.preview) #replayBtn,body:not(.preview) [data-click=replay]{display:none!important}</style>
+body:not(.preview) #replayBtn,body:not(.preview) [data-click=replay]{display:none!important}
+/* tweak: window higher, pill and clock on the window, narrower buttons */
+.sway{top:108px!important;height:518px!important}
+.sway svg{height:100%!important}
+[aria-live=polite] #lbl{white-space:nowrap}
+[aria-live=polite]{padding-top:168px!important;z-index:6}
+#t0,[aria-live=polite] .enter>div:nth-child(2){margin-top:25px!important}
+div[style*="bottom: 34px"] button[data-click="snooze"],div[style*="bottom: 34px"] button[data-click="stop"],div[style*="bottom: 34px"] button[data-click="ring"]{display:block;width:48%!important;min-width:200px;margin-left:auto!important;margin-right:auto!important}
+</style>
 <script>
 (function(){
  var cfg={};
@@ -62,11 +70,7 @@ body:not(.preview) #replayBtn,body:not(.preview) [data-click=replay]{display:non
   <div aria-live="polite" style="position: absolute; top: 0; left: 0; right: 0; padding: 50px 28px 0; display: flex; flex-direction: column; align-items: center; text-align: center">
     <div data-if="isRinging">
       <div class="enter" style="display: flex; flex-direction: column; align-items: center; gap: 2px">
-        <div style="display: flex; align-items: center; gap: 10px; padding: 7px 16px 7px 12px; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1); font-size: 14px; font-weight: 600; letter-spacing: 0.02em">
-          <span style="position: relative; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center">
-            <span class="ring" style="position: absolute; inset: 0; border-radius: 50%; background: #e9b872"></span>
-            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ece6dc" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="position: relative"><rect x="4" y="7" width="16" height="13" rx="2"></rect><path d="M9 7V4h6v3"></path><path d="M4 12h16"></path></svg>
-          </span>
+        <div style="display: flex; align-items: center; gap: 10px; padding: 7px 18px; white-space: nowrap; border-radius: 999px; background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.1); font-size: 14px; font-weight: 600; letter-spacing: 0.02em">
           <span id="lbl">Pack your luggage</span>
         </div>
         <div style="font-family: Outfit, sans-serif; font-weight: 200; font-size: 72px; line-height: 1; letter-spacing: -3px; margin-top: 8px" id="t0">21:00</div>
@@ -144,7 +148,7 @@ const pad = (n) => String(n).padStart(2, '0');
 function vals() {
 
   const looks = {
-    ringing: { shade: '16%', f: 'brightness(.95)', lamp: 0, spill: 0.8, dim: 0, lit: 0 },
+    ringing: { shade: '19.5%', f: 'brightness(.95)', lamp: 0, spill: 0.8, dim: 0, lit: 0 },
     snoozed: { shade: '58%', f: 'brightness(.78) saturate(.85)', lamp: 1, spill: 0.35, dim: 0.35, lit: 0 },
     stopped: { shade: '0%', f: 'brightness(1.06) saturate(1.08)', lamp: 0, spill: 0.6, dim: 0, lit: 1 }
   };

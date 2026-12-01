@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#000000">
 <title>Travel alarm — zip into a boarding pass</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@200;300&family=Manrope:wght@500;600;700;800&family=Merriweather:wght@400;700&family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
@@ -12,41 +15,54 @@
   @keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   .phone{position:relative;width:390px;height:844px;overflow:hidden;border-radius:44px;background:#0f2a30;color:#0d2b2c}
   .scene{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 2.8s cubic-bezier(.45,.05,.25,1),filter 1.5s ease}
-  .phone.snoozed .scene{transform:scale(1.25);filter:brightness(.62) saturate(.8) contrast(1.06);transition:transform 90s linear,filter 1.5s ease}
   .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 75% 60% at 50% 62%,rgba(0,0,0,0) 40%,rgba(2,12,14,.65) 100%);opacity:0;transition:opacity 1.5s ease}
-  .phone.snoozed .vignette{opacity:1}
-  .header{position:absolute;top:0;left:0;right:0;padding:58px 28px 0;display:flex;flex-direction:column;align-items:center;text-align:center;transition:opacity .8s ease,color 1s ease}
-  .phone.snoozed .header{color:#fff}
-  .phone.zipping .header,.phone.stopped .header{opacity:0}
+  .header{position:absolute;top:0;left:0;right:0;padding:72px 28px 0;display:flex;flex-direction:column;align-items:center;text-align:center;transition:opacity .8s ease,color 1s ease}
   .block{display:flex;flex-direction:column;align-items:center;gap:2px;animation:rise .7s ease both}
   .pill{display:flex;align-items:center;gap:10px;padding:7px 16px 7px 12px;border-radius:999px;background:rgba(255,255,255,.82);backdrop-filter:blur(8px);color:#0d2b2c;font-size:14px;font-weight:600;letter-spacing:.02em}
   .dot{position:relative;width:22px;height:22px;display:flex;align-items:center;justify-content:center}
   .dot span{position:absolute;inset:0;border-radius:50%;background:#e8664a;animation:pulse 1.6s ease-out infinite}
-  .big{font-family:Outfit,sans-serif;font-weight:200;font-size:96px;line-height:1;letter-spacing:-4px;margin-top:8px;font-variant-numeric:tabular-nums;text-shadow:0 1px 18px rgba(255,255,255,.6)}
-  .phone.snoozed .big{text-shadow:0 2px 16px rgba(0,0,0,.5)}
-  .flaps{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 0 12px rgba(0,0,0,.45))}
-  .flap{position:absolute;inset:0;transition:clip-path .6s ease-out}
-  .flapL{clip-path:polygon(-10px 0px,-1400px 0px,195px 960px,195px 960px,-10px 960px)}
-  .flapR{clip-path:polygon(400px 0px,1790px 0px,195px 960px,195px 960px,400px 960px)}
-  .phone.zipping .flapL{clip-path:polygon(-10px 0px,-1400px 0px,195px 800px,195px 900px,-10px 900px)}
-  .phone.zipping .flapR{clip-path:polygon(400px 0px,1790px 0px,195px 800px,195px 900px,400px 900px)}
-  .phone.stopped .flap{transition:clip-path 3s cubic-bezier(.55,0,.3,1)}
-  .phone.stopped .flapL{clip-path:polygon(-10px 0px,195px 0px,195px 0px,195px 900px,-10px 900px)}
-  .phone.stopped .flapR{clip-path:polygon(400px 0px,195px 0px,195px 0px,195px 900px,400px 900px)}
-  .seam,.pull{position:absolute;pointer-events:none;top:960px;transition:top .6s ease-out,opacity .8s ease}
-  .seam{left:173px;width:44px;bottom:0;border-left:1.5px dashed rgba(0,0,0,.18);border-right:1.5px dashed rgba(0,0,0,.18);box-sizing:border-box}
+  .big{font-family:Outfit,sans-serif;font-weight:200;font-size:96px;line-height:1;letter-spacing:-4px;margin-top:8px;font-variant-numeric:tabular-nums}
+  .flaps{position:absolute;inset:0;pointer-events:none;filter:drop-shadow(0 0 12px rgba(0,0,0,.45));transition:filter 1.2s ease}
+  .phone.snoozed .flaps{filter:drop-shadow(0 0 12px rgba(0,0,0,.45)) brightness(.82)}
+  .flap{position:absolute;inset:0;transition:clip-path 1.6s cubic-bezier(.45,0,.4,1)}
+  .flapL{clip-path:polygon(-10px 0px,195px 0px,195px 0px,195px 900px,-10px 900px)}
+  .flapR{clip-path:polygon(400px 0px,195px 0px,195px 0px,195px 900px,400px 900px)}
+  .phone.snoozed .flap{transition:clip-path 2.6s cubic-bezier(.45,0,.4,1)}
+  .phone.snoozed .flapL{clip-path:polygon(-10px 0px,-873px 0px,195px 650px,195px 900px,-10px 900px)}
+  .phone.snoozed .flapR{clip-path:polygon(400px 0px,1263px 0px,195px 650px,195px 900px,400px 900px)}
+  .seam{transition:top 1.6s cubic-bezier(.45,0,.4,1),opacity .4s ease 1.2s}
+  .pull{transition:top 1.6s cubic-bezier(.45,0,.4,1)}
+  .phone.snoozed .seam{opacity:1;top:650px;transition:top 2.6s cubic-bezier(.45,0,.4,1),opacity .3s ease}
+  .phone.snoozed .pull{top:650px;transition:top 2.6s cubic-bezier(.45,0,.4,1)}
+  .phone.snoozed .slider{opacity:1}
+  .phone.snoozed .pull svg{transform:rotate(180deg)}
+  .phone.snoozed .header .big{text-shadow:0 2px 14px rgba(0,0,0,.55)}
+  .phone.snoozed .scene{filter:brightness(.8)}
+  .phone.unzipping .flap{transition:clip-path 3s cubic-bezier(.45,0,.4,1)}
+  .phone.unzipping .flapL{clip-path:polygon(-10px 0px,-1100px 0px,195px 788px,195px 900px,-10px 900px)}
+  .phone.unzipping .flapR{clip-path:polygon(400px 0px,1490px 0px,195px 788px,195px 900px,400px 900px)}
+  .phone.open .flap{transition:clip-path .8s cubic-bezier(.4,0,.8,.6)}
+  .phone.open .flapL{clip-path:polygon(-10px 0px,-1600px 0px,195px 1100px,195px 1100px,-10px 1100px)}
+  .phone.open .flapR{clip-path:polygon(400px 0px,1990px 0px,195px 1100px,195px 1100px,400px 1100px)}
+  .flap .stub > *{visibility:hidden}
+  .seam,.pull{position:absolute;pointer-events:none;top:52px;z-index:4}
+  .seam{left:173px;width:44px;bottom:0;opacity:0;border-left:1.5px dashed rgba(0,0,0,.18);border-right:1.5px dashed rgba(0,0,0,.18);box-sizing:border-box}
   .seam::before{content:"";position:absolute;left:11px;width:19px;top:0;bottom:0;background:#2b2f36}
   .seam::after{content:"";position:absolute;left:16px;width:9px;top:0;bottom:0;background:repeating-linear-gradient(180deg,#c3c8cf 0 3px,rgba(195,200,207,0) 3px 6px)}
-  .pull{left:195px;width:0;height:0;opacity:0}
-  .slider{position:absolute;left:-9px;top:-6px;width:18px;height:26px;border-radius:4px 4px 7px 7px;background:linear-gradient(90deg,#8c939c,#e2e5e9 45%,#9aa1aa);box-shadow:0 2px 4px rgba(0,0,0,.4);transition:opacity .8s ease}
-  .phone.zipping .seam,.phone.zipping .pull{top:788px;transition:opacity .4s ease}
-  .phone.zipping .flap{transition:none}
-  .phone.zipping .pull{opacity:1}
-  .phone.stopped .seam,.phone.stopped .pull{top:52px;transition:top 3s cubic-bezier(.55,0,.3,1),opacity .8s ease 3s}
-  .phone.stopped .pull{opacity:1;transition:top 3s cubic-bezier(.55,0,.3,1),opacity .4s ease}
-  .phone.stopped .seam{opacity:0}
-  .phone.stopped .slider{opacity:0;transition:opacity .8s ease 3s}
-  .controls{position:absolute;left:0;right:0;bottom:30px;display:flex;flex-direction:column;align-items:center;gap:12px}
+  .pull{left:195px;width:0;height:0;opacity:1}
+  .slider{position:absolute;left:-9px;top:-6px;width:18px;height:26px;border-radius:4px 4px 7px 7px;background:linear-gradient(90deg,#8c939c,#e2e5e9 45%,#9aa1aa);box-shadow:0 2px 4px rgba(0,0,0,.4);opacity:0;transition:opacity .4s ease}
+  .phone.unzipping .seam{opacity:1;top:788px;transition:top 3s cubic-bezier(.45,0,.4,1),opacity .3s ease}
+  .phone.unzipping .pull{top:788px;transition:top 3s cubic-bezier(.45,0,.4,1)}
+  .phone.unzipping .slider{opacity:1}
+  .pull svg{transition:transform .4s ease}
+  .phone.unzipping .pull svg,.phone.open .pull svg{transform:rotate(180deg)}
+  .phone.open .seam{top:788px;opacity:0;transition:opacity .5s ease}
+  .phone.open .pull{top:788px;opacity:0;transition:opacity .5s ease .2s}
+  .header{z-index:5;color:#fff}
+  .header .big{text-shadow:0 2px 14px rgba(80,10,10,.45)}
+  .phone.unzipping .header,.phone.open .header{opacity:0}
+  .phone.open .scene{transform:scale(1.06);transition:transform 14s ease-out}
+  .controls{position:absolute;left:0;right:0;bottom:56px;display:flex;flex-direction:column;align-items:center;gap:12px}
   .bag{position:relative;width:210px;height:74px;padding:18px 0 0;border:0;background:none;transition:opacity .3s ease}
   .bag .handle{position:absolute;left:50%;top:0;width:64px;height:26px;margin-left:-32px;border:5px solid #d29a66;border-bottom:0;border-radius:18px 18px 0 0;box-sizing:border-box}
   .bag .tab{position:absolute;top:15px;width:14px;height:9px;border-radius:3px;background:#b97a45}
@@ -54,14 +70,17 @@
   .bag .body::before,.bag .body::after{content:"";position:absolute;left:12px;right:12px;border-top:1.5px dashed rgba(255,236,214,.42)}
   .bag .body::before{top:8px}.bag .body::after{bottom:7px}
   .stop{width:210px;height:52px;border:0;border-radius:26px;background:#fbf6ea;color:#0d2b2c;font-weight:700;font-size:17px;transition:opacity .35s ease,transform .35s ease}
-  .phone.zipping .controls .btn{opacity:0}
-  .phone.zipping .stop{transform:scale(.4)}
+  .controls{z-index:6}
+  .phone.unzipping .controls .btn{opacity:0;pointer-events:none}
+  .phone.unzipping .stop{transform:scale(.4)}
+  .phone.open .controls{display:none}
+  .replay{z-index:7}
   .btn{cursor:pointer;transition:transform .15s ease;font-family:Manrope,sans-serif}
   .btn:active{transform:scale(.97)}
   .btn:focus-visible{outline:2px solid #fff;outline-offset:3px}
   .glass{flex:1;height:56px;border:1px solid rgba(255,255,255,.35);border-radius:28px;background:rgba(6,36,38,.45);backdrop-filter:blur(12px);color:#fff;font-weight:600;font-size:16px}
   .solid{flex:1;height:56px;border:0;border-radius:28px;background:#fbf6ea;color:#0d2b2c;font-weight:700;font-size:17px}
-  .replay{position:absolute;right:24px;bottom:34px;width:48px;height:48px;padding:0;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:rgba(6,36,38,.45);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;animation:rise .7s ease 3s both}
+  .replay{position:absolute;right:24px;bottom:34px;width:48px;height:48px;padding:0;border:1px solid rgba(255,255,255,.35);border-radius:50%;background:rgba(6,36,38,.45);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;animation:rise .7s ease .6s both}
   [hidden]{display:none!important}
   .drop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);color:#fff;font-weight:700;font-size:18px;opacity:0;pointer-events:none;transition:opacity .2s}
   .phone.dragover .drop{opacity:1}
@@ -155,7 +174,7 @@ const CONFIG0 = {
 <template id="passTpl">
 <div style="position: relative; width: 390px; height: 844px; overflow: hidden; background: #ffffff; font-family: Manrope, system-ui, sans-serif; color: #1f1f1f; display: flex; flex-direction: column">
 
-  <div style="background: #d6403a; color: #ffffff; padding: 96px 28px 22px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center">
+  <div style="background: #d6403a; color: #ffffff; padding: 210px 28px 22px; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center">
     <div style="font-size: 31px; font-weight: 800; letter-spacing: 0.06em; font-family: Merriweather, serif">BOARDING PASS</div>
     <div style="font-size: 20px; font-weight: 600; opacity: 0.92; font-family: Merriweather, serif"><span data-f="airline"></span></div>
   </div>
@@ -204,7 +223,7 @@ const CONFIG0 = {
     <span style="position: absolute; right: -14px; top: -14px; width: 26px; height: 26px; border-radius: 50%; background: #1f2a33"></span>
   </div>
 
-  <div style="flex: 1; margin-top: 24px; background: #d6403a; color: #ffffff; padding: 22px 28px 30px; display: flex; flex-direction: column; gap: 14px">
+  <div class="stub" style="flex: 1; margin-top: 24px; background: #d6403a; color: #ffffff; padding: 22px 28px 30px; display: flex; flex-direction: column; gap: 14px">
     <div style="display: flex; align-items: center; justify-content: space-between">
       <div>
         <div style="font-size: 32px; font-weight: 800; line-height: 1; font-family: Inter, sans-serif"><span data-f="fromCode"></span></div>
@@ -255,18 +274,18 @@ function setRingsAt() { $('ringsAt').textContent = hhmm(Date.now() + (mode === '
 let mode = 'ringing', left = 0, zipT;
 function setMode(m) {
   mode = m;
-  phone.classList.remove('ringing', 'snoozed', 'zipping', 'stopped');
+  phone.classList.remove('ringing', 'snoozed', 'unzipping', 'open');
   phone.classList.add(m);
   $('ringingText').hidden = m !== 'ringing';
   $('snoozedText').hidden = m !== 'snoozed';
-  $('snoozeBtn').hidden = !(m === 'ringing' || m === 'zipping');
+  $('snoozeBtn').hidden = !(m === 'ringing' || m === 'unzipping');
   $('ringBtn').hidden = m !== 'snoozed';
-  $('stopBtn').hidden = !(m === 'ringing' || m === 'snoozed' || m === 'zipping');
-  $('replayBtn').hidden = m !== 'stopped';
+  $('stopBtn').hidden = !(m === 'ringing' || m === 'snoozed' || m === 'unzipping');
+  $('replayBtn').hidden = m !== 'open';
   $('countdown').textContent = Math.floor(left / 60) + ':' + pad(left % 60);
   setRingsAt();
 }
-function stop() { clearTimeout(zipT); setMode('zipping'); zipT = setTimeout(() => setMode('stopped'), 700); }
+function stop() { if (mode === 'unzipping' || mode === 'open') return; clearTimeout(zipT); setMode('unzipping'); zipT = setTimeout(() => setMode('open'), 3000); }
 $('snoozeBtn').onclick = () => { left = CONFIG.snoozeMinutes * 60; setMode('snoozed'); NB.snooze(); };
 $('ringBtn').onclick = () => { setMode('ringing'); NB.ringNow(); };
 $('stopBtn').onclick = () => { stop(); NB.stop(); };
@@ -290,6 +309,35 @@ SD.snoozed = (until) => { left = Math.max(1, Math.round((until - Date.now()) / 1
 SD.stopped = () => stop();
 SD.photo = (u) => { $('scene').src = u; };
 setMode('ringing');
+</script>
+
+<style id="fullscreen-fit">
+  html,body{margin:0!important;padding:0!important;width:100%;height:100%;overflow:hidden!important;background:#000!important}
+  body{display:block!important}
+</style>
+<script id="fullscreen-fit-js">
+(function(){
+  function stage(){ return document.querySelector('.phone') || [...document.body.children].find(function(e){ return e.tagName === 'DIV' || e.tagName === 'MAIN'; }); }
+  function fit(){
+    var st = stage(); if (!st) return;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    // Fill the screen; crop a sliver only when the phone shape is close to the design's.
+    var s = Math.max(vw / 390, vh / 844);
+    if (844 * s - vh > 0.06 * vh || 390 * s - vw > 0.1 * vw) s = Math.min(vw / 390, vh / 844);
+    st.style.position = 'fixed';
+    st.style.left = '50%';
+    st.style.top = '50%';
+    st.style.margin = '0';
+    st.style.borderRadius = '0';
+    st.style.maxHeight = 'none';
+    st.style.transformOrigin = '50% 50%';
+    st.style.transform = 'translate(-50%, -50%) scale(' + s + ')';
+  }
+  window.addEventListener('resize', fit);
+  window.addEventListener('orientationchange', fit);
+  document.addEventListener('DOMContentLoaded', fit);
+  if (document.readyState !== 'loading') fit();
+})();
 </script>
 </body>
 </html>

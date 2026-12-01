@@ -39,6 +39,11 @@
   .solid{height:64px;border:0;border-radius:32px;background:#f6efe4;color:#15232c;font-weight:700;font-size:18px}
   .replay{width:48px;height:48px;padding:0;border:1px solid rgba(255,255,255,.3);border-radius:50%;background:rgba(10,30,38,.32);backdrop-filter:blur(14px);display:flex;align-items:center;justify-content:center;opacity:.8}
   [hidden]{display:none!important}
+
+  /* tweak: smaller clock, narrower centred buttons */
+  .big{font-size:84px!important;letter-spacing:-3px!important}
+  #ringingCtl,#snoozedCtl{align-items:center}
+  #ringingCtl .btn,#snoozedCtl .btn{width:58%;min-width:210px}
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000!important;display:block!important}
 #sdroot,#phone.phone{position:absolute!important;left:50%;top:50%;width:390px!important;max-height:none!important;transform-origin:50% 50%;overflow:hidden;border-radius:0!important}
