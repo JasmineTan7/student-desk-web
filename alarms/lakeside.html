@@ -41,7 +41,7 @@
   [hidden]{display:none!important}
 </style>
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#000!important;display:block!important}
-#sdroot,#phone.phone{position:absolute!important;left:50%;top:50%;width:390px!important;height:844px!important;max-height:none!important;transform-origin:50% 50%;overflow:hidden;border-radius:0!important}
+#sdroot,#phone.phone{position:absolute!important;left:50%;top:50%;width:390px!important;max-height:none!important;transform-origin:50% 50%;overflow:hidden;border-radius:0!important}
 body:not(.preview) #replayBtn,body:not(.preview) [data-click=replay]{display:none!important}</style>
 <script>
 (function(){
@@ -54,7 +54,7 @@ body:not(.preview) #replayBtn,body:not(.preview) [data-click=replay]{display:non
  window.SD={};
  window.p2=function(n){return String(n).padStart(2,'0')};
  window.hhmm=function(ms){var d=new Date(ms);return p2(d.getHours())+':'+p2(d.getMinutes())};
- function fit(){var r=document.getElementById('sdroot')||document.querySelector('#phone.phone');if(!r)return;var wa=innerWidth/390,ha=innerHeight/844,s=(innerWidth/innerHeight>0.7)?Math.min(wa,ha):Math.max(wa,ha);r.style.transform='translate(-50%,-50%) scale('+s+')'}
+ function fit(){var r=document.getElementById('sdroot')||document.querySelector('#phone.phone');if(!r)return;var wa=innerWidth/390,ha=innerHeight/844,port=innerWidth/innerHeight<=0.7,s=port?wa:Math.min(wa,ha),h=port?innerHeight/s:844;r.style.setProperty('height',h+'px','important');r.style.transform='translate(-50%,-50%) scale('+s+')'}
  addEventListener('resize',fit);
  document.addEventListener('DOMContentLoaded',function(){fit();if(cfg.preview)document.body.classList.add('preview')});
  addEventListener('message',function(e){var m=e.data||{};if(!m.sd)return;var f=SD[m.sd];if(f)f(m.a,m.b)});

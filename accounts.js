@@ -181,7 +181,7 @@
       + (acc.group === 'expense' || acc.group === 'all' ? '<select onchange="accSet(\'ded\',this.value)" aria-label="Tax treatment"><option value="all">Deductible + non-deductible</option><option value="ded"' + (acc.ded === 'ded' ? ' selected' : '') + '>Tax-deductible only</option><option value="non"' + (acc.ded === 'non' ? ' selected' : '') + '>Non-deductible only</option></select>' : '')
       + (acc.group === 'expense' || acc.group === 'all' ? '<select onchange="accSet(\'cat\',this.value)" aria-label="Tax category">' + catOpts + '</select>' : '')
       + '<input type="search" id="accQ" placeholder="Search item, shop, category, amount…" value="' + esc(acc.q) + '" oninput="accSearch(this.value)" style="flex:1;min-width:200px"></div>'
-      + '<div class="tb"><button class="btn" onclick="accReportPdf()">Report PDF</button><button class="btn" onclick="accEvidencePdf()">Evidence PDF (A4)</button><button class="btn" onclick="accEvidenceZip()">Evidence ZIP</button><span class="sub">for: ' + esc(scopeLabel()) + ', ' + range() + ' (' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ')</span></div></div>'
+      + '<div class="tb"><button class="btn" onclick="accReportPdf()">Expense Summary</button><button class="btn" onclick="accEvidencePdf()">Expense (Documents)</button><button class="btn" onclick="accExpenseReport()">Expense Report</button><span class="sub">for: ' + esc(scopeLabel()) + ', ' + range() + ' (' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ')</span></div></div>'
       + '<div class="grid" style="margin-bottom:6px">' + k('Total', rm(sum(list)), list.length + ' entries') + k('Tax-deductible', rm(ded), 'Including reliefs') + k('Non-deductible', rm(non), 'Not claimable') + k('Evidence missing', miss, miss ? 'Add the missing files' : 'All complete') + '</div>'
       + note + body
       + '<div class="hint" style="margin-top:16px">Category suggestions follow general LHDN rules (sections 33 and 39 of the Income Tax Act 1967) and are not tax advice. Relief limits shown are the YA 2025 amounts: confirm the current limits with LHDN or your tax agent. Keep receipts for 7 years.</div>';
@@ -201,11 +201,16 @@
     var r = j.result; var out = { bytes: L.b64ToBytes(r.b64), mime: r.mime || f.mime, name: r.name || f.name };
     cache[f.id] = out; return out;
   }
-  async function prefetch(list) {
-    var need = []; list.forEach(function (e) { files(e).forEach(function (f) { if (!cache[f.id]) need.push(f); }); });
+  async function prefetchF(need) {
+    need = need.filter(function (f, k) { return f && f.id && !cache[f.id] && need.findIndex(function (g) { return g && g.id === f.id; }) === k; });
     var i = 0, done = 0;
-    async function worker() { while (i < need.length) { var f = need[i++]; await fetchFile(f); done++; msg('Getting files… ' + done + ' of ' + need.length); } }
-    await Promise.all([worker(), worker(), worker(), worker()]);
+    async function worker() { while (i < need.length) { var f = need[i++]; try { await fetchFile(f); } catch (x) {} done++; msg('Getting files… ' + done + ' of ' + need.length); } }
+    var ws = []; for (var k = 0; k < Math.min(8, need.length); k++) ws.push(worker());
+    await Promise.all(ws);
+  }
+  async function prefetch(list) {
+    var need = []; list.forEach(function (e) { files(e).forEach(function (f) { need.push(f); }); });
+    await prefetchF(need);
   }
   function entryLines(e) {
     var g = GROUPS[e.group];
@@ -278,7 +283,7 @@
   };
   function entryFolder(e) { return e.date.slice(0, 4) + '/' + L.safeName(GROUPS[e.group].label) + '/' + e.date + '_' + L.safeName(e.item); }
   function csvCell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
-  async function zipEntries(list, withCsv) {
+  async function zipEntries(list, withCsv, extra) {
     await prefetch(list);
     var out = [], enc = new TextEncoder(), rows = [['Date', 'Item', 'Shop', 'Amount (RM)', 'Type', 'Tax category', 'Tax treatment', 'Reason', 'Folder']];
     list.forEach(function (e) {
@@ -289,6 +294,7 @@
         out.push({ name: entryFolder(e) + '/' + L.safeName(d.l) + '.' + ext, data: c.bytes });
       });
     });
+    if (extra) extra.slice().reverse().forEach(function (x) { out.unshift(x); });
     if (withCsv) out.unshift({ name: 'summary.csv', data: enc.encode('﻿' + rows.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n')) });
     return L.zip(out);
   }
@@ -405,6 +411,7 @@
     try { var j = await L.toJpeg(file, 1400, 0.75); return { bytes: j.bytes, mime: 'image/jpeg', ext: 'jpg' }; }
     catch (x) { throw new Error('This image could not be opened. Please use a JPG or PNG photo, or a PDF.'); }
   }
+  window.accReadBytes = readFileBytes; window.accFetch = fetchFile;
   window.accPick = async function (k, input) {
     var file = input.files && input.files[0]; if (!file) return;
     try {
@@ -639,7 +646,7 @@
       });
   };
   window.monthReport = function (m) { if (m) buildSummary(m, m, ''); else summaryReport(); };
-  window.buildSummary = function (from, to, sid) {
+  window.buildSummary = function (from, to, sid, cb) {
     var ms = monthsBetween(from, to), by = {};
     ms.forEach(function (m) { var o = {}; lines(m).forEach(function (x) { o[x.st.id] = x; }); by[m] = o; });
     var single = ms.length === 1, rows = [], tot = { a: 0, d: 0, c: 0, n: 0, h: 0, b: 0 }, det = [], grids = [];
@@ -664,7 +671,7 @@
       else grids.push({ name: s.name + tag, rows: mrows.concat([{ m: 'Total', a: String(sum.a), d: String(sum.d), c: String(sum.c), n: String(sum.n), h: String(r2(sum.h)), b: rm(sum.b), __type: 'total' }]) });
     });
     var label = single ? monthLabel(from) : (from.slice(5) === '01' && to.slice(5) === '12' && from.slice(0, 4) === to.slice(0, 4)) ? from.slice(0, 4) : monthLabel(from) + ' to ' + monthLabel(to);
-    if (!rows.length) { toast('There are no classes recorded for ' + label + '.', true); return; }
+    if (!rows.length) { if (cb) { cb(null, ''); return; } toast('There are no classes recorded for ' + label + '.', true); return; }
     rows.push({ s: 'Total', a: String(tot.a), d: String(tot.d), c: String(tot.c), n: String(tot.n), h: String(r2(tot.h)), r: '', b: rm(tot.b), __type: 'total' });
     var kind = single ? 'Monthly Report' : (/^\d{4}$/.test(label) ? 'Yearly Report' : 'Summary Report');
     var R = new L.Report({ title: kind + ': ' + label, subtitle: sid ? stName(sid) : 'Classes, rates and fees for each student', right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk ' + kind.toLowerCase() });
@@ -675,6 +682,7 @@
       R.table([{ key: 'm', label: 'Month', w: 2.4 }, { key: 'a', label: 'Attended', w: 1.2, align: 'right' }, { key: 'd', label: 'Added', w: 1, align: 'right' }, { key: 'c', label: 'Cancelled', w: 1.3, align: 'right' }, { key: 'n', label: 'No class', w: 1.2, align: 'right' }, { key: 'h', label: 'Hours', w: 1, align: 'right' }, { key: 'b', label: 'Total billed', w: 1.6, align: 'right' }], g.rows, { size: 9 });
     });
     R.para('Attended = scheduled classes that took place. Added = extra or replacement classes that took place. Cancelled = last-minute cancellations (scheduled classes not attended, and absences). No class = classes the student told you about in advance, such as Student Holiday; these are not billed and not counted as cancelled.', { size: 8.5 });
+    if (cb) { cb(R.finish().bytes(), kind + ' ' + label.replace(/ /g, '-') + '.pdf'); return; }
     L.saveBlob(kind + ' ' + label.replace(/ /g, '-') + '.pdf', R.finish().blob());
     if (single) { try { localStorage.setItem('sd_rep_' + from, '1'); } catch (e) {} }
     else if (/^\d{4}$/.test(label)) { try { localStorage.setItem('sd_rep_Y' + label, '1'); } catch (e) {} }
@@ -693,4 +701,185 @@
     var m = subjMap(); allSubjects().forEach(function (x) { if (!m[x]) m[x] = subjColor(x); }); m[n] = c;
     S.settings = S.settings || {}; S.settings.subjectColors = JSON.stringify(m); stash(); op('saveSubjects', { colors: m });
   };
+
+  /* ---------- Expense Report, Full Income Report and the 7-year clean-up ---------- */
+  function lastDay(m) { return new Date(Date.UTC(+m.slice(0, 4), +m.slice(5), 0)).toISOString().slice(0, 10); }
+  function expYears() { var ys = {}; ys[+todayISO().slice(0, 4)] = 1; all().forEach(function (e) { ys[+e.date.slice(0, 4)] = 1; }); return Object.keys(ys).map(Number).sort(); }
+  function incYears() { var ys = {}; ys[+todayISO().slice(0, 4)] = 1; S.lessons.forEach(function (l) { var y = +String(l.date).slice(0, 4); if (y) ys[y] = 1; }); return Object.keys(ys).map(Number).sort(); }
+  function mSel(id, v) { return '<select id="' + id + '">' + MONTHS.map(function (n, i) { return '<option value="' + (i + 1) + '"' + (i + 1 === +v ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select>'; }
+  function ySel(id, v, ys) { return '<select id="' + id + '">' + ys.map(function (y) { return '<option' + (y === +v ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '</select>'; }
+  window.rpPreset = function (k, lo, hi) {
+    var t = todayISO(), y = +t.slice(0, 4), m = +t.slice(5, 7);
+    var r = k === 'ty' ? [y, 1, y, 12] : k === 'ly' ? [y - 1, 1, y - 1, 12] : k === 'tm' ? [y, m, y, m] : [lo, 1, y, 12];
+    $('rpFm').value = r[1]; $('rpFy').value = r[0]; $('rpTm').value = r[3]; $('rpTy').value = r[2];
+  };
+  /** Pop-up to pick the period. Resolves to {from:'YYYY-MM', to:'YYYY-MM'} or null. */
+  async function periodBox(title, ys, hint, yes) {
+    var t = todayISO(), y = t.slice(0, 4), lo = ys[0];
+    var ok = await confirmBox(title,
+      '<div class="row2"><div><label>From</label><div class="row2">' + mSel('rpFm', 1) + ySel('rpFy', y, ys) + '</div></div><div><label>To</label><div class="row2">' + mSel('rpTm', 12) + ySel('rpTy', y, ys) + '</div></div></div>'
+      + '<div class="tb" style="margin-top:10px"><button class="btn sm" onclick="rpPreset(\'tm\',' + lo + ')">This month</button><button class="btn sm" onclick="rpPreset(\'ty\',' + lo + ')">This year</button><button class="btn sm" onclick="rpPreset(\'ly\',' + lo + ')">Last year</button><button class="btn sm" onclick="rpPreset(\'all\',' + lo + ')">All years</button></div>'
+      + '<div class="hint" style="margin-top:8px">' + hint + '</div>', yes);
+    if (!ok) return null;
+    var f = $('rpFy').value + '-' + ('0' + $('rpFm').value).slice(-2), to = $('rpTy').value + '-' + ('0' + $('rpTm').value).slice(-2);
+    if (to < f) { toast('The end month must not be before the start month.', true); return null; }
+    return { from: f, to: to };
+  }
+  function expRows(list) {
+    var rows = [], by = {}, order = [];
+    list.forEach(function (e) { var m = e.date.slice(0, 7); if (!by[m]) { by[m] = []; order.push(m); } by[m].push(e); });
+    order.sort().forEach(function (m) {
+      var items = by[m].slice().sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : 0; });
+      rows.push({ __type: 'group', label: monthLabel(m), right: rm(sum(items)) + '  (' + items.length + ' entr' + (items.length === 1 ? 'y' : 'ies') + ')' });
+      items.forEach(function (e) { rows.push({ d: e.date, i: e.item + (e.vendor ? ' (' + e.vendor + ')' : ''), c: GROUPS[e.group].short + (e.taxCat ? ': ' + e.taxCat : ''), t: isDed(e) ? 'Deductible' : 'Not deductible', a: rm(e.amount), e: evOk(e) ? 'Complete' : 'Missing' }); });
+    });
+    return rows;
+  }
+  /** The full expense report as a PDF: a header for every month, then totals. Returns the Doc. */
+  function expenseReportDoc(list, from, to, scope) {
+    var R = new L.Report({ title: 'Expense Report', subtitle: scope + '  |  ' + monthLabel(from) + (from === to ? '' : ' to ' + monthLabel(to)), right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk expense report' });
+    R.table([{ key: 'd', label: 'Date', w: 1.35 }, { key: 'i', label: 'Item', w: 3.1 }, { key: 'c', label: 'Category', w: 2.9 }, { key: 't', label: 'Treatment', w: 1.5 }, { key: 'a', label: 'Amount', w: 1.4, align: 'right' }, { key: 'e', label: 'Evidence', w: 1.2 }], expRows(list), { size: 8.5 });
+    var cats = {}, order = [];
+    list.forEach(function (e) { var k = (isDed(e) ? 'Deductible: ' : 'Not deductible: ') + (e.taxCat || GROUPS[e.group].label); if (!cats[k]) { cats[k] = { n: 0, v: 0 }; order.push(k); } cats[k].n++; cats[k].v += +e.amount; });
+    R.space(6); R.heading('Totals by tax category', { size: 12 });
+    var crow = order.sort().map(function (k) { return { c: k, n: String(cats[k].n), a: rm(cats[k].v) }; });
+    crow.push({ c: 'Total', n: String(list.length), a: rm(sum(list)), __type: 'total' });
+    R.table([{ key: 'c', label: 'Category', w: 6 }, { key: 'n', label: 'Entries', w: 1, align: 'right' }, { key: 'a', label: 'Amount', w: 2, align: 'right' }], crow, { size: 9 });
+    R.para('Receipts and statements must be kept for 7 years (sections 82 and 82A, Income Tax Act 1967). Documents are in the folders of the same ZIP. This report is a record aid and not tax advice.', { size: 8 });
+    return R.finish();
+  }
+  function expList(from, to, useScope) {
+    var a = from + '-01', b = lastDay(to);
+    return all().filter(function (e) {
+      if (e.date < a || e.date > b) return false;
+      if (!useScope) return true;
+      if (acc.group !== 'all' && e.group !== acc.group) return false;
+      if (acc.ded === 'ded' && !isDed(e)) return false;
+      if (acc.ded === 'non' && isDed(e)) return false;
+      if (acc.cat && e.taxCat !== acc.cat) return false;
+      return true;
+    }).sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
+  }
+  window.accExpenseReport = async function () {
+    var per = await periodBox('Expense Report', expYears(), 'Gives a ZIP with the full expense report (PDF, a header for each month) and every receipt and proof in folders. It uses the category and tax filters now selected: ' + esc(scopeLabel()) + '.', 'Download');
+    if (!per) return;
+    var list = expList(per.from, per.to, true); if (!list.length) { toast('There are no expenses in that period.', true); return; }
+    try {
+      msg('Building the expense report…');
+      var doc = expenseReportDoc(list, per.from, per.to, scopeLabel()), nm = 'Expense Report ' + per.from + ' to ' + per.to;
+      var z = await zipEntries(list, false, [{ name: nm + '.pdf', data: doc.bytes() }]);
+      await L.saveBlob(L.safeName(nm) + '.zip', z); msg('Expense Report ready');
+    } catch (x) { toast(x.message || String(x), true); }
+  };
+
+  /* ----- Full Income Report: every bill by month, and the payment proofs ----- */
+  async function placeFile(doc, f) {
+    var d = { label: 'Payment proof', img: null, note: '' }, c = await fetchFile(f);
+    if (/jpe?g/i.test(c.mime) || /\.jpe?g$/i.test(c.name)) { try { d.img = doc.addJPEG(c.bytes); } catch (x) { d.note = 'This image could not be placed on the page. The original is in the ZIP.'; } }
+    else if (/pdf/i.test(c.mime) || /\.pdf$/i.test(c.name)) {
+      try { var pj = await pdfToJpeg(c.bytes); d.img = doc.addJPEG(pj.bytes); if (pj.more) d.note = 'Showing the first ' + pj.shown + ' of ' + pj.pages + ' pages.'; }
+      catch (x) { d.note = 'This PDF could not be drawn here (it needs internet to load the PDF viewer).'; }
+    } else d.note = 'This file type cannot be shown here.';
+    return d;
+  }
+  function incomeBills(from, to) {
+    var out = [];
+    monthsBetween(from, to).forEach(function (mm) {
+      var gs = groups(lines(mm), true); if (!gs.length) return;
+      out.push({ m: mm, gs: gs.map(function (g) {
+        var ids = g.items.map(function (i) { return i.st.id; }), inf = ids.map(function (id) { return window.payInfo ? payInfo(id, mm) : {}; }), pr = inf.filter(function (x) { return x && x.proof; })[0];
+        var paidOn = (inf.filter(function (x) { return x && x.paidOn; })[0] || {}).paidOn || '';
+        return { g: g, ids: ids, paidOn: paidOn, proof: pr ? pr.proof : null, need: g.paid && inf.some(function (x) { return x && x.required && !x.proof; }) };
+      }) });
+    });
+    return out;
+  }
+  async function incomeReportDoc(from, to, embed) {
+    var months = incomeBills(from, to); if (!months.length) return null;
+    var R = new L.Report({ title: 'Full Income Report', subtitle: monthLabel(from) + (from === to ? '' : ' to ' + monthLabel(to)), right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk income report' });
+    var rows = [], billed = 0, got = 0;
+    months.forEach(function (x) {
+      var mb = r2(x.gs.reduce(function (a, b) { return a + b.g.total; }, 0)), mr = r2(x.gs.reduce(function (a, b) { return a + (b.g.paid ? b.g.total : 0); }, 0));
+      billed += mb; got += mr;
+      rows.push({ __type: 'group', label: monthLabel(x.m), right: 'Billed ' + rm(mb) + '   Received ' + rm(mr) });
+      x.gs.forEach(function (b) { rows.push({ b: b.g.label, s: b.g.items.map(function (i) { return i.st.name; }).join(', '), a: rm(b.g.total), p: b.g.paid ? 'Paid' : 'Unpaid', o: b.paidOn ? dmy(b.paidOn) : '-', e: b.proof ? 'Attached' : (b.g.paid ? (b.need ? 'Missing' : 'Not required') : '-') }); });
+    });
+    R.table([{ key: 'b', label: 'Bill to', w: 2.2 }, { key: 's', label: 'Students', w: 2.6 }, { key: 'a', label: 'Amount', w: 1.4, align: 'right' }, { key: 'p', label: 'Status', w: 1.1 }, { key: 'o', label: 'Paid on', w: 1.3 }, { key: 'e', label: 'Proof', w: 1.3 }], rows, { size: 8.5 });
+    R.space(6); R.heading('Totals', { size: 12 });
+    R.table([{ key: 'a', label: 'Item', w: 4 }, { key: 'b', label: 'Amount', w: 2, align: 'right' }], [{ a: 'Total billed', b: rm(r2(billed)) }, { a: 'Received', b: rm(r2(got)) }, { a: 'Outstanding', b: rm(r2(billed - got)), __type: 'total' }], { size: 9 });
+    R.para('The payment proofs follow, one page for each paid bill. Records must be kept for 7 years. This report is a record aid and not tax advice.', { size: 8 });
+    var doc = R.doc;
+    if (embed) {
+      await prefetchF(months.reduce(function (a, x) { return a.concat(x.gs.map(function (b) { return b.proof; })); }, []));
+      for (var i = 0; i < months.length; i++) for (var j = 0; j < months[i].gs.length; j++) {
+        var b = months[i].gs[j]; if (!b.proof) continue;
+        try {
+          var d = await placeFile(doc, b.proof);
+          L.evidencePage(doc, { title: 'Payment proof  ' + monthLabel(months[i].m) + '  ' + b.g.label, lines: [['Month', monthLabel(months[i].m)], ['Bill to', b.g.label], ['Students', b.g.items.map(function (x) { return x.st.name; }).join(', ')], ['Amount', rm(b.g.total)], ['Paid on', b.paidOn ? dmy(b.paidOn) : '-']], docs: [d] });
+        } catch (x) {}
+      }
+    }
+    return R.finish();
+  }
+  window.incomeFull = async function () {
+    var per = await periodBox('Full Income Report (PDF)', incYears(), 'A PDF with every bill month by month (billed, paid, paid on) followed by the payment proof of each paid bill.', 'Download PDF');
+    if (!per) return;
+    try {
+      msg('Building the income report…');
+      var doc = await incomeReportDoc(per.from, per.to, true);
+      if (!doc) { toast('There are no bills in that period.', true); return; }
+      await L.saveBlob(L.safeName('Full Income Report ' + per.from + ' to ' + per.to) + '.pdf', doc.blob()); msg('Full Income Report ready');
+    } catch (x) { toast(x.message || String(x), true); }
+  };
+
+  /* ----- Records older than 7 years ----- */
+  function retentionItems() {
+    var cut = +todayISO().slice(0, 4) - 8;   // a year's records can go once 7 more years have passed after its end
+    var ex = all().filter(function (e) { return +e.date.slice(0, 4) <= cut; });
+    var pr = (S.payments || []).filter(function (p) { return +String(p.month).slice(0, 4) <= cut && p.proof; });
+    var ys = ex.map(function (e) { return +e.date.slice(0, 4); }).concat(pr.map(function (p) { return +String(p.month).slice(0, 4); }));
+    return { ex: ex, pr: pr, y1: ys.length ? Math.min.apply(null, ys) : 0, y2: ys.length ? Math.max.apply(null, ys) : 0 };
+  }
+  async function taxZip(it) {
+    var out = [], docsList = it.ex;
+    await prefetch(docsList);
+    await prefetchF(it.pr.map(function (p) { try { return JSON.parse(p.proof); } catch (x) { return null; } }));
+    for (var y = it.y1; y <= it.y2; y++) {
+      var ye = it.ex.filter(function (e) { return +e.date.slice(0, 4) === y; });
+      if (ye.length) out.push({ name: y + '/Expense Report ' + y + '.pdf', data: expenseReportDoc(ye.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }), y + '-01', y + '-12', 'All expenses').bytes() });
+      ye.forEach(function (e) { GROUPS[e.group].docs.forEach(function (d) { var f = fileFor(e, d.k), c = f && cache[f.id]; if (c) out.push({ name: y + '/Expense documents/' + entryFolder(e).split('/').slice(1).join('/') + '/' + L.safeName(d.l) + '.' + (/pdf/i.test(c.mime) ? 'pdf' : 'jpg'), data: c.bytes }); }); });
+      var inc = await incomeReportDoc(y + '-01', y + '-12', true); if (inc) out.push({ name: y + '/Full Income Report ' + y + '.pdf', data: inc.bytes() });
+      await new Promise(function (res) { window.buildSummary(y + '-01', y + '-12', '', function (bytes, nm) { if (bytes) out.push({ name: y + '/' + nm, data: bytes }); res(); }); });
+      for (var i = 0; i < it.pr.length; i++) {
+        var p = it.pr[i]; if (+String(p.month).slice(0, 4) !== y) continue;
+        var pj = null; try { pj = JSON.parse(p.proof); } catch (x) {} if (!pj) continue;
+        try { var c2 = await fetchFile(pj); out.push({ name: y + '/Income proofs/' + p.month + '/' + L.safeName(stName(p.studentId) || p.studentId) + '.' + (/pdf/i.test(c2.mime) ? 'pdf' : 'jpg'), data: c2.bytes }); } catch (x) {}
+      }
+    }
+    return L.zip(out);
+  }
+  async function retentionCheck() {
+    try { if (localStorage.getItem('sd_ret_until') && localStorage.getItem('sd_ret_until') > todayISO()) return; } catch (e) {}
+    var it = retentionItems(); if (!it.ex.length && !it.pr.length) return;
+    var name = it.y1 + ' to ' + it.y2 + ' - Full Taxation Documents';
+    var noBtn = $('mno'), noTxt = noBtn.textContent; noBtn.textContent = 'Keep for now';
+    var ok = await confirmBox('Remove records older than 7 years?',
+      '<div>Records from <b>' + it.y1 + '</b> to <b>' + it.y2 + '</b> are more than 7 years old and can be removed: <b>' + it.ex.length + '</b> expense entr' + (it.ex.length === 1 ? 'y' : 'ies') + ' with their receipts and <b>' + it.pr.length + '</b> payment proof' + (it.pr.length === 1 ? '' : 's') + '.</div>'
+      + '<div class="hint" style="margin-top:8px">If you remove them, all the statements, reports and evidence are first downloaded as a ZIP called “' + esc(name) + '”. Removed files go to your Google Drive bin, so they can still be restored for a while.</div>', 'Download and remove');
+    noBtn.textContent = noTxt;
+    if (!ok) { try { localStorage.setItem('sd_ret_until', new Date(Date.now() + 30 * 864e5).toISOString().slice(0, 10)); } catch (e) {} return; }
+    try {
+      msg('Preparing the Full Taxation Documents ZIP…');
+      var z = await taxZip(it); await L.saveBlob(L.safeName(name) + '.zip', z); msg('ZIP downloaded. Removing the old records…');
+    } catch (x) { toast('The ZIP could not be made, so nothing was removed. ' + (x.message || ''), true); return; }
+    it.ex.forEach(function (e) { S.expenses = S.expenses.filter(function (x) { return x.id !== e.id; }); op('deleteExpense', { id: e.id }); });
+    it.pr.forEach(function (p) { p.proof = ''; op('setPayProof', { studentIds: [p.studentId], month: p.month, file: null }); });
+    stash(); render(); toast('Old records removed');
+  }
+  window.retentionCheck = retentionCheck;
+  (function wait(n) {
+    if (window.__retDone) return;
+    if (window.CFG && S && ((S.expenses || []).length || (S.payments || []).length)) { window.__retDone = 1; setTimeout(retentionCheck, 2500); }
+    else if (n < 40) setTimeout(function () { wait(n + 1); }, 3000);
+  })(0);
 })();

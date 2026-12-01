@@ -159,6 +159,9 @@
   window.applyHoliday = applyHoliday;
 
   /* ---- day-before reminder, fed into the alarm engine ---- */
+  /* this student's own alarm settings (title, scene, song) for the commute ('c') or class-end ('e') alarm */
+  function stCfg(sid, k) { var s = stu(sid) || {}, o = {}; try { o = (JSON.parse(s.alarmCfg || '{}') || {})[k] || {}; } catch (e) {} return o; }
+  function stTh(o, def) { return o.theme && (o.theme === 'std' || TH_NAMES[o.theme]) ? o.theme : (def || 'std'); }
   window.alarmPlans = function () {
     var out = [], today = todayISO(), D = alDefs();
     (S.plans || []).forEach(function (p) {
@@ -186,11 +189,11 @@
     for (var i = 0; i < 14; i++) {
       var d = addD(today, i), cls = classesOn(d);
       if (D.commute.on) commutesFor(cls).forEach(function (c) {   // rings when it is time to leave
-        var s = stu(c.sid) || {};
-        out.push({ id: 'cm-' + c.id, title: fmtName(D.commute.name, { student: s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1, theme: thRes({ category: 'commute' }) });
+        var s = stu(c.sid) || {}, sc = stCfg(c.sid, 'c');
+        out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: sc.song ? 'st:' + c.sid + ':c' : '', title: fmtName(sc.name || D.commute.name, { student: s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
       });
       if (on && D.end.on) cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0; })).forEach(function (c) {   // first ring + 3 snoozes of 5 min
-        out.push({ id: 'end-' + c.id, title: fmtName(D.end.name, { title: c.title, time: c.endTime, student: (stu(c.sid) || {}).name }), date: d, time: c.endTime, category: 'work', alarm: 1, deviceId: '', note: c.title, virtual: 1, maxRing: END_RINGS, snoozeMs: END_SNOOZE });
+        var sc = stCfg(c.sid, 'e'); out.push({ id: 'end-' + c.id, theme: stTh(sc, D.end.theme), toneId: sc.song ? 'st:' + c.sid + ':e' : '', title: fmtName(sc.name || D.end.name, { title: c.title, time: c.endTime, student: (stu(c.sid) || {}).name }), date: d, time: c.endTime, category: 'work', alarm: 1, deviceId: '', note: c.title, virtual: 1, maxRing: END_RINGS, snoozeMs: END_SNOOZE });
       });
     }
     return out;

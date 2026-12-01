@@ -199,6 +199,68 @@
     else if (window.AndroidAlarm && AndroidAlarm.clearToneFor) { try { AndroidAlarm.clearToneFor(E.id); } catch (e) {} }
     return { theme: t, data: Object.keys(d).length ? JSON.stringify(d) : '' };
   };
+
+  /* ---------- Student form: "Alarm" section (commute alarm + class-end alarm) ---------- */
+  var ST = { c: { name: '', theme: '', song: null }, e: { name: '', theme: '', song: null } };
+  function stBlock(k, title, defName, defTheme) {
+    var o = ST[k], tid = 'st:' + window._stId + ':' + k, android = !!(window.AndroidAlarm && AndroidAlarm.toneInfoFor);
+    return '<div style="display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--bd)"><b>' + title + '</b>'
+      + '<label class="chk"><input type="checkbox" id="stN' + k + 'D"' + (o.name ? '' : ' checked') + ' onchange="stAlTog(\'' + k + '\')"> Alarm title: follow the default (“' + esc(defName) + '”)</label>'
+      + '<input id="stN' + k + '" value="' + esc(o.name || '') + '" placeholder="e.g. {student}, {classtime}hrs" style="' + (o.name ? '' : 'display:none') + '">'
+      + '<label class="chk"><input type="checkbox" id="stT' + k + 'D"' + (o.theme ? '' : ' checked') + ' onchange="stAlTog(\'' + k + '\')"> Alarm scene: follow the default (' + TH_NAMES[defTheme || 'std'] + ')</label>'
+      + '<select id="stT' + k + '" style="' + (o.theme ? '' : 'display:none') + '"><option value="std"' + (o.theme === 'std' ? ' selected' : '') + '>Standard alarm</option>' + TH_ALL.map(function (t) { return '<option value="' + t + '"' + (o.theme === t ? ' selected' : '') + '>' + TH_NAMES[t] + '</option>'; }).join('') + '</select>'
+      + '<label class="chk"><input type="checkbox" id="stS' + k + 'D"' + (o.song ? '' : ' checked') + ' onchange="stAlTog(\'' + k + '\')"> Alarm song: follow the default song</label>'
+      + '<div id="stS' + k + 'M" style="display:grid;gap:8px"></div></div>';
+  }
+  window.stAlDraw = function (s, id) {
+    window._stId = id || window._stId_new || (window._stId_new = uid());
+    var o = {}; try { o = JSON.parse((s && s.alarmCfg) || '{}') || {}; } catch (e) {}
+    ST = { c: Object.assign({ name: '', theme: '', song: null }, o.c || {}), e: Object.assign({ name: '', theme: '', song: null }, o.e || {}) };
+    var D = alarmDefs(), box = $('sAlBox'); if (!box) return;
+    box.innerHTML = '<div class="hint">Applies to this student only. Tick "follow the default" to use what is set in Settings → Default alarm settings.</div>'
+      + stBlock('c', 'Commute alarm (rings when it is time to leave)', D.commute.name, D.commute.theme)
+      + stBlock('e', 'Class-end alarm', D.end.name, D.end.theme);
+    stAlTog('c'); stAlTog('e');
+  };
+  window.stAlTog = function (k) {
+    var o = ST[k];
+    $('stN' + k).style.display = $('stN' + k + 'D').checked ? 'none' : '';
+    $('stT' + k).style.display = $('stT' + k + 'D').checked ? 'none' : '';
+    var m = $('stS' + k + 'M'), on = !$('stS' + k + 'D').checked; if (!m) return;
+    if (!on) { m.innerHTML = '<div class="hint">The default song is set in Settings → Alarm sound.</div>'; return; }
+    var tid = 'st:' + window._stId + ':' + k;
+    if (!window.AndroidAlarm || !AndroidAlarm.toneInfoFor) { m.innerHTML = '<div class="hint">' + (o.song ? 'Song: <b>' + esc(o.song.name) + '</b>. ' : '') + 'Songs are chosen in the Android app, because they come from your phone.</div>'; if (!o.song) $('stS' + k + 'D').checked = true; return; }
+    var t = sgInfo(tid), nm = t.name || (o.song && o.song.name) || '', part = t.name ? t.end > 0 : !!(o.song && o.song.end > 0), st0 = t.name ? t.start : (o.song && o.song.start) || 0, en0 = t.name ? t.end : (o.song && o.song.end) || 0;
+    m.innerHTML = '<div class="sub">Song: <b>' + esc(nm || 'none chosen yet') + '</b></div><div class="tb"><button class="btn pri" type="button" onclick="stSgPick(\'' + k + '\')">Choose a song from my phone</button></div>'
+      + (nm ? '<div><label class="chk"><input type="radio" name="stm' + k + '" value="all"' + (part ? '' : ' checked') + ' onchange="stSgMode(\'' + k + '\')"> Play the whole song</label><label class="chk" style="margin-top:6px"><input type="radio" name="stm' + k + '" value="part"' + (part ? ' checked' : '') + ' onchange="stSgMode(\'' + k + '\')"> Play only a section</label></div>'
+        + '<div class="row2" id="stSec' + k + '" style="' + (part ? '' : 'display:none') + '"><div><label>From (m:ss)</label><input id="stSS' + k + '" value="' + mmss(st0) + '" inputmode="numeric"></div><div><label>To (m:ss)</label><input id="stSE' + k + '" value="' + mmss(en0 > 0 ? en0 : (t.len || 30)) + '" inputmode="numeric"></div></div>'
+        + '<div class="tb"><button class="btn" type="button" onclick="stSgPlay(\'' + k + '\')">Preview</button><button class="btn" type="button" onclick="AndroidAlarm.stopTone()">Stop</button></div>' : '');
+  };
+  window.stSgMode = function (k) { $('stSec' + k).style.display = document.querySelector('input[name=stm' + k + ']:checked').value === 'part' ? '' : 'none'; };
+  window.stSgPick = function (k) {
+    var tid = 'st:' + window._stId + ':' + k; AndroidAlarm.pickToneFor(tid);
+    var n = 0, h = setInterval(function () { var t = sgInfo(tid); if ((t && t.pending === false && t.name) || ++n > 120) { clearInterval(h); if ($('stS' + k + 'M')) stAlTog(k); } }, 1000);
+  };
+  function stSgApply(k) {
+    var tid = 'st:' + window._stId + ':' + k; if (!$('stS' + k + 'D') || $('stS' + k + 'D').checked || !window.AndroidAlarm || !AndroidAlarm.toneInfoFor) return null;
+    var t = sgInfo(tid); if (!t.name) return null;
+    var pe = document.querySelector('input[name=stm' + k + ']:checked'), part = pe && pe.value === 'part', a = part ? parseMs($('stSS' + k).value) : 0, b = part ? parseMs($('stSE' + k).value) : 0;
+    if (part && !(b > a)) { a = 0; b = 0; }
+    AndroidAlarm.setToneRangeFor(tid, a, b); return { name: t.name, start: a, end: b, len: t.len || 0 };
+  }
+  window.stSgPlay = function (k) { stSgApply(k); AndroidAlarm.previewToneFor('st:' + window._stId + ':' + k); };
+  window.stAlRead = function () {
+    if (!$('sAlBox') || !$('stNcD')) return '';
+    var out = {};
+    ['c', 'e'].forEach(function (k) {
+      var o = {}; if (!$('stN' + k + 'D').checked && $('stN' + k).value.trim()) o.name = $('stN' + k).value.trim();
+      if (!$('stT' + k + 'D').checked) o.theme = $('stT' + k).value;
+      var sg = stSgApply(k) || ((!$('stS' + k + 'D').checked) ? ST[k].song : null);
+      if (sg) o.song = sg; else if (window.AndroidAlarm && AndroidAlarm.clearToneFor) { try { AndroidAlarm.clearToneFor('st:' + window._stId + ':' + k); } catch (e) {} }
+      if (Object.keys(o).length) out[k] = o;
+    });
+    return Object.keys(out).length ? JSON.stringify(out) : '';
+  };
   window.thPhoto = function (inp) {
     var f = inp.files && inp.files[0]; if (!f) return;
     L.toJpeg(f, 900, 0.72).then(function (r) { var id = 'ph' + Date.now().toString(36), ph = thPhotos(); ph[id] = 'data:image/jpeg;base64,' + L.bytesToB64(r.bytes);

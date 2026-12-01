@@ -5,11 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=44" defer></script>
-<script src="accounts.js?v=44" defer></script>
-<script src="layout.js?v=44" defer></script>
-<script src="planner2.js?v=44" defer></script>
-<script src="v38.js?v=44" defer></script>
+<script src="lib.js?v=50" defer></script>
+<script src="accounts.js?v=50" defer></script>
+<script src="layout.js?v=50" defer></script>
+<script src="planner2.js?v=50" defer></script>
+<script src="v38.js?v=50" defer></script>
+<script src="pay.js?v=50" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -434,6 +435,11 @@ input,select,textarea{background:#fff;border-radius:10px}
  @media (max-height:720px){.dash .evlist{max-height:44px}.dash .two>.card:nth-child(2){min-height:128px}.dash .mp{font-size:24px}.dash{padding-top:10px}}
  @media (min-height:900px){.dash .kpi{padding:10px 12px}.dash .alertbar{padding:10px 14px}}
 }
+
+.mchs{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 6px 2px}
+.mch{border:1px solid var(--bd);background:#FFF6D6;color:var(--tx);border-radius:999px;padding:3px 10px;font-size:12px;min-height:30px;cursor:pointer}
+.mch:hover{background:#FBE9A8}
+.bill.hl{box-shadow:0 0 0 3px #F2B01E}
 </style>
 </head>
 <body>
@@ -450,7 +456,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 44</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 50</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -546,10 +552,16 @@ function monthsWithLessons(){var s={};S.lessons.forEach(function(l){s[String(l.d
 var CFG=null,pending=[],sending=false;
 try{CFG=JSON.parse(localStorage.getItem('sd_cfg')||'null')}catch(e){}
 function busy(b,off){$('dot').className='dot'+(off?' off':b?' busy':'');$('syncTx').textContent=off?'Offline':b?'Saving…':'Synced'}
-function post(action,p){
-  return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:CFG.key,action:action,p:p||{}})})
-    .then(function(r){return r.json()}).then(function(j){if(j.error)throw new Error(j.error);return j});
+function post(action,p,ms){
+  var ac=window.AbortController?new AbortController():null,t=ac?setTimeout(function(){ac.abort()},ms||25000):0;
+  return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:CFG.key,action:action,p:p||{}}),signal:ac?ac.signal:undefined})
+    .then(function(r){clearTimeout(t);return r.json()},function(e){clearTimeout(t);var x=new Error('offline');x.net=true;throw x}).then(function(j){if(j.error)throw new Error(j.error);return j});
 }
+/* saves made offline or on a bad connection are kept on the phone and sent when the signal returns */
+function saveQ(){try{localStorage.setItem('sd_q',JSON.stringify(pending))}catch(e){}}
+var retryT=null;
+function retryLater(){clearTimeout(retryT);retryT=setTimeout(flush,15000)}
+window.addEventListener('online',function(){clearTimeout(retryT);flush()});
 var stashT=null;
 function stashNow(){clearTimeout(stashT);stashT=null;try{localStorage.setItem('sd_data',JSON.stringify(S))}catch(e){}}
 function stash(){if(!stashT)stashT=setTimeout(stashNow,400);nativeSync()}   // saves the offline copy once per burst of taps
@@ -564,18 +576,21 @@ function call(action,p){
 var flushT=null;
 function op(action,p){
   if(action==='saveLesson'&&p&&p.id)pending=pending.filter(function(o){return !(o.action==='saveLesson'&&o.p&&o.p.id===p.id)});   // keep only the latest save of a lesson
-  pending.push({action:action,p:p});
-  clearTimeout(flushT);flushT=setTimeout(flush,250);   // taps made within 250ms travel in one request
+  pending.push({action:action,p:p});saveQ();
+  clearTimeout(flushT);flushT=setTimeout(flush,60);   // taps made within 60ms travel in one request
 }
 function flush(){
-  if(sending||!pending.length)return;
+  if(sending||!pending.length)return Promise.resolve();
+  if(navigator.onLine===false){busy(false,true);retryLater();return Promise.resolve()}
   sending=true;busy(true);
   var ops=pending;pending=[];
-  post('batch',{ops:ops}).then(function(){sending=false;if(pending.length)flush();else busy(false)})
-   .catch(function(e){sending=false;pending=[];busy(false,true);toast('Could not save ('+(e.message||'offline')+'). Reloading saved data.',true);reload()});
+  return post('batch',{ops:ops}).then(function(){sending=false;saveQ();if(pending.length)flush();else{busy(false);if(window.__needReload){window.__needReload=0;reload()}}})
+   .catch(function(e){sending=false;
+     if(e.net){pending=ops.concat(pending);saveQ();busy(false,true);retryLater();return}   // no signal: keep everything and try again
+     saveQ();busy(false,true);toast('Could not save ('+(e.message||'error')+'). Reloading saved data.',true);reload()});
 }
 function reload(){
-  if(sending||pending.length)return Promise.resolve();
+  if(sending||pending.length){window.__needReload=1;return Promise.resolve()}
   return post('load').then(function(j){S=j.data;S.plans=S.plans||[];S.expenses=S.expenses||[];stash();busy(false);if(!$('drawer').classList.contains('show'))render()});
 }
 function toast(m,err){var t=$('toast');t.textContent=m;t.className='toast'+(err?' err':'');t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none'},err?6000:2500)}
@@ -633,9 +648,10 @@ function sylSummary(){
   return rows.join('<br>');
 }
 function evidenceCard(){
-  var pe=window.pendingEvidence?pendingEvidence():[];
+  var pe=window.pendingEvidence?pendingEvidence():[], pp=window.pendingPayProofs?pendingPayProofs():[];
+  pe=pp.map(function(x){return {pay:x,id:'',item:'Payment proof: '+x.label,amount:x.amount,missing:[monthLabel(x.month)]}}).concat(pe);
   return '<div class="card evc only-m"><div class="evh"><h3>Evidence to upload</h3>'+(pe.length?'<span class="badge b-a">'+pe.length+'</span>':'<span class="badge b-g">All done</span>')+'</div>'
-  +(pe.length?'<div class="evlist">'+pe.map(function(e){return '<div class="evi" role="button" tabindex="0" onclick="accForm(\''+e.id+'\')" onkeydown="if(event.key===\'Enter\')accForm(\''+e.id+'\')"><div class="evt"><b>'+esc(e.item)+'</b><span class="sub">'+esc(e.missing.join(', '))+' missing</span></div><span class="mono">'+rm(e.amount)+'</span></div>'}).join('')+'</div>'
+  +(pe.length?'<div class="evlist">'+pe.map(function(e){var go=e.pay?'payGo(\''+e.pay.ids[0]+'\',\''+e.pay.month+'\')':'accForm(\''+e.id+'\')';return '<div class="evi" role="button" tabindex="0" onclick="'+go+'" onkeydown="if(event.key===\'Enter\')'+go+'"><div class="evt"><b>'+esc(e.item)+'</b><span class="sub">'+esc(e.missing.join(', '))+(e.pay?' · not uploaded':' missing')+'</span></div>'+(e.pay?'<button class="btn sm pri" type="button" onclick="event.stopPropagation();payUpload('+JSON.stringify(e.pay.ids).replace(/"/g,'&quot;')+',\''+e.pay.month+'\')">Upload</button>':'')+'<span class="mono">'+rm(e.amount)+'</span></div>'}).join('')+'</div>'
    :'<div class="sub" style="text-align:center;padding:6px 0">All expenses have their paperwork.</div>')+'</div>';
 }
 PAGES.dashboard=function(){
@@ -670,8 +686,8 @@ PAGES.dashboard=function(){
   +(warn?'<div class="card g3" style="border-color:var(--amb)">'+warn+' active student(s) have no hourly rate. Open Students to add one.</div>':'')
   +'<div class="two grow g4" data-row="two" data-id="row:two"><div class="card"><h3 style="color:var(--tx);font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:var(--teal)"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="4" width="4" height="17" rx="1"/><rect x="17" y="9" width="4" height="12" rx="1"/></svg>Fees, last 6 months (RM)</h3><div class="chart">'+bars+'</div></div>'
   +'<div class="card"><h3 style="color:var(--tx);font-size:16px;font-weight:600">Outstanding</h3><div class="big" style="font-size:34px">'+rm(outTotal)+'</div>'
-  +(out.length?'<div class="ol only-d" style="margin-top:8px">'+out.slice(0,12).map(function(o,i){return '<div class="ost"><span style="display:inline-flex;min-width:'+(mb*14-4)+'px">'+(bullets(o.st)||'<i class="bul"></i>')+'</span>'+namePill(o.st)+'<span class="mono">'+rm(o.amt)+'</span></div>'}).join('')+'</div>':'<div class="sub" style="margin-top:8px;text-align:center">Everything is paid.</div>')
-  +(out.length?'<div class="ol only-m">'+out.map(function(o){var sl=sitLabel(o.st);return '<div class="ost"><span class="dts" style="min-width:'+(mb*14-4)+'px">'+(bullets(o.st)||'<i class="bul"></i>')+'</span><span class="pill lnk" role="link" tabindex="0" style="--pc:'+sylColor(o.st)+'" onclick="openStudent(\''+o.st.id+'\')"><span class="nm">'+esc(o.st.name)+'</span>'+(sl?'<span class="sit">'+esc(sl)+'</span>':'')+'</span><span class="mono">'+rm(o.amt)+'</span></div>'}).join('')+'</div>':'')
+  +(out.length?'<div class="ol only-d" style="margin-top:8px">'+out.slice(0,12).map(function(o,i){return '<div class="ost"><span style="display:inline-flex;min-width:'+(mb*14-4)+'px">'+(bullets(o.st)||'<i class="bul"></i>')+'</span>'+namePill(o.st)+'<span class="mono">'+rm(o.amt)+'</span></div>'+(window.payChips?payChips(o.st.id):'')}).join('')+'</div>':'<div class="sub" style="margin-top:8px;text-align:center">Everything is paid.</div>')
+  +(out.length?'<div class="ol only-m">'+out.map(function(o){var sl=sitLabel(o.st);return '<div class="ost"><span class="dts" style="min-width:'+(mb*14-4)+'px">'+(bullets(o.st)||'<i class="bul"></i>')+'</span><span class="pill lnk" role="link" tabindex="0" style="--pc:'+sylColor(o.st)+'" onclick="payFirst(\''+o.st.id+'\')"><span class="nm">'+esc(o.st.name)+'</span>'+(sl?'<span class="sit">'+esc(sl)+'</span>':'')+'</span><span class="mono">'+rm(o.amt)+'</span></div>'+(window.payChips?payChips(o.st.id):'')}).join('')+'</div>':'')
   +'<div class="olg only-m"><div class="g"><span class="lt">Syllabus</span>'+SYL.map(function(y){return '<span class="pill" style="--pc:'+y.c+'">'+y.k+'</span>'}).join('')+'</div><div class="g"><span class="lt">Subjects</span>'+(allSubjects().length?allSubjects().map(function(n){return '<span class="it"><i class="bul" style="--bc:'+subjColor(n)+'"></i>'+esc(n)+'</span>'}).join(''):'<span class="sub">None yet</span>')+'</div></div>'
   +'</div>'
   +'<div class="card"><h3 style="color:var(--tx);font-size:16px;font-weight:600">Details of Active students</h3>'+activeDetails()+'</div></div>'
@@ -788,7 +804,7 @@ PAGES.students=function(){
       +'<td>'+(fut?'<span class="badge b-a">'+rm(fut.rate)+' from '+dmy(fut.effectiveFrom)+'</span>':'')+'</td>'
       +'<td class="num mono">'+r2(s.defaultHours)+'</td><td><span class="badge '+(isActive(s)?'b-g':'b-m')+'">'+(isActive(s)?'Active':'Archived')+'</span></td></tr>';
   }).join('');
-  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="summaryReport()">Summary report (PDF)</button><button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
+  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="summaryReport()">Income Summary</button><button class="btn" onclick="incomeFull()">Full Income Report (PDF)</button><button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
    +(S.students.length?'<div class="tw"><table><thead><tr><th>Name</th><th>Bill to</th><th>Class days</th><th class="num">Rate / hr</th><th>Since</th><th>Upcoming change</th><th class="num">Default hrs</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table></div>'
    :'<div class="card empty">No students yet. Add one with a starting hourly rate.</div>');
 };
@@ -803,6 +819,7 @@ function studentForm(id){
    +'<div><label>Class start time (each day is blocked on the Planner for the lesson hours)</label><div id="sTimes" class="subcols" data-base="'+esc(s.times||'{}')+'"></div></div>'
    +'<div><label>Commute before class</label><select id="sCom"><option value="0"'+(+s.commute?'':' selected')+'>None</option><option value="30"'+(+s.commute===30?' selected':'')+'>30 minutes</option><option value="60"'+(+s.commute===60?' selected':'')+'>1 hour</option></select><div class="hint">Shown on the Planner in a paler Work colour before the class.</div></div>'
    +'<div class="row2"><div><label>Class location (required)</label><input id="sLoc" value="'+esc(s.location||'')+'" placeholder="e.g. Student home, Bangsar"></div><div><label>Address (optional)</label><input id="sAddr" value="'+esc(s.address||'')+'" placeholder="Street address"></div></div>'
+   +'<div class="sec"><h4>Alarm</h4><div id="sAlBox"></div></div>'
    +'<div class="sec"><h4>Syllabus and subject</h4><div class="row2"><div><label>Syllabus</label><select id="sSyl" onchange="sylChange()"><option value="">Not set</option>'+SYL.map(function(y){return '<option value="'+y.k+'"'+(s.syllabus===y.k?' selected':'')+'>'+y.k+'</option>'}).join('')+'</select></div>'
    +'<div id="sSitBox"><label>Exam sitting</label><div class="row2"><select id="sSit"><option value="MJ"'+(s.sitting==='MJ'?' selected':'')+'>MJ (May/Jun)</option><option value="ON"'+(s.sitting==='ON'?' selected':'')+'>ON (Oct/Nov)</option></select><input id="sYr" maxlength="2" inputmode="numeric" placeholder="YY" value="'+esc(s.sitYear||'')+'"></div></div></div>'
    +'<div style="margin-top:10px"><label>Subject(s)</label><input id="sSub" oninput="subCols()" list="subList" value="'+esc(s.subject||'')+'" placeholder="e.g. Maths, Physics"><datalist id="subList">'+allSubjects().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div id="sSubCols" class="subcols"></div><div class="hint">Separate several subjects with commas. Each subject has its own colour, set with the colour boxes above (also in Settings). For Checkpoint, enter only the year.</div></div></div>'
@@ -823,7 +840,7 @@ function studentForm(id){
   }
   openDrawer(id?s.name:'New student',h,
     (id?'<button class="btn dng" onclick="delStudent(\''+id+'\')">Delete</button><span style="flex:1"></span>':'')+'<button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="saveStudent(\''+(id||'')+'\')">Save student</button>');
-  sylChange();subCols();timesRefresh();
+  sylChange();subCols();timesRefresh();if(window.stAlDraw)stAlDraw(s,id);
 }
 function timesRefresh(){
   var el=$('sTimes');if(!el)return;
@@ -841,7 +858,7 @@ function sylChange(){var cp=$('sSyl').value==='Checkpoint';$('sSit').style.displ
 function saveStudent(id){
   if($('sYr').value.trim()&&!/^\d{2}$/.test($('sYr').value.trim())){toast('Enter the year as two digits, for example 26.',true);return}
   var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
-  (function(){var t={};document.querySelectorAll('.dayt').forEach(function(i){if(i.value)t[i.dataset.d]=i.value});p.times=JSON.stringify(t);p.commute=+$('sCom').value||0;p.location=$('sLoc').value.trim();p.address=$('sAddr').value.trim()})();
+  (function(){var t={};document.querySelectorAll('.dayt').forEach(function(i){if(i.value)t[i.dataset.d]=i.value});p.times=JSON.stringify(t);p.commute=+$('sCom').value||0;p.location=$('sLoc').value.trim();p.address=$('sAddr').value.trim();p.alarmCfg=window.stAlRead?stAlRead():''})();
   if(!p.location){toast('Enter the class location.',true);return}
   if(!id){
     var iso=parseDMY($('sEff').value);
@@ -850,12 +867,12 @@ function saveStudent(id){
     p.rate=$('sRate').value;p.effectiveFrom=iso;
   }
   // show the change straight away; the Google Sheet is updated in the background
-  var nid=id||uid(), loc={id:nid,name:p.name.trim(),billTo:(p.billTo||'').trim()||p.name.trim(),defaultHours:+p.defaultHours||1,active:p.active,notes:p.notes,days:p.days,times:p.times,commute:p.commute,location:p.location,address:p.address,level:p.level,subject:p.subject,syllabus:p.syllabus,sitting:p.sitting,sitYear:p.sitYear};
+  var nid=id||window._stId||uid(), loc={id:nid,alarmCfg:p.alarmCfg,name:p.name.trim(),billTo:(p.billTo||'').trim()||p.name.trim(),defaultHours:+p.defaultHours||1,active:p.active,notes:p.notes,days:p.days,times:p.times,commute:p.commute,location:p.location,address:p.address,level:p.level,subject:p.subject,syllabus:p.syllabus,sitting:p.sitting,sitYear:p.sitYear};
   if(!loc.name){toast('Student name is required.',true);return}
   var ix=S.students.findIndex(function(x){return x.id===nid});
   if(ix>=0)S.students[ix]=Object.assign({},S.students[ix],loc);else{S.students.push(loc);S.rates.push({studentId:nid,effectiveFrom:p.effectiveFrom,rate:+p.rate})}
   if(!id)p.newId=nid;
-  stash();closeDrawer();toast('Student saved');render();
+  window._stId_new=null;stash();closeDrawer();toast('Student saved');render();
   op('saveStudent',p);   // sent in the background with the other changes
 
 }
@@ -890,8 +907,8 @@ PAGES.billing=function(){
       return '<tr><td>'+esc(i.st.name)+'</td><td class="num mono">'+r2(i.hours)+'</td><td class="mono">'+esc(i.dates.join(', '))+'</td><td class="mono">'+rt+'</td><td class="num mono">'+rm(i.amount)+'</td></tr>';
     }).join('');
     var miss=g.items.some(function(i){return i.missing});
-    return '<div class="card bill"><div class="bh"><strong>'+esc(g.label)+'</strong><span class="badge '+(g.paid?'b-g':'b-a')+'">'+(g.paid?'Paid':'Unpaid')+'</span>'
-      +'<button class="btn sm" onclick="togglePaid('+JSON.stringify(ids).replace(/"/g,'&quot;')+','+(!g.paid)+')">'+(g.paid?'Mark unpaid':'Mark paid')+'</button><span class="tot">'+rm(g.total)+'</span></div>'
+    return '<div class="card bill'+(ui.hl&&ui.hl===g.label?' hl':'')+'"><div class="bh"><strong>'+esc(g.label)+'</strong><span class="badge '+(g.paid?'b-g':'b-a')+'">'+(g.paid?'Paid':'Unpaid')+'</span>'
+      +'<button class="btn sm" onclick="togglePaid('+JSON.stringify(ids).replace(/"/g,'&quot;')+','+(!g.paid)+')">'+(g.paid?'Mark unpaid':'Mark paid')+'</button>'+(window.payProofBtn?payProofBtn(ids,m,g.paid):'')+'<span class="tot">'+rm(g.total)+'</span></div>'
       +(miss?'<div class="warn">A lesson here has no rate in force on its date. It is counted as RM0.00. Add a rate on the Students page.</div>':'')
       +'<div class="tw" style="border:0;border-radius:0"><table><thead><tr><th>Student</th><th class="num">Hours</th><th>Dates</th><th>Rate</th><th class="num">Amount</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
       +'<div class="msg"><label>WhatsApp message</label><textarea id="msg'+gi+'" spellcheck="false">'+esc(buildMessage(g,m))+'</textarea>'
@@ -901,7 +918,8 @@ PAGES.billing=function(){
 function togglePaid(ids,paid){
   S.payments=S.payments.filter(function(p){return !(p.month===ui.month&&ids.indexOf(p.studentId)>=0)});
   if(paid)ids.forEach(function(id){S.payments.push({studentId:id,month:ui.month,paid:true,paidOn:todayISO()})});
-  stash();op('setPaid',{studentIds:ids,month:ui.month,paid:paid});toast(paid?'Marked as paid':'Marked as unpaid');render();
+  stash();op('setPaid',{studentIds:ids,month:ui.month,paid:paid});toast(paid?'Marked as paid. Now add the payment proof.':'Marked as unpaid');render();
+  if(paid&&window.payUpload)payUpload(ids,ui.month);
 }
 function copyMsg(i){
   var ta=$('msg'+i);ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);
@@ -939,7 +957,7 @@ function setTab(t){ui.tab=t;render()}
 function billable(l){return BILLABLE.indexOf(l.status)>=0}
 
 PAGES.attendance=function(){
-  return '<div class="head"><h1>Attendance</h1><div class="seg"><button class="'+(ui.tab==='daily'?'on':'')+'" onclick="setTab(\'daily\')">Daily</button><button class="'+(ui.tab==='records'?'on':'')+'" onclick="setTab(\'records\')">Records</button></div><button class="btn" onclick="monthReport()">Monthly Report</button></div>'
+  return '<div class="head"><h1>Attendance</h1><div class="seg"><button class="'+(ui.tab==='daily'?'on':'')+'" onclick="setTab(\'daily\')">Daily</button><button class="'+(ui.tab==='records'?'on':'')+'" onclick="setTab(\'records\')">Records</button></div><button class="btn" onclick="monthReport(ui.month)">'+MONTHS[+ui.month.slice(5)-1]+' Attendance</button></div>'
     +(ui.tab==='records'?recordsView():dailyView());
 };
 function dailyView(){
@@ -1279,7 +1297,7 @@ function nativeSync(){
       if(th&&window.thConfig){var td={};try{td=JSON.parse(p.themeData||'{}')||{}}catch(e){}
         var cf=thConfig(th,td,p.time,'');delete cf.photo;if(td.photoId){cf.photoId=td.photoId;var ph=thPhotos()[td.photoId];if(ph&&AndroidAlarm.themePhoto&&!pushedPh[td.photoId]){try{AndroidAlarm.themePhoto(td.photoId,ph);pushedPh[td.photoId]=1}catch(e){}}}
         cf.weather=!!thWeatherOn();cf.label=p.title;tcfg=JSON.stringify(cf)}
-      list.push({key:p.id+p.date+p.time,title:p.title,note:p.note||'',category:p.category,time:p.time,at:t,maxRings:p.maxRing||0,snoozeMs:th?thSnz(th)*60000:(p.snoozeMs||0),theme:th,toneId:toneId,tcfg:tcfg});
+      list.push({key:p.id+p.date+p.time,title:p.title,note:p.note||'',category:p.category,time:p.time,at:t,maxRings:p.maxRing||0,snoozeMs:th?thSnz(th)*60000:(p.snoozeMs||0),theme:th,toneId:p.toneId||toneId,tcfg:tcfg});
     });
     var js=JSON.stringify(list);if(js===lastNative)return;lastNative=js;
     AndroidAlarm.sync(js);
@@ -1296,7 +1314,8 @@ document.addEventListener('DOMContentLoaded',function(){
   if(!CFG){ui.page='connect';render();return}
   var cached=null;try{cached=JSON.parse(localStorage.getItem('sd_data')||'null')}catch(e){}
   if(cached){S=cached;S.plans=S.plans||[];S.expenses=S.expenses||[];render();nativeSync()}
-  reload().then(function(){if(!cached)render()}).catch(function(e){busy(false,true);if(!cached)$('view').innerHTML='<div class="empty">Could not load data ('+esc(e.message||'offline')+'). Check your connection and reload.</div>'});
+  try{pending=JSON.parse(localStorage.getItem('sd_q')||'[]')||[]}catch(e){pending=[]}
+  (pending.length?flush():Promise.resolve()).then(function(){return reload()}).then(function(){if(!cached)render()}).catch(function(e){busy(false,true);if(!cached)$('view').innerHTML='<div class="empty">Could not load data ('+esc(e.message||'offline')+'). Check your connection and reload.</div>'});
 });
 </script>
 <script>(function(){function k(){try{document.querySelectorAll('a,div,aside,iframe').forEach(function(e){if(e.closest('.dash,.side'))return;var t=(e.textContent||'')+(e.getAttribute('href')||'')+(e.getAttribute('src')||'')+(e.id||'')+(e.className&&e.className.baseVal===undefined?e.className:'');if(/powered by netlify|netlify-badge|netlify\.com\/\?utm|netlify-drawer/i.test(t)&&(e.textContent||'').length<200&&getComputedStyle(e).position==='fixed'||/netlify-badge/i.test(e.id||'')){e.remove()}})}catch(x){}}
