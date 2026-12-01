@@ -20,6 +20,56 @@
     return '<div class="mchs">' + Object.keys(o).sort().map(function (m) { return '<button class="mch" type="button" onclick="payGo(\'' + sid + '\',\'' + m + '\')" title="Open ' + MONTHS[+m.slice(5) - 1] + ' in Billing">' + mlabel(m) + ' · ' + rm(o[m]) + '</button>'; }).join('') + '</div>';
   };
   window.payFirst = function (sid) { var o = window.payOwed()[sid] || {}, k = Object.keys(o).sort(); if (k.length) window.payGo(sid, k[0]); else openStudent(sid); };
+
+  /* ---- Outstanding amount -> Billing, with every unpaid month listed at the top ---- */
+  window.payOwe = function (sid) {
+    var o = window.payOwed()[sid] || {}, k = Object.keys(o).sort();
+    if (!k.length) { openStudent(sid); return; }
+    ui.owe = sid; ui.month = k[0]; ui.page = 'billing'; ui.hl = ''; render();
+    setTimeout(function () { var v = $('view'); if (v) v.scrollTop = 0; }, 30);
+  };
+  window.payOweClose = function () { ui.owe = ''; render(); };
+  window.payOwePanel = function () {
+    if (!ui.owe) return '';
+    var sid = ui.owe, st = S.students.find(function (s) { return s.id === sid; }), o = window.payOwed()[sid] || {}, k = Object.keys(o).sort();
+    if (!st || !k.length) { ui.owe = ''; return ''; }
+    var tot = r2(k.reduce(function (a, m) { return a + o[m]; }, 0));
+    return '<div class="card" style="border-color:var(--amb);margin-bottom:14px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong style="font-size:16px">' + esc(st.billTo || st.name) + ' · Outstanding</strong>'
+      + '<span class="badge b-a">' + k.length + ' month' + (k.length === 1 ? '' : 's') + '</span><span class="mono" style="margin-left:auto;font-weight:700;font-size:16px">' + rm(tot) + '</span></div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn pri" onclick="payMarkAll(\'' + sid + '\')">Fully paid · ' + rm(tot) + '</button><button class="btn sm" onclick="payOweClose()">Close</button></div>'
+      + k.map(function (m) { return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd,#e6e2f2)"><button class="btn sm" style="font-weight:600" onclick="ui.month=\'' + m + '\';render()">' + MONTHS[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '</button><span class="mono" style="margin-left:auto">' + rm(o[m]) + '</span><button class="btn sm pri" onclick="payMarkOne(\'' + sid + '\',\'' + m + '\')">Paid</button></div>'; }).join('') + '</div>';
+  };
+  function setPaidMonth(sid, m) {
+    S.payments = S.payments.filter(function (p) { return !(p.month === m && p.studentId === sid); });
+    S.payments.push({ studentId: sid, month: m, paid: true, paidOn: todayISO() });
+    op('setPaid', { studentIds: [sid], month: m, paid: true });
+  }
+  window.payMarkOne = function (sid, m) {
+    setPaidMonth(sid, m); stash(); toast('Marked as paid. Now add the payment proof.'); render();
+    if (window.payUpload) window.payUpload([sid], m);
+  };
+  window.payMarkAll = function (sid) {
+    var o = window.payOwed()[sid] || {}, ms = Object.keys(o).sort(); if (!ms.length) return;
+    var st = S.students.find(function (s) { return s.id === sid; });
+    confirmBox('Mark everything as paid?', '<div><b>' + esc(st ? st.billTo || st.name : '') + '</b>: ' + ms.map(mlabel).join(', ') + '</div><div style="margin:8px 0"><b>' + rm(r2(ms.reduce(function (a, m) { return a + o[m]; }, 0))) + '</b> in total</div><div class="sub">You can attach one payment proof for all these months next.</div>', 'Fully paid').then(function (ok) {
+      if (!ok) return;
+      ms.forEach(function (m) { setPaidMonth(sid, m); });
+      stash(); ui.owe = ''; toast('All marked as paid. Now add the payment proof.'); render();
+      var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.style.display = 'none';
+      inp.onchange = async function () {
+        var file = inp.files && inp.files[0]; inp.remove(); if (!file) return;
+        try {
+          toast('Uploading payment proof…');
+          var r = await window.accReadBytes(file);
+          var j = await post('uploadFile', { name: L.safeName('payment_proof_' + (st ? st.billTo || st.name : '') + '_' + ms[0] + '_to_' + ms[ms.length - 1]) + '.' + r.ext, mime: r.mime, kind: 'proof', b64: L.bytesToB64(r.bytes) });
+          var rec = { id: j.result.id, name: j.result.name, mime: r.mime };
+          ms.forEach(function (m) { var row = rowOf(sid, m); if (row) row.proof = JSON.stringify(rec); op('setPayProof', { studentIds: [sid], month: m, file: rec }); });
+          stash(); render(); toast('Payment proof saved for ' + ms.length + ' month' + (ms.length === 1 ? '' : 's'));
+        } catch (x) { toast(x.message || String(x), true); }
+      };
+      document.body.appendChild(inp); inp.click();
+    });
+  };
   window.payGo = function (sid, m) {
     var st = S.students.find(function (s) { return s.id === sid; });
     ui.month = m; ui.page = 'billing'; ui.hl = st ? (st.billTo || st.name) : ''; render();

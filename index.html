@@ -166,6 +166,7 @@ a{color:var(--g)}
 .sync{color:rgba(255,255,255,.85);font-size:13px;padding:6px 16px}
 .main{position:relative;overflow:hidden}
 .main::before{content:'';position:absolute;top:-150px;right:-110px;width:420px;height:300px;border-radius:50%;background:#F4EBBE;opacity:.85;pointer-events:none}
+.oamt{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;padding:6px 0}
 .main::after{content:'';position:absolute;top:60px;right:-70px;width:190px;height:120px;border-radius:50%;background:#5B50D6;opacity:.9;transform:rotate(-24deg);pointer-events:none;clip-path:inset(0 0 55% 30%)}
 .top,.content{position:relative;z-index:1}
 .top{height:84px;border:0;padding:0 32px;font-size:16px;gap:10px;justify-content:flex-start}
@@ -456,7 +457,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 56</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 57</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -609,7 +610,7 @@ function confirmBox(title,html,yes){
 
 /* ===== router ===== */
 function dock(o){var sd=$('side');if(!sd)return;var on=typeof o==='boolean'?o:!sd.classList.contains('open');sd.classList.toggle('open',on);$('dockov').classList.toggle('show',on);$('dockbtn').setAttribute('aria-expanded',on)}
-function go(p){if(!CFG)return;dock(false);ui.page=p;render();$('view').scrollTop=0}
+function go(p){if(!CFG)return;dock(false);ui.page=p;ui.owe='';render();$('view').scrollTop=0}
 document.querySelectorAll('.nav').forEach(function(b){b.onclick=function(){go(b.dataset.p)}});
 function render(){
   fixStudents();
@@ -686,8 +687,8 @@ PAGES.dashboard=function(){
   +(warn?'<div class="card g3" style="border-color:var(--amb)">'+warn+' active student(s) have no hourly rate. Open Students to add one.</div>':'')
   +'<div class="two grow g4" data-row="two" data-id="row:two"><div class="card"><h3 style="color:var(--tx);font-size:16px;font-weight:600;display:flex;align-items:center;gap:8px"><svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:var(--teal)"><rect x="3" y="12" width="4" height="9" rx="1"/><rect x="10" y="4" width="4" height="17" rx="1"/><rect x="17" y="9" width="4" height="12" rx="1"/></svg>Fees, last 6 months (RM)</h3><div class="chart">'+bars+'</div></div>'
   +'<div class="card"><h3 style="color:var(--tx);font-size:16px;font-weight:600">Outstanding</h3><div class="big" style="font-size:34px">'+rm(outTotal)+'</div>'
-  +(out.length?'<div class="ol only-d" style="margin-top:8px">'+out.slice(0,12).map(function(o,i){return '<div class="ost"><span style="display:inline-flex;min-width:'+(mb*14-4)+'px">'+(bullets(o.st)||'<i class="bul"></i>')+'</span>'+namePill(o.st)+'<span class="mono">'+rm(o.amt)+'</span></div>'+(window.payChips?payChips(o.st.id):'')}).join('')+'</div>':'<div class="sub" style="margin-top:8px;text-align:center">Everything is paid.</div>')
-  +(out.length?'<div class="ol only-m">'+out.map(function(o){var sl=sitLabel(o.st);return '<div class="ost"><span class="dts" style="min-width:'+(mb*14-4)+'px">'+(bullets(o.st)||'<i class="bul"></i>')+'</span><span class="pill lnk" role="link" tabindex="0" style="--pc:'+sylColor(o.st)+'" onclick="payFirst(\''+o.st.id+'\')"><span class="nm">'+esc(o.st.name)+'</span>'+(sl?'<span class="sit">'+esc(sl)+'</span>':'')+'</span><span class="mono">'+rm(o.amt)+'</span></div>'+(window.payChips?payChips(o.st.id):'')}).join('')+'</div>':'')
+  +(out.length?'<div class="ol only-d" style="margin-top:8px">'+out.slice(0,12).map(function(o,i){return '<div class="ost"><span style="display:inline-flex;min-width:'+(mb*14-4)+'px">'+(bullets(o.st)||'<i class="bul"></i>')+'</span>'+namePill(o.st)+'<span class="mono oamt" role="link" tabindex="0" title="Open in Billing" onclick="payOwe(\''+o.st.id+'\')">'+rm(o.amt)+'</span></div>'}).join('')+'</div>':'<div class="sub" style="margin-top:8px;text-align:center">Everything is paid.</div>')
+  +(out.length?'<div class="ol only-m">'+out.map(function(o){var sl=sitLabel(o.st);return '<div class="ost"><span class="dts" style="min-width:'+(mb*14-4)+'px">'+(bullets(o.st)||'<i class="bul"></i>')+'</span><span class="pill lnk" role="link" tabindex="0" style="--pc:'+sylColor(o.st)+'" onclick="payOwe(\''+o.st.id+'\')"><span class="nm">'+esc(o.st.name)+'</span>'+(sl?'<span class="sit">'+esc(sl)+'</span>':'')+'</span><span class="mono oamt" role="link" tabindex="0" title="Open in Billing" onclick="payOwe(\''+o.st.id+'\')">'+rm(o.amt)+'</span></div>'}).join('')+'</div>':'')
   +'<div class="olg only-m"><div class="g"><span class="lt">Syllabus</span>'+SYL.map(function(y){return '<span class="pill" style="--pc:'+y.c+'">'+y.k+'</span>'}).join('')+'</div><div class="g"><span class="lt">Subjects</span>'+(allSubjects().length?allSubjects().map(function(n){return '<span class="it"><i class="bul" style="--bc:'+subjColor(n)+'"></i>'+esc(n)+'</span>'}).join(''):'<span class="sub">None yet</span>')+'</div></div>'
   +'</div>'
   +'<div class="card"><h3 style="color:var(--tx);font-size:16px;font-weight:600">Details of Active students</h3>'+activeDetails()+'</div></div>'
@@ -897,6 +898,7 @@ function delStudent(id){confirmBox('Delete '+stName(id)+'?','<div class="sub">On
 PAGES.billing=function(){
   var m=ui.month, ls=lines(m), gs=groups(ls,ui.combine);
   var head='<div class="head"><h1>Billing</h1><div class="tb">'+monthPick()+'<label class="chk"><input type="checkbox" '+(ui.combine?'checked':'')+' onchange="ui.combine=this.checked;render()"> Combine students with the same Bill to</label></div></div>';
+  head+=(window.payOwePanel?payOwePanel():'');
   if(!gs.length)return head+'<div class="card empty">No billable lessons in '+monthLabel(m)+'.</div>';
   var total=r2(gs.reduce(function(a,b){return a+b.total},0));
   return head+'<div class="sub" style="margin:-8px 0 14px">'+gs.length+' bill'+(gs.length===1?'':'s')+' · '+rm(total)+' total for '+monthLabel(m)+'</div>'
