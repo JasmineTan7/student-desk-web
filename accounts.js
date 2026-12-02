@@ -648,7 +648,7 @@
   window.monthReport = function (m) { if (m) buildSummary(m, m, ''); else summaryReport(); };
   window.buildSummary = function (from, to, sid, cb) {
     var ms = monthsBetween(from, to), by = {};
-    ms.forEach(function (m) { var o = {}; lines(m).forEach(function (x) { o[x.st.id] = x; }); by[m] = o; });
+    ms.forEach(function (m) { var o = {}; lines(m).forEach(function (x) { var q = o[x.st.id]; if (q) { q.hours = r2(q.hours + x.hours); q.amount = r2(q.amount + x.amount); q.count = (q.count || 0) + (x.count || 0); } else o[x.st.id] = Object.assign({}, x); }); by[m] = o; });
     var single = ms.length === 1, rows = [], tot = { a: 0, d: 0, c: 0, n: 0, h: 0, b: 0 }, det = [], grids = [];
     S.students.filter(function (s) { return !sid || s.id === sid; }).sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (s) {
       var sum = { a: 0, d: 0, c: 0, n: 0, h: 0, b: 0 }, rates = {}, mrows = [], canD = [], addD = [], noD = [];
@@ -787,7 +787,7 @@
     monthsBetween(from, to).forEach(function (mm) {
       var gs = groups(lines(mm), true); if (!gs.length) return;
       out.push({ m: mm, gs: gs.map(function (g) {
-        var ids = g.items.map(function (i) { return i.st.id; }), inf = ids.map(function (id) { return window.payInfo ? payInfo(id, mm) : {}; }), pr = inf.filter(function (x) { return x && x.proof; })[0];
+        var ids = g.items.map(function (i) { return i.st.id; }), inf = ids.map(function (id) { return window.payInfo ? payInfo(id, g.key) : {}; }), pr = inf.filter(function (x) { return x && x.proof; })[0];
         var paidOn = (inf.filter(function (x) { return x && x.paidOn; })[0] || {}).paidOn || '';
         return { g: g, ids: ids, paidOn: paidOn, proof: pr ? pr.proof : null, need: g.paid && inf.some(function (x) { return x && x.required && !x.proof; }) };
       }) });

@@ -7,12 +7,12 @@
   function rowOf(sid, m) { return S.payments.filter(function (p) { return p.studentId === sid && p.month === m && paidOk(p); })[0]; }
   function proofOf(row) { try { var j = JSON.parse((row && row.proof) || 'null'); return j && j.id ? j : null; } catch (e) { return null; } }
   function required(row) { return row && String(row.paidOn || '') >= PROOF_FROM; }
-  function mlabel(m) { var y = m.slice(0, 4), s = MONTHS[+m.slice(5) - 1]; return s.slice(0, 3) + (y === todayISO().slice(0, 4) ? '' : ' ' + y.slice(2)); }
+  function mlabel(m) { if (m.length > 7) return 'Wk ' + dm(m); var y = m.slice(0, 4), s = MONTHS[+m.slice(5) - 1]; return s.slice(0, 3) + (y === todayISO().slice(0, 4) ? '' : ' ' + y.slice(2)); }
 
   /* ---- months a student still owes ---- */
   window.payOwed = function () {
     var per = {};
-    monthsWithLessons().forEach(function (mm) { lines(mm).forEach(function (x) { if (!x.paid && x.amount > 0) { var o = per[x.st.id] || (per[x.st.id] = {}); o[mm] = r2((o[mm] || 0) + x.amount); } }); });
+    monthsWithLessons().forEach(function (mm) { lines(mm).forEach(function (x) { if (!x.paid && x.amount > 0) { var o = per[x.st.id] || (per[x.st.id] = {}); o[x.key] = r2((o[x.key] || 0) + x.amount); } }); });
     return per;
   };
   window.payChips = function (sid) {
@@ -25,7 +25,7 @@
   window.payOwe = function (sid) {
     var o = window.payOwed()[sid] || {}, k = Object.keys(o).sort();
     if (!k.length) { openStudent(sid); return; }
-    ui.owe = sid; ui.month = k[0]; ui.page = 'billing'; ui.hl = ''; render();
+    ui.owe = sid; ui.month = k[0].slice(0, 7); ui.page = 'billing'; ui.hl = ''; render();
     setTimeout(function () { var v = $('view'); if (v) v.scrollTop = 0; }, 30);
   };
   window.payOweClose = function () { ui.owe = ''; render(); };
@@ -37,7 +37,7 @@
     return '<div class="card" style="border-color:var(--amb);margin-bottom:14px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong style="font-size:16px">' + esc(st.billTo || st.name) + ' · Outstanding</strong>'
       + '<span class="badge b-a">' + k.length + ' month' + (k.length === 1 ? '' : 's') + '</span><span class="mono" style="margin-left:auto;font-weight:700;font-size:16px">' + rm(tot) + '</span></div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn pri" onclick="payMarkAll(\'' + sid + '\')">Fully paid · ' + rm(tot) + '</button><button class="btn sm" onclick="payOweClose()">Close</button></div>'
-      + k.map(function (m) { return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd,#e6e2f2)"><button class="btn sm" style="font-weight:600" onclick="ui.month=\'' + m + '\';render()">' + MONTHS[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '</button><span class="mono" style="margin-left:auto">' + rm(o[m]) + '</span><button class="btn sm pri" onclick="payMarkOne(\'' + sid + '\',\'' + m + '\')">Paid</button></div>'; }).join('') + '</div>';
+      + k.map(function (m) { return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd,#e6e2f2)"><button class="btn sm" style="font-weight:600" onclick="ui.month=\'' + m.slice(0, 7) + '\';render()">' + payLabel(m) + '</button><span class="mono" style="margin-left:auto">' + rm(o[m]) + '</span><button class="btn sm pri" onclick="payMarkOne(\'' + sid + '\',\'' + m + '\')">Paid</button></div>'; }).join('') + '</div>';
   };
   function setPaidMonth(sid, m) {
     S.payments = S.payments.filter(function (p) { return !(p.month === m && p.studentId === sid); });
@@ -63,8 +63,8 @@
           var r = await window.accReadBytes(file);
           var j = await post('uploadFile', { name: L.safeName('payment_proof_' + (st ? st.billTo || st.name : '') + '_' + ms[0] + '_to_' + ms[ms.length - 1]) + '.' + r.ext, mime: r.mime, kind: 'proof', b64: L.bytesToB64(r.bytes) });
           var rec = { id: j.result.id, name: j.result.name, mime: r.mime };
-          ms.forEach(function (m) { var row = rowOf(sid, m); if (row) row.proof = JSON.stringify(rec); op('setPayProof', { studentIds: [sid], month: m, file: rec }); });
-          stash(); render(); toast('Payment proof saved for ' + ms.length + ' month' + (ms.length === 1 ? '' : 's'));
+          ms.forEach(function (m) { var row = rowOf(sid, m); if (row) row.proof = JSON.stringify(rec); });
+          stash(); render(); await attachProof([sid], ms, rec, 'Payment proof saved for ' + ms.length + ' bill' + (ms.length === 1 ? '' : 's'));
         } catch (x) { toast(x.message || String(x), true); }
       };
       document.body.appendChild(inp); inp.click();
@@ -72,7 +72,7 @@
   };
   window.payGo = function (sid, m) {
     var st = S.students.find(function (s) { return s.id === sid; });
-    ui.month = m; ui.page = 'billing'; ui.hl = st ? (st.billTo || st.name) : ''; render();
+    ui.month = m.slice(0, 7); ui.page = 'billing'; ui.hl = st ? (st.billTo || st.name) : ''; render();
     setTimeout(function () { var el = document.querySelector('.bill.hl'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); else $('view').scrollTop = 0; }, 60);
   };
 
@@ -85,6 +85,21 @@
     var need = rows.some(required);
     return '<button class="btn sm pri" onclick="payUpload(' + idj + ',\'' + m + '\')">Upload payment proof</button>' + (need ? '<span class="badge b-a">Proof needed</span>' : '');
   };
+  /* send the proof to the sheet and check it really arrived, so a proof can never be lost silently */
+  async function attachProof(ids, ms, rec, okMsg) {
+    try {
+      var bad = false;
+      for (var i = 0; i < ms.length; i++) {
+        var j = await post('setPayProof', { studentIds: ids, month: ms[i], file: rec });
+        if (!j || !j.result || j.result.n !== ids.length) bad = true;
+      }
+      if (bad) { toast('The proof is in Drive but the sheet did not keep it. Replace the code in Apps Script with the newest Code.gs and deploy a new version, then upload the proof again.', true); return false; }
+      toast(okMsg); return true;
+    } catch (x) {
+      if (x && x.net) { ms.forEach(function (m) { op('setPayProof', { studentIds: ids, month: m, file: rec }); }); toast('No signal: the proof will be attached when you are back online.'); return true; }
+      toast('Proof uploaded to Drive but could not be attached: ' + (x.message || x), true); return false;
+    }
+  }
   window.payUpload = function (ids, m) {
     var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*,application/pdf'; inp.style.display = 'none';
     inp.onchange = async function () {
@@ -95,8 +110,8 @@
         var j = await post('uploadFile', { name: L.safeName('payment_proof_' + (st ? st.billTo || st.name : '') + '_' + m) + '.' + r.ext, mime: r.mime, kind: 'proof', b64: L.bytesToB64(r.bytes) });
         var rec = { id: j.result.id, name: j.result.name, mime: r.mime };
         ids.forEach(function (id) { var row = rowOf(id, m); if (row) row.proof = JSON.stringify(rec); });
-        stash(); render(); toast('Payment proof saved');
-        op('setPayProof', { studentIds: ids, month: m, file: rec });
+        stash(); render();
+        attachProof(ids, [m], rec, 'Payment proof saved');
       } catch (x) { toast(x.message || String(x), true); }
     };
     document.body.appendChild(inp); inp.click();
@@ -121,8 +136,8 @@
     monthsWithLessons().forEach(function (mm) {
       groups(lines(mm), true).forEach(function (g) {
         if (!g.paid) return;
-        var miss = g.items.map(function (i) { return i.st.id; }).filter(function (id) { var r = rowOf(id, mm); return required(r) && !proofOf(r); });
-        if (miss.length) out.push({ ids: miss, month: mm, label: g.label, amount: g.total });
+        var miss = g.items.map(function (i) { return i.st.id; }).filter(function (id) { var r = rowOf(id, g.key); return required(r) && !proofOf(r); });
+        if (miss.length) out.push({ ids: miss, month: g.key, label: g.label + (g.wk ? ' (week ' + g.wk + ')' : ''), amount: g.total });
       });
     });
     return out.sort(function (a, b) { return a.month < b.month ? 1 : -1; });
