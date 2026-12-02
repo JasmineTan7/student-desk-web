@@ -107,10 +107,10 @@
   };
   window.saveAlarmDefs = function () {
     var o = {}; Object.keys(window.ALARM_LBL).forEach(function (k) { o[k] = { on: $('adOn_' + k).checked, name: $('adNm_' + k).value.trim() || ALARM_DEF[k].name, theme: $('adTh_' + k) ? $('adTh_' + k).value : 'std' }; });
-    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; if (_o0._st) o._st = _o0._st; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
+    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; if (_o0._st) o._st = _o0._st; if (_o0._wk) o._wk = _o0._wk; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
     var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); toast('Default alarm settings saved'); render();
   };
-  window.resetAlarmDefs = function () { S.settings = S.settings || {}; var _k = {}; try { var _o1 = JSON.parse(S.settings.alarmDefaults || '{}') || {}; if (_o1._ov) _k._ov = _o1._ov; if (_o1._st) _k._st = _o1._st; } catch (e) {} var _js = Object.keys(_k).length ? JSON.stringify(_k) : ''; S.settings.alarmDefaults = _js; op('saveSettings', { alarmDefaults: _js }); stash(); toast('Defaults restored'); render(); };
+  window.resetAlarmDefs = function () { S.settings = S.settings || {}; var _k = {}; try { var _o1 = JSON.parse(S.settings.alarmDefaults || '{}') || {}; if (_o1._ov) _k._ov = _o1._ov; if (_o1._st) _k._st = _o1._st; if (_o1._wk) _k._wk = _o1._wk; } catch (e) {} var _js = Object.keys(_k).length ? JSON.stringify(_k) : ''; S.settings.alarmDefaults = _js; op('saveSettings', { alarmDefaults: _js }); stash(); toast('Defaults restored'); render(); };
 
   function ti() { try { return JSON.parse(AndroidAlarm.toneInfo()); } catch (e) { return null; } }
   function mmss(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -340,7 +340,7 @@
   function mhm(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
   function addDaysISO(iso, n) { var d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return new Intl.DateTimeFormat('en-CA').format(d); }
   function span(e) {
-    if (!e.time || e.category === 'phol' || e.category === 'shol') return null;
+    if (!e.time || e.category === 'phol' || e.category === 'shol' || e.category === 'wake') return null;
     var s = tmin(e.time), en = e.em != null ? e.em : (e.endTime ? tmin(e.endTime) : s + 60);
     if (en <= s) en = s + 1;
     return [s, en];
@@ -403,4 +403,55 @@
   window.clashCheck = clashCheck;
   var clashTimer = setInterval(function () { if (window.S && S.students && S.students.length && typeof CFG !== 'undefined' && CFG) { clearInterval(clashTimer); setTimeout(function () { clashCheck(true); }, 1200); } }, 1500);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(function () { clashCheck(false); }, 800); });
+
+  /* ---- date boxes (DD/MM/YY): type the numbers only, the "/" appears by itself ---- */
+  document.addEventListener('input', function (e) {
+    var el = e.target;
+    if (!el || el.tagName !== 'INPUT' || !/DD\/MM\/YY/.test(el.getAttribute('placeholder') || '')) return;
+    var it = e.inputType || '';
+    if (it.indexOf('delete') === 0) { if (/\/$/.test(el.value)) el.value = el.value.slice(0, -1); return; }
+    if (it === 'insertFromPaste' && /^\d{1,2}\/\d{1,2}\/\d{2}$/.test(el.value.trim())) return;
+    var d = el.value.replace(/\D/g, '').slice(0, 6), o = d.slice(0, 2);
+    if (d.length >= 2) o += '/';
+    if (d.length > 2) o += d.slice(2, 4);
+    if (d.length >= 4) o += '/';
+    if (d.length > 4) o += d.slice(4, 6);
+    if (o !== el.value) el.value = o;
+  });
+
+  /* ---- edit the automatic wake-up time: just that day, or every same weekday ---- */
+  window.wakeEdit = function (iso) {
+    var a = window.autoWake(iso); if (!a) { toast('No class that day.'); return; }
+    var dw = dowOf(iso), fullD = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' }[dw] || dw;
+    var src = { auto: 'Automatic', day: 'Set for this day only', week: 'Set for every ' + fullD }[a.src];
+    var anchorT = ('0' + Math.floor(a.anchor / 60)).slice(-2) + ':' + ('0' + (a.anchor % 60)).slice(-2);
+    var html = '<div class="sub"><b>Wake up</b> · ' + fullD + ' ' + dmy(iso) + '</div>'
+      + '<div class="hint" style="margin:6px 0 10px">' + src + '. Normally this rings ' + (a.kind === 'commute' ? '1 hour before the first commute' : '10 minutes before the first class') + ' (' + anchorT + ', ' + esc(a.first) + '). It moves by itself when the first class of the day changes.</div>'
+      + '<div><label>Wake-up time</label><input type="time" id="wkT" value="' + a.time + '"></div>'
+      + '<div style="display:grid;gap:8px;margin-top:12px"><label class="chk"><input type="radio" name="wkS" value="day" checked> Just this day</label>'
+      + '<label class="chk"><input type="radio" name="wkS" value="week"> Every ' + fullD + ' (each week)</label></div>';
+    openDrawer('Wake-up time', html, '<button class="btn" onclick="wakeReset(\'' + iso + '\')">Back to automatic</button><span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="wakeSave(\'' + iso + '\')">Save</button>');
+  };
+  function wkWrite(mut) {
+    var o = {}; try { o = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) { }
+    o._wk = o._wk || { d: {}, w: {} }; o._wk.d = o._wk.d || {}; o._wk.w = o._wk.w || {};
+    mut(o._wk);
+    var t = todayISO(); Object.keys(o._wk.d).forEach(function (k) { if (k < t) delete o._wk.d[k]; });
+    if (!Object.keys(o._wk.d).length && !Object.keys(o._wk.w).length) delete o._wk;
+    var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash();
+  }
+  window.wakeSave = function (iso) {
+    var a = window.autoWake(iso); if (!a) { closeDrawer(); return; }
+    var v = ($('wkT').value || '').trim(), m = /^(\d{1,2}):(\d{2})$/.exec(v);
+    if (!m || +m[1] > 23 || +m[2] > 59) { toast('Enter the time as HH:MM.', true); return; }
+    var tm = +m[1] * 60 + +m[2];
+    if (tm >= a.anchor) { toast('Wake up must be before the ' + (a.kind === 'commute' ? 'commute' : 'class') + '.', true); return; }
+    var off = a.anchor - tm, scope = (document.querySelector('input[name="wkS"]:checked') || {}).value || 'day', dw = dowOf(iso);
+    wkWrite(function (w) { if (scope === 'week') { w.w[dw] = off; delete w.d[iso]; } else w.d[iso] = off; });
+    closeDrawer(); toast(scope === 'week' ? 'Wake-up saved for every ' + dw : 'Wake-up saved for this day'); render();
+  };
+  window.wakeReset = function (iso) {
+    var dw = dowOf(iso); wkWrite(function (w) { delete w.d[iso]; delete w.w[dw]; });
+    closeDrawer(); toast('Wake-up is automatic again'); render();
+  };
 })();

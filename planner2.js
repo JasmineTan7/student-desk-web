@@ -83,6 +83,28 @@
   };
 
   function repOn(p, iso) { var w = dowOf(iso); return p.repeat === 'daily' || (p.repeat === 'weekdays' && ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].indexOf(w) >= 0); }
+  /* ---- automatic wake-up: 1 hour before the first commute of the day, or 10 minutes before the first class when it has no commute.
+         Edits are stored as "minutes before" (just that day, or every same weekday), so they follow the first class when it changes. ---- */
+  function wkCfg() { try { return (JSON.parse((S.settings || {}).alarmDefaults || '{}') || {})._wk || {}; } catch (e) { return {}; } }
+  window.autoWake = function (iso) {
+    var D = alDefs(); if (!D.wake.on) return null;
+    var manual = (S.plans || []).some(function (p) { return p.category === 'wake' && p.date <= iso && ((p.repeat && repOn(p, iso)) || p.date === iso); });
+    if (manual) return null;
+    var cls = classesOn(iso).filter(function (c) { return !c.holiday; }), ex = extrasOn(iso).filter(function (c) { return c.sm >= 0; });
+    var all = cls.concat(ex).sort(function (a, b) { return a.sm - b.sm; });
+    if (!all.length) return null;
+    var F = all[0], cm = commutesFor(cls).filter(function (c) { return c.sid === F.sid && c.em === F.sm; })[0];
+    var anchor = cm ? cm.sm : F.sm, def = cm ? 60 : 10, w = wkCfg(), dw = dowOf(iso);
+    var hasD = w.d && w.d[iso] != null, hasW = w.w && w.w[dw] != null;
+    var off = hasD ? +w.d[iso] : (hasW ? +w.w[dw] : def);
+    return { time: m2t(Math.max(0, anchor - off)), anchor: anchor, off: off, def: def, kind: cm ? 'commute' : 'class', first: F.title, src: hasD ? 'day' : (hasW ? 'week' : 'auto') };
+  };
+  function wakeEvent(iso) {
+    var a = window.autoWake(iso); if (!a) return null;
+    var st = t2m(a.time);
+    return { id: 'w:' + iso, virtual: 1, kind: 'wake', date: iso, time: a.time, endTime: m2t(st + 15), sm: st, em: st + 15, category: 'wake', title: 'Wake up',
+      note: 'Automatic: ' + a.off + ' min before the first ' + (a.kind === 'commute' ? 'commute' : 'class'), open: "wakeEdit('" + iso + "')" };
+  }
   /* ---- everything shown on one date ---- */
   window.dayEvents = function (iso) {
     var cls = classesOn(iso), list = [];
@@ -93,6 +115,7 @@
     cls.forEach(function (c) { if (!c.holiday) list.push(c); });
     commutesFor(cls).forEach(function (c) { list.push(c); });
     extrasOn(iso).forEach(function (c) { list.push(c); });
+    var wk = wakeEvent(iso); if (wk) list.push(wk);
     var f = ui.pc;
     if (f === 'work') list = list.filter(function (p) { return p.category === 'work' || p.category === 'commute' || p.category === 'extra'; });
     else if (f === 'personal') list = list.filter(function (p) { return p.category === 'personal' || p.category === 'wake' || isHol(p.category); });
@@ -190,6 +213,8 @@
     var on; try { on = localStorage.getItem('sd_endalarm') !== 'off'; } catch (e) { on = true; }
     for (var i = 0; i < 14; i++) {
       var d = addD(today, i), cls = classesOn(d);
+      var aw = D.wake.on ? window.autoWake(d) : null;
+      if (aw) out.push({ id: 'wk-' + d, theme: thRes({ category: 'wake' }), title: fmtName(D.wake.name, {}), date: d, time: aw.time, category: 'wake', alarm: 1, deviceId: '', virtual: 1, note: 'Automatic: ' + aw.off + ' min before the first ' + (aw.kind === 'commute' ? 'commute' : 'class') });
       if (D.commute.on) commutesFor(cls).forEach(function (c) {   // rings when it is time to leave
         var s = stu(c.sid) || {}, sc = Object.assign({}, stCfg(c.sid, 'c'), evOv(c.id, 'c')), ovC = evOv(c.id, 'c');
         out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: ovC.song ? 'ov:' + c.id + ':c' : (sc.song ? 'st:' + c.sid + ':c' : ''), title: fmtName(sc.name || D.commute.name, { student: s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
