@@ -49,7 +49,7 @@
     if (evs.some(function (e) { return e.category === 'phol'; })) return { off: 'Personal holiday' };
     var busy = [];
     evs.forEach(function (e) {
-      if (e.category === 'phol' || e.category === 'shol' || e.category === 'wake' || e.holiday) return;
+      if (e.category === 'phol' || e.category === 'shol' || e.category === 'wake' || e.holiday || e.cancelled) return;
       if (!e.time) return;
       var st = t2m(e.time), en = e.endTime ? t2m(e.endTime) : st + 60; if (en <= st) en = st + 60;
       busy.push({ s: st, e: en, sid: e.sid && e.kind !== 'commute' ? e.sid : (e.kind === 'commute' ? e.sid : ''), kind: e.kind || e.category });
@@ -107,10 +107,10 @@
   };
   window.saveAlarmDefs = function () {
     var o = {}; Object.keys(window.ALARM_LBL).forEach(function (k) { o[k] = { on: $('adOn_' + k).checked, name: $('adNm_' + k).value.trim() || ALARM_DEF[k].name, theme: $('adTh_' + k) ? $('adTh_' + k).value : 'std' }; });
-    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; if (_o0._st) o._st = _o0._st; if (_o0._wk) o._wk = _o0._wk; if (_o0._pw) o._pw = _o0._pw; if (_o0._lc) o._lc = _o0._lc; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
+    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; if (_o0._st) o._st = _o0._st; if (_o0._wk) o._wk = _o0._wk; if (_o0._pw) o._pw = _o0._pw; if (_o0._lc) o._lc = _o0._lc; if (_o0._cx) o._cx = _o0._cx; if (_o0._hd) o._hd = _o0._hd; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
     var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); toast('Default alarm settings saved'); render();
   };
-  window.resetAlarmDefs = function () { S.settings = S.settings || {}; var _k = {}; try { var _o1 = JSON.parse(S.settings.alarmDefaults || '{}') || {}; if (_o1._ov) _k._ov = _o1._ov; if (_o1._st) _k._st = _o1._st; if (_o1._wk) _k._wk = _o1._wk; if (_o1._pw) _k._pw = _o1._pw; if (_o1._lc) _k._lc = _o1._lc; } catch (e) {} var _js = Object.keys(_k).length ? JSON.stringify(_k) : ''; S.settings.alarmDefaults = _js; op('saveSettings', { alarmDefaults: _js }); stash(); toast('Defaults restored'); render(); };
+  window.resetAlarmDefs = function () { S.settings = S.settings || {}; var _k = {}; try { var _o1 = JSON.parse(S.settings.alarmDefaults || '{}') || {}; if (_o1._ov) _k._ov = _o1._ov; if (_o1._st) _k._st = _o1._st; if (_o1._wk) _k._wk = _o1._wk; if (_o1._pw) _k._pw = _o1._pw; if (_o1._lc) _k._lc = _o1._lc; if (_o1._cx) _k._cx = _o1._cx; if (_o1._hd) _k._hd = _o1._hd; } catch (e) {} var _js = Object.keys(_k).length ? JSON.stringify(_k) : ''; S.settings.alarmDefaults = _js; op('saveSettings', { alarmDefaults: _js }); stash(); toast('Defaults restored'); render(); };
 
   function ti() { try { return JSON.parse(AndroidAlarm.toneInfo()); } catch (e) { return null; } }
   function mmss(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -295,6 +295,10 @@
     var secs = []; if (p.kind !== 'extra') secs.push(['c', 'Commute alarm (time to leave)']); secs.push(['e', 'Class end alarm']);
     window._evKey = key;
     var html = '<div class="sub"><b>' + esc(p.title || 'Class') + '</b> · ' + dmy(p.date || '') + ' ' + esc(p.time || '') + (st.name ? ' · ' + esc(st.name) : '') + '</div><div class="hint">Only this one event uses what you choose here. Tick “follow default” to use the student’s setting or the default.</div>';
+    var cxBtn = '';
+    if (p.kind === 'class') cxBtn = p.cancelled ? '<button class="btn" onclick="clsCancel(\'' + sid + '\',\'' + p.date + '\',false)">Restore this class</button>' : '<button class="btn dng" onclick="clsCancel(\'' + sid + '\',\'' + p.date + '\',true)">Class cancelled</button>';
+    else if (p.kind === 'extra' && p.lid) cxBtn = '<button class="btn dng" onclick="extraCancel(\'' + p.lid + '\')">Class cancelled</button>';
+    if (cxBtn) html += '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>' + (p.cancelled ? 'This class is cancelled' : 'Cancel this class') + '</b><div class="hint">' + (p.cancelled ? 'It does not ring and counts as a cancelled lesson in Attendance and the reports.' : 'Marks this one class as a cancelled lesson in Attendance and stops its alarms. You can restore it here.') + '</div><div>' + cxBtn + '</div></div>';
     var rowI = function (lb, val) { return val ? '<div style="display:grid;grid-template-columns:78px 1fr;gap:8px;padding:3px 0"><span class="sub">' + lb + '</span><span style="word-break:break-word">' + val + '</span></div>' : ''; };
     var addr = String(st.address || '').trim(), locn = String(st.location || '').trim(), nts = String(st.notes || '').trim();
     var mapQ = encodeURIComponent(addr || locn);
@@ -422,6 +426,75 @@
     if (d.length > 4) o += d.slice(4, 6);
     if (o !== el.value) el.value = o;
   });
+
+
+  /* ---- a message forwarded from WhatsApp ("Jason, they will be traveling from 18/12-31/12.") becomes a Student Holiday ---- */
+  var MON = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function p2(n) { return ('0' + n).slice(-2); }
+  function mkISO(d, m, y, near) {
+    d = +d; m = +m; if (m < 1 || m > 12 || d < 1 || d > 31) return '';
+    var t = todayISO(), yy = y ? (+y < 100 ? 2000 + +y : +y) : +t.slice(0, 4), iso = yy + '-' + p2(m) + '-' + p2(d);
+    if (!y && !near && iso < addDaysISO(t, -60)) iso = (yy + 1) + '-' + p2(m) + '-' + p2(d);
+    var dt = new Date(iso + 'T12:00:00Z'); return dt.getUTCMonth() + 1 === m ? iso : '';
+  }
+  function parseHol(text) {
+    var t = String(text || '').split(/\r?\n/).map(function (l) { return l.replace(/^\s*\[[^\]]*\]\s*[^:]{0,40}:\s*/, '').replace(/^\s*\d{1,2}\/\d{1,2}\/\d{2,4},?\s+\d{1,2}:\d{2}(?:\s*[ap]m)?\s*[-–]\s*[^:]{0,40}:\s*/i, ''); }).join(' ');
+    t = t.replace(/(\d)(?:st|nd|rd|th)\b/gi, '$1');
+    t = t.replace(/(\d{1,2})(?:st|nd|rd|th)?\s*(?:of\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?:\s*(\d{4}))?/gi, function (m, d, mo, y) { return d + '/' + MON[mo.toLowerCase()] + (y ? '/' + y : ''); });
+    var a, b, m = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\s*(?:-|–|—|to|until|till|through)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i.exec(t);
+    if (m) { a = [m[1], m[2], m[3]]; b = [m[4], m[5], m[6]]; }
+    else {
+      var m2 = /(\d{1,2})\s*(?:-|–|—|to|until|till|through)\s*(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/i.exec(t);
+      if (m2) { a = [m2[1], m2[3], m2[4]]; b = [m2[2], m2[3], m2[4]]; }
+      else { var m3 = /(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?/.exec(t); if (!m3) return null; a = [m3[1], m3[2], m3[3]]; b = a; }
+    }
+    var from = mkISO(a[0], a[1], a[2]); if (!from) return null;
+    var to = mkISO(b[0], b[1], b[2] || (from.slice(0, 4)), true) || from;
+    if (to < from) to = mkISO(b[0], b[1], +from.slice(0, 4) + 1, true) || from;
+    var norm = function (x) { return ' ' + String(x || '').toLowerCase().replace(/[^a-z0-9À-￿]+/g, ' ').trim() + ' '; }, low = norm(t), sids = [], maybe = [], first = {};
+    var list = (S.students || []).filter(function (s) { return typeof stState === 'function' ? stState(s) !== 'removed' : true; });
+    list.forEach(function (s) { var f = norm(s.name).trim().split(' ')[0]; if (f.length > 1) (first[f] = first[f] || []).push(s); });
+    list.forEach(function (s) {
+      var nm = norm(s.name); if (nm.trim() && low.indexOf(nm) >= 0) { sids.push(s.id); return; }
+      var f = nm.trim().split(' ')[0]; if (f.length < 2 || low.indexOf(' ' + f + ' ') < 0) return;
+      if (first[f].length === 1) sids.push(s.id); else maybe.push(s.name);
+    });
+    return { from: from, to: to, sids: sids, maybe: maybe, text: t.replace(/\s+/g, ' ').trim() };
+  }
+  function openHol(r) {
+    if (typeof go === 'function' && ui.page !== 'planner') go('planner');
+    setTimeout(function () {
+      planForm(null, r.from, { category: 'shol', endDate: r.to, studentIds: r.sids.join(','), time: r.fromT || '00:00', endTime: r.toT || '', alarm: '', note: ('Message: ' + r.text).slice(0, 120) });
+      toast(r.sids.length ? 'Check the student and dates, then press Save.' : (r.maybe.length ? 'Several students are called ' + r.maybe.join(' / ') + '. Tick the right one, then Save.' : 'Tick the student this message is from, then press Save.'), false);
+    }, 120);
+  }
+  /* any style of message: the saved free AI service reads it (when set up); otherwise the built-in reader looks for the dates */
+  window.shareHoliday = function (text) {
+    var local = parseHol(text), names = (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) !== 'removed'; }).map(function (s) { return s.name; });
+    if (!window.S || !S.claudeReady || !window.post) { if (!local) { toast('No dates found in that message.', true); return; } openHol(local); return; }
+    toast('Reading the message…');
+    post('readHoliday', { text: String(text).slice(0, 2000), today: todayISO(), students: names }, 40000).then(function (j) {
+      var x = (j && j.result) || {}, from = /^\d{4}-\d\d-\d\d$/.test(x.from || '') ? x.from : '', to = /^\d{4}-\d\d-\d\d$/.test(x.to || '') ? x.to : from;
+      if (!from) { if (local) openHol(local); else toast('No dates found in that message.', true); return; }
+      if (to < from) to = from;
+      var low = String((x.names || []).join(' | ')).toLowerCase(), sids = [], maybe = [];
+      (S.students || []).forEach(function (s) { var n = String(s.name || '').toLowerCase().trim(); if (n && low.indexOf(n) >= 0) sids.push(s.id); });
+      if (!sids.length && local) { sids = local.sids; maybe = local.maybe; }
+      openHol({ from: from, to: to, fromT: /^\d\d:\d\d$/.test(x.from_time || '') ? x.from_time : '', toT: /^\d\d:\d\d$/.test(x.to_time || '') ? x.to_time : '', sids: sids, maybe: maybe, text: (x.summary || String(text)).replace(/\s+/g, ' ').trim() });
+    }, function () { if (local) openHol(local); else toast('Could not read the message. Check the connection.', true); });
+  };
+  /* the Android app hands over text shared to Student Desk; wait until the data has loaded */
+  window.sdShare = function (text) {
+    var n = 0, h = setInterval(function () {
+      if (window.S && S.students && S.students.length && typeof CFG !== 'undefined' && CFG) { clearInterval(h); shareHoliday(text); }
+      else if (++n > 80) clearInterval(h);
+    }, 500);
+  };
+  window.msgHol = function () {
+    openDrawer('Student holiday from a message', '<div class="hint">Paste the message the parent sent, for example “Jason, they will be traveling from 18/12-31/12.” The student and the dates are filled in for you to check. On the Android app you can also share a WhatsApp message straight to Student Desk.</div><textarea id="mhT" style="min-height:130px" placeholder="Paste the message here"></textarea>',
+      '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="msgHolGo()">Read message</button>');
+  };
+  window.msgHolGo = function () { var t = $('mhT').value; if (!t.trim()) { toast('Paste the message first.', true); return; } closeDrawer(); setTimeout(function () { shareHoliday(t); }, 80); };
 
   /* ---- edit the automatic wake-up time: just that day, or every same weekday ---- */
   window.wakeEdit = function (iso) {

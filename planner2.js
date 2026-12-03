@@ -34,6 +34,32 @@
   function ids(p) { return String(p.studentIds || '').split(',').filter(Boolean); }
   function stu(id) { return (S.students || []).find(function (x) { return x.id === id; }); }
   function fullDay(iso) { return FULLDAY[dowOf(iso)].slice(0, 3) + ' ' + dmy(iso); }
+  var HOLN = ['Personal Holiday', 'Student Holiday'];
+  /* events cancelled one by one (work events that are not weekly classes) are kept in the alarmDefaults setting as _cx: {eventId: 1} */
+  function cxMap() { try { return (JSON.parse((S.settings || {}).alarmDefaults || '{}') || {})._cx || {}; } catch (e) { return {}; } }
+  /* a holiday covers whole days, or only a time window: from "time" on its first day until "endTime" on its last day */
+  function holTimed(p) { return !!((p.time && p.time !== '00:00') || p.endTime); }
+  function holWin(p, iso) { return [iso === p.date && p.time ? t2m(p.time) : 0, iso === endDateOf(p) && p.endTime ? t2m(p.endTime) : 1440]; }
+  function holText(p, iso) { var w = holWin(p, iso); if (w[0] === 0 && w[1] === 1440) return 'All day'; return (w[0] ? m2t(w[0]) : '00:00') + '–' + (w[1] < 1440 ? m2t(w[1]) : '24:00'); }
+  function ovl(a0, a1, b0, b1) { return a0 < b1 && b0 < a1; }
+  function hitWin(w, sm, em) { return sm < 0 ? (w[0] === 0 && w[1] === 1440) : ovl(sm, em, w[0], w[1]); }
+  function pholHit(iso, sm, em) { return (S.plans || []).some(function (p) { return p.category === 'phol' && p.date <= iso && endDateOf(p) >= iso && hitWin(holWin(p, iso), sm, em); }); }
+  /* the NEW event wins: when you confirm a clash, the items it clashed with (listed under _hd[eventId]) are hidden and do not ring until that event is deleted or edited */
+  var _hdC = { s: null, o: {} };
+  function hdSet() {
+    var s = (S.settings || {}).alarmDefaults || ''; if (s === _hdC.s) return _hdC.o; _hdC.s = s; var m = {};
+    try { var h = (JSON.parse(s || '{}') || {})._hd || {}; Object.keys(h).forEach(function (w) { h[w].forEach(function (k) { m[k] = 1; }); }); } catch (e) { }
+    return (_hdC.o = m);
+  }
+  function hdWrite(id, keys) {
+    var o = {}; try { o = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) { }
+    var h = o._hd || {}, live = {}; (S.plans || []).forEach(function (p) { live[p.id] = 1; });
+    if (keys && keys.length) h[id] = keys; else delete h[id];
+    Object.keys(h).forEach(function (k) { if (!live[k]) delete h[k]; });
+    if (Object.keys(h).length) o._hd = h; else delete o._hd;
+    var js = JSON.stringify(o); if (js === ((S.settings || {}).alarmDefaults || '')) return;
+    S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js });
+  }
 
   window.studentTimes = function (s) { try { return JSON.parse(s.times || '{}') || {}; } catch (e) { return {}; } };
   window.classLabel = function (s) {
@@ -43,19 +69,23 @@
   };
 
   /* ---- student holidays ---- */
-  function onStudentHoliday(sid, iso) {
-    return (S.plans || []).some(function (p) { return p.category === 'shol' && p.date <= iso && endDateOf(p) >= iso && ids(p).indexOf(sid) >= 0; });
+  function onStudentHoliday(sid, iso, sm, em) {
+    return (S.plans || []).some(function (p) { return p.category === 'shol' && p.date <= iso && endDateOf(p) >= iso && ids(p).indexOf(sid) >= 0 && hitWin(holWin(p, iso), sm, em); });
   }
 
   /* ---- generated Work + commute blocks for one date ---- */
-  window.classesOn = function (iso) {
-    var dw = dowOf(iso), out = [];
+  window.classesOn = function (iso, raw) {
+    var dw = dowOf(iso), out = [], ls = null;
     (S.students || []).forEach(function (s) {
       if (!isActiveOn(s, iso) || schedDays(s).indexOf(dw) < 0) return;
       var tm = studentTimes(s)[dw]; if (!tm) return;
       var st = t2m(tm), en = st + Math.round((+s.defaultHours || 1) * 60);
+      if (!ls) ls = (S.lessons || []).filter(function (l) { return l.date === iso && !l.extra; });
+      var les = ls.filter(function (l) { return l.studentId === s.id; })[0];
+      var hid = onStudentHoliday(s.id, iso, st, en) || (!raw && (pholHit(iso, st, en) || hdSet()['v:' + s.id + ':' + iso]));
+      var canc = !hid && !!les && (les.status === 'Cancelled' || les.status === 'Absent') && HOLN.indexOf(les.note) < 0;
       out.push({ id: 'v:' + s.id + ':' + iso, virtual: 1, kind: 'class', sid: s.id, date: iso, time: m2t(st), endTime: m2t(en), em: en, sm: st,
-        title: classLabel(s), category: 'work', holiday: onStudentHoliday(s.id, iso), commute: +s.commute || 0 });
+        title: classLabel(s), category: 'work', holiday: hid || canc, hidden: hid, cancelled: canc, commute: +s.commute || 0 });
     });
     out.sort(function (a, b) { return a.sm - b.sm; });
     return out;
@@ -78,8 +108,8 @@
     return (S.lessons || []).filter(function (l) { return l.extra && l.date === iso && billable(l) && stu(l.studentId); }).map(function (l) {
       var s = stu(l.studentId), st = l.time ? t2m(l.time) : -1, en = st >= 0 ? st + Math.round((+l.hours || 1) * 60) : -1;
       return { id: 'x:' + l.id, virtual: 1, kind: 'extra', sid: s.id, date: iso, time: l.time || '', endTime: st >= 0 ? m2t(en) : '', sm: st, em: en,
-        title: (l.note || 'Extra class') + ': ' + classLabel(s), category: 'extra', open: "ui.day='" + iso + "';go('attendance')" };
-    });
+        title: (l.note || 'Extra class') + ': ' + classLabel(s), category: 'extra', lid: l.id, open: "ui.day='" + iso + "';go('attendance')" };
+    }).filter(function (c) { return !(hdSet()[c.id] || pholHit(iso, c.sm, c.em)); });
   };
 
   function repOn(p, iso) { var w = dowOf(iso); return p.repeat === 'daily' || (p.repeat === 'weekdays' && ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].indexOf(w) >= 0); }
@@ -107,12 +137,16 @@
   }
   /* ---- everything shown on one date ---- */
   window.dayEvents = function (iso) {
-    var cls = classesOn(iso), list = [];
+    var cls = classesOn(iso), list = [], cx = cxMap();
     (S.plans || []).forEach(function (p) {
       if (p.repeat && !isHol(p.category) && p.date <= iso && repOn(p, iso)) { list.push(p.date === iso ? p : Object.assign({}, p, { date: iso })); return; }
-      if (p.date <= iso && endDateOf(p) >= iso && (isHol(p.category) || p.date === iso)) list.push(p);
+      if (p.date <= iso && endDateOf(p) >= iso && (isHol(p.category) || p.date === iso)) {
+        if (isHol(p.category)) { list.push(Object.assign({}, p, { _on: iso })); return; }
+        if (p.category === 'work') { if (hdSet()[p.id]) return; if (cx[p.id]) { list.push(Object.assign({}, p, { cancelled: 1 })); return; } }
+        list.push(p);
+      }
     });
-    cls.forEach(function (c) { if (!c.holiday) list.push(c); });
+    cls.forEach(function (c) { if (!c.hidden) list.push(c); });
     commutesFor(cls).forEach(function (c) { list.push(c); });
     extrasOn(iso).forEach(function (c) { list.push(c); });
     var wk = wakeEvent(iso); if (wk) list.push(wk);
@@ -128,42 +162,45 @@
 
   /* ---- clash finder ---- */
   window.findClashes = function (o) {
-    var res = [], dates = datesOf(o), allDay = isHol(o.category);
+    var res = [], dates = datesOf(o), cx = cxMap();
     dates.forEach(function (d) {
-      var a0 = allDay ? 0 : t2m(o.time), a1 = allDay ? 1440 : t2m(endTimeOf(o));
-      var cls = classesOn(d), cand = [];
+      var w = isHol(o.category) ? holWin(o, d) : [t2m(o.time), t2m(endTimeOf(o))], a0 = w[0], a1 = w[1];
+      var cls = classesOn(d, true), cand = [];
       cls.forEach(function (c) { if (!c.holiday) cand.push(c); });
       extrasOn(d).forEach(function (c) { if (c.sm >= 0) cand.push(c); });
       (S.plans || []).forEach(function (p) {
-        if (p.id === o.id || p.category !== 'work' || p.date !== d) return;
-        cand.push({ title: p.title, kind: 'work', date: d, time: p.time, endTime: endTimeOf(p), sm: t2m(p.time), em: t2m(endTimeOf(p)), sid: '' });
+        if (p.id === o.id || p.category !== 'work' || p.date !== d || cx[p.id]) return;
+        cand.push({ id: p.id, title: p.title, kind: 'work', date: d, time: p.time, endTime: endTimeOf(p), sm: t2m(p.time), em: t2m(endTimeOf(p)), sid: '' });
       });
       cand.forEach(function (c) { if (a0 < c.em && c.sm < a1) res.push(c); });
     });
     return res;
   };
-  function clashHtml(list) {
+  function clashHtml(list, o) {
     var rows = list.slice(0, 14).map(function (c) {
       return '<li><b>' + esc(c.title) + '</b><br><span class="sub">' + (c.kind === 'work' ? 'Work event' : c.kind === 'extra' ? 'Extra class' : 'Class') + ' · ' + esc(fullDay(c.date)) + ' · ' + c.time + '–' + c.endTime + '</span></li>';
     }).join('');
     return '<div style="margin-bottom:8px">This event clashes with ' + list.length + ' Work item' + (list.length === 1 ? '' : 's') + ':</div><ul style="margin:0;padding-left:18px;display:grid;gap:8px">' + rows + '</ul>'
-      + (list.length > 14 ? '<div class="sub" style="margin-top:6px">…and ' + (list.length - 14) + ' more</div>' : '');
+      + (list.length > 14 ? '<div class="sub" style="margin-top:6px">…and ' + (list.length - 14) + ' more</div>' : '')
+      + (o && (o.category === 'personal' || o.category === 'work') ? '<div class="hint" style="margin-top:10px">If you confirm, this new event wins: the items above are removed from the planner and their alarms stop. Deleting this event brings them back.</div>'
+        : o && o.category === 'phol' ? '<div class="hint" style="margin-top:10px">If you confirm, these classes are cancelled: they are removed from the planner and their alarms stop.</div>' : '');
   }
-  function askClash(list) {
+  function askClash(list, o) {
     $('mno').textContent = 'Cancel event';
-    var p = confirmBox('Clashes with your Work', clashHtml(list), 'Confirm event');
+    var p = confirmBox('Clashes with your Work', clashHtml(list, o), 'Confirm event');
     p.then(function () { $('mno').textContent = 'Cancel'; });
     return p;
   }
 
   /* ---- Holidays => attendance filled in: Student Holiday = Absent, Personal Holiday = Cancelled (for every student) ---- */
-  function holStatus(ev) { return ev.category === 'phol' ? ['Cancelled', 'Personal Holiday'] : ['Absent', 'Student Holiday']; }
+  function holStatus(ev) { return ev.category === 'phol' ? ['Cancelled', 'Personal Holiday'] : ['Cancelled', 'Student Holiday']; }
   function holStudents(ev) { return ev.category === 'phol' ? (S.students || []).filter(isActive) : ids(ev).map(stu).filter(Boolean); }
   function applyHoliday(ev) {
     var hs = holStatus(ev);
     datesOf(ev).forEach(function (d) {
       holStudents(ev).forEach(function (s) {
         if (schedDays(s).indexOf(dowOf(d)) < 0) return;
+        if (holTimed(ev)) { var tm = studentTimes(s)[dowOf(d)]; if (!tm) return; var c0 = t2m(tm); if (!hitWin(holWin(ev, d), c0, c0 + Math.round((+s.defaultHours || 1) * 60))) return; }
         var l = S.lessons.find(function (x) { return x.date === d && x.studentId === s.id && !x.extra; });
         if (l && billable(l)) return;   // never overwrite a class that was attended
         if (l) { l.status = hs[0]; l.note = hs[1]; }
@@ -187,9 +224,10 @@
   window.evOv = evOv;
   function stTh(o, def) { return o.theme && (o.theme === 'std' || TH_NAMES[o.theme]) ? o.theme : (def || 'std'); }
   window.alarmPlans = function () {
-    var out = [], today = todayISO(), D = alDefs();
+    var out = [], today = todayISO(), D = alDefs(), cx = cxMap();
     (S.plans || []).forEach(function (p) {
       if (isHol(p.category)) return;
+      if (p.category === 'work' && (cx[p.id] || hdSet()[p.id])) return;
       var days = p.repeat ? [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].map(function (i) { return addD(today, i); }).filter(function (d) { return d >= p.date && repOn(p, d); }) : [p.date];
       days.forEach(function (d) {
         var on = alOn(p), def = D[p.category] || D.work;
@@ -200,7 +238,7 @@
       if (p.category !== 'phol') return;
       var pk = D.hpack, tr = D.htrip, ttl = p.title || 'Holiday';
       if (pk.on && addD(p.date, -1) >= today) out.push({ id: 'pk-' + p.id, title: fmtName(pk.name, { title: ttl }), date: addD(p.date, -1), time: '21:00', category: 'personal', alarm: 1, deviceId: '', note: ttl, virtual: 1, hol: 1, theme: pk.theme || 'std', themeData: p.themeData || '' });
-      if (tr.on && p.date >= today) out.push({ id: 'tr-' + p.id, title: fmtName(tr.name, { title: ttl }), date: p.date, time: p.time || '06:00', category: 'personal', alarm: 1, deviceId: '', note: ttl, virtual: 1, hol: 1, theme: tr.theme || 'std', themeData: p.themeData || '' });
+      if (tr.on && p.date >= today) out.push({ id: 'tr-' + p.id, title: fmtName(tr.name, { title: ttl }), date: p.date, time: (p.time && p.time !== '00:00') ? p.time : '06:00', category: 'personal', alarm: 1, deviceId: '', note: ttl, virtual: 1, hol: 1, theme: tr.theme || 'std', themeData: p.themeData || '' });
     });
     (S.plans || []).forEach(function (p) {
       if (p.category !== 'shol') return;
@@ -231,8 +269,8 @@
   window.holidayDrafts = function (ev) {
     var groups = {}, order = [];
     datesOf(ev).forEach(function (d) {
-      classesOn(d).forEach(function (c) {
-        if (c.holiday) return;
+      classesOn(d, true).forEach(function (c) {
+        if (c.holiday || !hitWin(holWin(ev, d), c.sm, c.em)) return;
         var s = stu(c.sid), key = (s.billTo || s.name);
         if (!groups[key]) { groups[key] = []; order.push(key); }
         groups[key].push(s.name + ' - ' + fullDay(d) + ', ' + c.time + '–' + c.endTime);
@@ -260,10 +298,10 @@
   function pRow2(p) {
     if (p.virtual) window._pvMap[p.id] = p;
     var open = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
-    var tm = isHol(p.category) ? '<span class="mono">All day</span>' : (p.category === 'extra' && !p.time) ? '<span class="mono">No time</span>' : '<span class="mono">' + esc(p.time) + (p.endTime ? '–' + esc(p.endTime) : '') + '</span>';
-    var sub = p.virtual ? '' : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
+    var tm = isHol(p.category) ? '<span class="mono">' + holText(p, p._on || p.date) + '</span>' : (p.category === 'extra' && !p.time) ? '<span class="mono">No time</span>' : '<span class="mono">' + esc(p.time) + (p.endTime ? '–' + esc(p.endTime) : '') + '</span>';
+    var sub = p.cancelled ? '<span class="sub">Class cancelled</span>' : p.virtual ? '' : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
     var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(function (i) { return (stu(i) || {}).name; }).join(', ') + '</span>' : '';
-    return '<div class="prow c-' + p.category + '" onclick="' + open + '">' + tm + '<span class="nm">' + esc(p.title || CATS[p.category]) + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
+    return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm">' + esc(p.title || CATS[p.category]) + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
   }
   PAGES.planner = function () {
     var v = ui.pv, t = todayISO(), label, body = '';
@@ -278,7 +316,7 @@
           + ps.slice(0, 4).map(function (p) {
             if (p.virtual) window._pvMap[p.id] = p;
             var go = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
-            return '<span class="chip c-' + p.category + '" onclick="event.stopPropagation();' + go + '">' + (p.alarm ? '⏰ ' : '') + (isHol(p.category) || !p.time ? '' : esc(p.time) + ' ') + esc(p.title || CATS[p.category]) + '</span>';
+            return '<span class="chip c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="event.stopPropagation();' + go + '">' + (p.alarm ? '⏰ ' : '') + (isHol(p.category) || !p.time ? '' : esc(p.time) + ' ') + esc(p.title || CATS[p.category]) + '</span>';
           }).join('')
           + (ps.length > 4 ? '<span class="sub" style="font-size:11px">+' + (ps.length - 4) + ' more</span>' : '') + '</div>';
       }
@@ -298,9 +336,9 @@
     var noTime = (S.students || []).filter(function (s) { return isActive(s) && schedDays(s).length && !schedDays(s).some(function (d) { return studentTimes(s)[d]; }); });
     var tip = noTime.length ? '<div class="card" style="margin-bottom:12px;border-color:var(--amb)">' + noTime.length + ' student' + (noTime.length === 1 ? ' has' : 's have') + ' class days but no class time, so ' + (noTime.length === 1 ? 'it is' : 'they are') + ' not on the planner yet: <b>' + noTime.map(function (s) { return esc(s.name); }).join(', ') + '</b>. Open Students and set the time for each class day.</div>' : '';
     return '<div class="head"><h1>Planner</h1><div class="seg">' + ['month', 'week', 'day'].map(function (x) { return '<button class="' + (v === x ? 'on' : '') + '" onclick="pView(\'' + x + '\')">' + x[0].toUpperCase() + x.slice(1) + '</button>'; }).join('') + '</div>'
-      + '<button class="btn pri" onclick="planForm(null,\'' + (v === 'day' ? ui.pd : t) + '\')">+ New item</button></div>' + banner + tip
+      + '<button class="btn" onclick="msgHol()">From message</button><button class="btn pri" onclick="planForm(null,\'' + (v === 'day' ? ui.pd : t) + '\')">+ New item</button></div>' + banner + tip
       + '<div class="tb" style="margin-bottom:14px"><button class="btn" onclick="pNav(-1)" aria-label="Previous">‹</button><button class="btn" onclick="ui.pd=todayISO();render()">Today</button><button class="btn" onclick="pNav(1)" aria-label="Next">›</button><b style="margin:0 8px">' + label + '</b>'
-      + '<select onchange="ui.pc=this.value;render()" aria-label="Filter"><option value="">All</option><option value="work"' + (ui.pc === 'work' ? ' selected' : '') + '>Work</option><option value="personal"' + (ui.pc === 'personal' ? ' selected' : '') + '>Personal</option></select>'
+      + fIcon('<select onchange="ui.pc=this.value;render()" aria-label="Filter"><option value="">All</option><option value="work"' + (ui.pc === 'work' ? ' selected' : '') + '>Work</option><option value="personal"' + (ui.pc === 'personal' ? ' selected' : '') + '>Personal</option></select>', !!ui.pc, 'Filter: all, work or personal')
       + '<span class="legend"><span><i style="background:var(--red)"></i>Work</span><span><i style="background:#F0A99B"></i>Commute</span><span><i style="background:var(--blue)"></i>Personal</span><span><i style="background:#FFD400"></i>Wake-up</span><span><i style="background:#B6A48D"></i>Personal holiday</span><span><i style="background:#9AA0A6"></i>Student holiday</span><span><i style="background:#F4A261"></i>Replacement / extra</span></span></div>' + body;
   };
 
@@ -308,13 +346,14 @@
   window.pcat = function () {
     var c = $('pC').value, h = isHol(c);
     $('pTimeRow').style.display = h ? 'none' : '';
+    $('pHRow').style.display = h ? '' : 'none';
     $('pEndRow').style.display = h ? '' : 'none';
     $('pStud').style.display = c === 'shol' ? '' : 'none';
     $('pAlarmBox').style.display = h ? 'none' : '';
     $('pEtBox').style.display = c === 'wake' ? 'none' : '';
     $('pRepBox').style.display = c === 'wake' ? '' : 'none';
     palMode(); if (window.thDraw) thDraw();
-    $('pTHint').textContent = c === 'phol' ? 'Blocks the whole day: every class in these dates is marked Cancelled and alarms are snoozed until the day after the last day. If it clashes with your classes, you will get draft messages for the affected parents.' : c === 'shol' ? 'Marks each ticked student as Absent (remark: Student Holiday) on their class days, and reminds you the evening before.' : '';
+    $('pTHint').textContent = c === 'phol' ? 'Blocks every day you pick, or only the hours you set below. Classes in that period are cancelled, removed from the planner and their alarms stop. If it clashes with your classes, you will get draft messages for the affected parents.' : c === 'shol' ? 'Cancels each ticked student\'s classes in that period (remark: Student Holiday), removes them from the planner, and reminds you the evening before. Set times below to cover only part of a day.' : '';
   };
   window.pStart = function () { var s = $('pTm').value; if (s && (!$('pEt').value || t2m($('pEt').value) <= t2m(s))) $('pEt').value = m2t(t2m(s) + 60); };
   window.palMode = function () {
@@ -322,8 +361,8 @@
     $('pAcust').style.display = m.value === 'c' ? 'grid' : 'none';
     $('pAH').textContent = m.value === 'd' ? 'Default for this category: ' + (d.on ? 'rings as “' + d.name + '”' : 'no alarm') + '. Change it in Settings → Default alarm settings.' : 'Only this event uses these settings.';
   };
-  window.planForm = function (id, date) {
-    var p = id ? S.plans.find(function (x) { return x.id === id; }) : { title: '', date: date || ui.pd, time: '09:00', endTime: '10:00', category: 'work', alarm: 'd', deviceId: '', note: '', endDate: '', studentIds: '', alarmName: '', repeat: '' };
+  window.planForm = function (id, date, preset) {
+    var p = id ? S.plans.find(function (x) { return x.id === id; }) : Object.assign({ title: '', date: date || ui.pd, time: '09:00', endTime: '10:00', category: 'work', alarm: 'd', deviceId: '', note: '', endDate: '', studentIds: '', alarmName: '', repeat: '' }, preset || {});
     if (!p) return;
     var sel = {}; ids(p).forEach(function (i) { sel[i] = 1; });
     var act = (S.students || []).filter(function (s) { return isActive(s) || sel[s.id]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
@@ -333,6 +372,7 @@
       + '<div><label>Title' + '</label><input id="pT" value="' + esc(p.title) + '" placeholder="Optional for holidays"></div>'
       + '<div class="row2"><div><label>' + 'Date / From' + '</label><input type="date" id="pD" value="' + p.date + '"></div><div id="pEndRow"><label>To (last day)</label><input type="date" id="pEd" value="' + esc(p.endDate || p.date) + '"></div></div>'
       + '<div class="row2" id="pTimeRow"><div><label>Start time</label><input type="time" id="pTm" value="' + esc(p.time) + '" onchange="pStart()"></div><div id="pEtBox"><label>End time</label><input type="time" id="pEt" value="' + esc(endTimeOf(p)) + '"></div></div>'
+      + '<div class="row2" id="pHRow"><div><label>From time (optional)</label><input type="time" id="pHs" value="' + (isHol(p.category) && p.time && p.time !== '00:00' ? esc(p.time) : '') + '"></div><div><label>Until time (optional)</label><input type="time" id="pHe" value="' + (isHol(p.category) ? esc(p.endTime || '') : '') + '"></div><div class="hint" style="grid-column:1/-1">The first time is on the first day and the second time is on the last day. Leave both empty for whole days.</div></div>'
       + '<div id="pRepBox"><label>Repeat</label><select id="pRep"><option value="">Once</option><option value="daily"' + (p.repeat === 'daily' ? ' selected' : '') + '>Every day</option><option value="weekdays"' + (p.repeat === 'weekdays' ? ' selected' : '') + '>Mon to Fri</option></select></div>'
       + '<div id="pAlarmBox" style="display:grid;gap:12px"><div><label>Alarm</label><select id="pAM" onchange="palMode()"><option value="d"' + (p.alarm === 'd' ? ' selected' : '') + '>Use the default for this category</option><option value="c"' + (p.alarm === 'd' ? '' : ' selected') + '>Custom alarm for this event</option></select><div class="hint" id="pAH"></div></div>'
       + '<div id="pAcust" style="display:grid;gap:12px"><label class="chk"><input type="checkbox" id="pA"' + (p.alarm && p.alarm !== 'd' ? ' checked' : '') + '> Ring an alarm at the start time</label>'
@@ -340,14 +380,14 @@
       + '<label class="chk"><input type="checkbox" id="pDev"' + (p.deviceId ? ' checked' : '') + '> Ring on one device only' + (p.deviceId ? (p.deviceId === DEVICE ? ' (this device)' : ' (another device)') : ' (this device)') + '</label></div></div>'
       + '<div id="pThBox"></div>'
       + '<div><label>Note (optional)</label><input id="pN" value="' + esc(p.note) + '"></div>',
-      (id ? '<button class="btn dng" onclick="delPlan(\'' + id + '\')">Delete</button>' : '') + (id && p.category === 'phol' ? '<button class="btn" onclick="holidayDrafts(S.plans.find(function(x){return x.id===\'' + id + '\'}))">Draft messages</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="savePlan(\'' + (id || '') + '\')">Save</button>');
+      (id ? '<button class="btn dng" onclick="delPlan(\'' + id + '\')">Delete</button>' : '') + (id && p.category === 'work' ? '<button class="btn" onclick="planCancel(\'' + id + '\')">' + (cxMap()[id] ? 'Restore event' : 'Class cancelled') + '</button>' : '') + (id && p.category === 'phol' ? '<button class="btn" onclick="holidayDrafts(S.plans.find(function(x){return x.id===\'' + id + '\'}))">Draft messages</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="savePlan(\'' + (id || '') + '\')">Save</button>');
     window._thEdit = { id: id || uid(), theme: p.theme || 'd', data: (function () { try { return JSON.parse(p.themeData || '{}') || {}; } catch (e) { return {}; } })() };
     pcat();
   };
   window.savePlan = function (id) {
     var old = id ? S.plans.find(function (x) { return x.id === id; }) : null, c = $('pC').value, h = isHol(c);
     var o = { id: id || (window._thEdit && window._thEdit.id) || uid(), title: $('pT').value.trim(), date: $('pD').value, category: c, note: $('pN').value.trim(),
-      time: h ? '00:00' : $('pTm').value, endTime: h ? '' : $('pEt').value, endDate: h ? ($('pEd').value || $('pD').value) : '',
+      time: h ? ($('pHs').value || '00:00') : $('pTm').value, endTime: h ? ($('pHe').value || '') : $('pEt').value, endDate: h ? ($('pEd').value || $('pD').value) : '',
       studentIds: c === 'shol' ? [].slice.call(document.querySelectorAll('.pst:checked')).map(function (x) { return x.value; }).join(',') : '',
       alarm: h ? '' : ($('pAM').value === 'd' ? 'd' : ($('pA').checked ? 1 : '')), alarmName: !h && $('pAM').value === 'c' ? $('pAN').value.trim() : '', repeat: c === 'wake' ? $('pRep').value : '',
       deviceId: !h && $('pAM').value === 'c' && $('pDev').checked ? ((old && old.deviceId) || DEVICE) : '' };
@@ -356,25 +396,55 @@
     if (!o.date || (!h && (!o.time || !o.endTime))) { toast('Add a date' + (h ? '.' : ', start time and end time.'), true); return; }
     if (!h && t2m(o.endTime) <= t2m(o.time)) { toast('The end time must be after the start time.', true); return; }
     if (h && o.endDate < o.date) { toast('The last day must be on or after the first day.', true); return; }
+    if (h && o.endDate === o.date && o.endTime && t2m(o.endTime) <= t2m(o.time)) { toast('The until time must be after the from time.', true); return; }
     if (c === 'shol' && !o.studentIds) { toast('Tick at least one student.', true); return; }
     if (!o.title) { if (!h) { toast('Add a title.', true); return; } o.title = c === 'phol' ? 'Personal Holiday' : 'Student Holiday: ' + ids(o).map(function (i) { return (stu(i) || {}).name; }).join(', '); }
     var clashes = c === 'shol' ? [] : findClashes(o);
     function commit() {
       if (old && isHol(old.category)) clearHoliday(old);
       S.plans = (S.plans || []).filter(function (x) { return x.id !== o.id; }); S.plans.push(o);
+      hdWrite(o.id, (c === 'personal' || c === 'work') ? clashes.map(function (x) { return x.id; }).filter(Boolean) : null);
       op('savePlan', o); if (isHol(c)) applyHoliday(o);
       stash(); closeDrawer(); if (o.alarm) unlockAudio(); render();
       if (c === 'shol') toast('Saved. Their classes are marked Absent (Student Holiday).');
       if (c === 'phol') toast('Saved. All classes in these dates are marked Cancelled and alarms are snoozed.');
       if (c === 'phol' && clashes.some(function (x) { return x.kind === 'class'; })) holidayDrafts(o);
     }
-    if (clashes.length) askClash(clashes).then(function (ok) { if (ok) commit(); else { closeDrawer(); toast('Event cancelled.'); } });
+    if (clashes.length) askClash(clashes, o).then(function (ok) { if (ok) commit(); else { closeDrawer(); toast('Event cancelled.'); } });
     else commit();
   };
   window.delPlan = function (id) {
     var p = S.plans.find(function (x) { return x.id === id; });
     if (p && isHol(p.category)) clearHoliday(p);
-    S.plans = S.plans.filter(function (x) { return x.id !== id; }); op('deletePlan', { id: id }); stash(); closeDrawer(); render();
+    S.plans = S.plans.filter(function (x) { return x.id !== id; }); op('deletePlan', { id: id }); if (cxMap()[id]) cxWrite(id, false); hdWrite(id, null); stash(); closeDrawer(); render();
+  };
+
+  /* ---- cancelling a work event ---- */
+  function cxWrite(id, on) {
+    var o = {}; try { o = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) { }
+    o._cx = o._cx || {}; if (on) o._cx[id] = 1; else delete o._cx[id];
+    var live = {}; (S.plans || []).forEach(function (p) { live[p.id] = 1; }); Object.keys(o._cx).forEach(function (k) { if (!live[k]) delete o._cx[k]; });
+    if (!Object.keys(o._cx).length) delete o._cx;
+    var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js });
+  }
+  window.planCancel = function (id) { var on = !cxMap()[id]; cxWrite(id, on); stash(); closeDrawer(); toast(on ? 'Class cancelled. It no longer rings.' : 'Event restored'); render(); };
+  /* a weekly class: becomes a cancelled lesson in Attendance */
+  window.clsCancel = function (sid, iso, on) {
+    var s0 = stu(sid); if (!s0) return;
+    var l = (S.lessons || []).filter(function (x) { return x.date === iso && x.studentId === sid && !x.extra; })[0];
+    if (on) {
+      if (l && billable(l)) { toast('This class is already marked as attended. Untick it in Attendance first.', true); return; }
+      if (l) { l.status = 'Cancelled'; l.note = l.note || 'Cancelled'; }
+      else { l = { id: uid(), date: iso, studentId: sid, hours: +s0.defaultHours || 1, status: 'Cancelled', note: 'Cancelled', extra: '' }; S.lessons.push(l); }
+      op('saveLesson', l); toast('Class cancelled. It is now a cancelled lesson in Attendance.');
+    } else if (l && (l.status === 'Cancelled' || l.status === 'Absent') && HOLN.indexOf(l.note) < 0) {
+      S.lessons = S.lessons.filter(function (x) { return x.id !== l.id; }); op('deleteLesson', { id: l.id }); toast('Class restored');
+    }
+    stash(); closeDrawer(); render();
+  };
+  window.extraCancel = function (lid) {
+    var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
+    l.status = 'Cancelled'; op('saveLesson', l); stash(); closeDrawer(); toast('Class cancelled. Change it back in Attendance → Records.'); render();
   };
 
   /* ---- Settings: holiday message wording ---- */

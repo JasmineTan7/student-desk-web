@@ -179,7 +179,7 @@
       + '<div class="card" style="margin-bottom:14px;display:grid;gap:10px">'
       + '<div class="tb"><select onchange="accYear(this.value)" aria-label="Year">' + yopt + '</select><input type="date" value="' + acc.from + '" onchange="accSet(\'from\',this.value)" aria-label="From"><span class="sub">to</span><input type="date" value="' + acc.to + '" onchange="accSet(\'to\',this.value)" aria-label="To">'
       + (acc.group === 'expense' || acc.group === 'all' ? '<select onchange="accSet(\'ded\',this.value)" aria-label="Tax treatment"><option value="all">Deductible + non-deductible</option><option value="ded"' + (acc.ded === 'ded' ? ' selected' : '') + '>Tax-deductible only</option><option value="non"' + (acc.ded === 'non' ? ' selected' : '') + '>Non-deductible only</option></select>' : '')
-      + (acc.group === 'expense' || acc.group === 'all' ? '<select onchange="accSet(\'cat\',this.value)" aria-label="Tax category">' + catOpts + '</select>' : '')
+      + (acc.group === 'expense' || acc.group === 'all' ? fIcon('<select onchange="accSet(\'cat\',this.value)" aria-label="Tax category">' + catOpts + '</select>', !!acc.cat, 'Filter by tax category') : '')
       + '<input type="search" id="accQ" placeholder="Search item, shop, category, amount…" value="' + esc(acc.q) + '" oninput="accSearch(this.value)" style="flex:1;min-width:200px"></div>'
       + '<div class="tb"><button class="btn" onclick="accReportPdf()">Expense Summary</button><button class="btn" onclick="accEvidencePdf()">Expense (Documents)</button><button class="btn" onclick="accExpenseReport()">Expense Report</button><span class="sub">for: ' + esc(scopeLabel()) + ', ' + range() + ' (' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ')</span></div></div>'
       + '<div class="grid" style="margin-bottom:6px">' + k('Total', rm(sum(list)), list.length + ' entries') + k('Tax-deductible', rm(ded), 'Including reliefs') + k('Non-deductible', rm(non), 'Not claimable') + k('Evidence missing', miss, miss ? 'Add the missing files' : 'All complete') + '</div>'
@@ -660,40 +660,41 @@
     ms.forEach(function (m) { var o = {}; lines(m).forEach(function (x) { var q = o[x.st.id]; if (q) { q.hours = r2(q.hours + x.hours); q.amount = r2(q.amount + x.amount); q.count = (q.count || 0) + (x.count || 0); } else o[x.st.id] = Object.assign({}, x); }); by[m] = o; });
     var sched = [], single = ms.length === 1, rows = [], tot = { a: 0, d: 0, c: 0, n: 0, h: 0, b: 0 }, det = [], grids = [];
     S.students.filter(function (s) { return !sid || s.id === sid; }).sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (s) {
-      var sum = { a: 0, d: 0, c: 0, n: 0, h: 0, b: 0 }, rates = {}, mrows = [], canD = [], addD = [], noD = [], clsD = [];
+      var sum = { a: 0, d: 0, c: 0, h: 0, b: 0 }, rates = {}, mrows = [], canD = [], addD = [], clsD = [];
       ms.forEach(function (m) {
         var inM = S.lessons.filter(function (l) { return l.studentId === s.id && String(l.date).indexOf(m) === 0; });
         var att = inM.filter(function (l) { return !l.extra && l.status === 'Present'; }).length, add = inM.filter(function (l) { return l.extra && l.status === 'Present'; });
-        var no = inM.filter(function (l) { return l.status === 'Cancelled'; }), can = missedFor(s, m), x = by[m][s.id];
-        if (!att && !add.length && !can.length && !no.length && !x) return;
-        sum.a += att; sum.d += add.length; sum.c += can.length; sum.n += no.length; sum.h += x ? x.hours : 0; sum.b += x ? x.amount : 0;
+        var can = missedFor(s, m), x = by[m][s.id], cn = {};
+        inM.forEach(function (l) { if (l.note && l.note !== 'Cancelled' && (l.status === 'Cancelled' || l.status === 'Absent')) cn[l.date] = l.note; });
+        if (!att && !add.length && !can.length && !x) return;
+        sum.a += att; sum.d += add.length; sum.c += can.length; sum.h += x ? x.hours : 0; sum.b += x ? x.amount : 0;
         if (x) Object.keys(x.byRate).forEach(function (r) { rates[+r] = 1; });
         inM.filter(function (l) { return l.status === 'Present'; }).map(function (l) { return l.date; }).sort().forEach(function (d) { if (clsD.indexOf(dm(d)) < 0) clsD.push(dm(d)); });
-        can.forEach(function (d) { canD.push(dm(d)); }); add.forEach(function (l) { addD.push(dm(l.date)); }); no.forEach(function (l) { noD.push(dm(l.date) + (l.note ? ' (' + l.note + ')' : '')); });
-        mrows.push({ m: monthLabel(m), a: String(att), d: String(add.length), c: String(can.length), n: String(no.length), h: String(x ? r2(x.hours) : 0), b: rm(x ? x.amount : 0) });
+        can.forEach(function (d) { canD.push(dm(d) + (cn[d] ? ' (' + cn[d] + ')' : '')); }); add.forEach(function (l) { addD.push(dm(l.date)); });
+        mrows.push({ m: monthLabel(m), a: String(att), d: String(add.length), c: String(can.length), h: String(x ? r2(x.hours) : 0), b: rm(x ? x.amount : 0) });
       });
       if (!mrows.length) return;
       Object.keys(sum).forEach(function (k) { tot[k] += sum[k]; });
       var tag = s.syllabus ? ' (' + sylOf(s).s + (sitLabel(s) ? ' ' + sitLabel(s) : '') + ')' : '';
       var rr = Object.keys(rates).map(Number).sort(function (a, b) { return a - b; }).map(function (r) { return rm(r); }).join(' / ') || '-';
-      rows.push({ s: s.name + tag, a: String(sum.a), d: String(sum.d), c: String(sum.c), n: String(sum.n), h: String(r2(sum.h)), r: rr, b: rm(sum.b) });
+      rows.push({ s: s.name + tag, a: String(sum.a), d: String(sum.d), c: String(sum.c), h: String(r2(sum.h)), r: rr, b: rm(sum.b) });
       if (single) sched.push({ s: s.name, w: weeklyText(s), d: clsD.join(', ') || '-' });
-      if (single) { if (canD.length || addD.length || noD.length) det.push({ s: s.name, c: canD.join(', ') || '-', d: addD.join(', ') || '-', n: noD.join(', ') || '-' }); }
-      else grids.push({ name: s.name + tag, rows: mrows.concat([{ m: 'Total', a: String(sum.a), d: String(sum.d), c: String(sum.c), n: String(sum.n), h: String(r2(sum.h)), b: rm(sum.b), __type: 'total' }]) });
+      if (single) { if (canD.length || addD.length) det.push({ s: s.name, c: canD.join(', ') || '-', d: addD.join(', ') || '-' }); }
+      else grids.push({ name: s.name + tag, rows: mrows.concat([{ m: 'Total', a: String(sum.a), d: String(sum.d), c: String(sum.c), h: String(r2(sum.h)), b: rm(sum.b), __type: 'total' }]) });
     });
     var label = single ? monthLabel(from) : (from.slice(5) === '01' && to.slice(5) === '12' && from.slice(0, 4) === to.slice(0, 4)) ? from.slice(0, 4) : monthLabel(from) + ' to ' + monthLabel(to);
     if (!rows.length) { if (cb) { cb(null, ''); return; } toast('There are no classes recorded for ' + label + '.', true); return; }
-    rows.push({ s: 'Total', a: String(tot.a), d: String(tot.d), c: String(tot.c), n: String(tot.n), h: String(r2(tot.h)), r: '', b: rm(tot.b), __type: 'total' });
+    rows.push({ s: 'Total', a: String(tot.a), d: String(tot.d), c: String(tot.c), h: String(r2(tot.h)), r: '', b: rm(tot.b), __type: 'total' });
     var kind = single ? 'Attendance Report' : (/^\d{4}$/.test(label) ? 'Yearly Report' : 'Summary Report');
     var R = new L.Report({ title: kind + ': ' + label, subtitle: sid ? stName(sid) : 'Classes, rates and fees for each student', right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk ' + kind.toLowerCase() });
-    R.table([{ key: 's', label: 'Student', w: 3.2 }, { key: 'a', label: 'Attended', w: 1.1, align: 'right' }, { key: 'd', label: 'Added', w: 0.95, align: 'right' }, { key: 'c', label: 'Cancelled', w: 1.2, align: 'right' }, { key: 'n', label: 'No class', w: 1.1, align: 'right' }, { key: 'h', label: 'Hours', w: 0.95, align: 'right' }, { key: 'r', label: 'Rate / hour', w: 1.6, align: 'right' }, { key: 'b', label: 'Total billed', w: 1.6, align: 'right' }], rows, { size: 9 });
+    R.table([{ key: 's', label: 'Student', w: 3.2 }, { key: 'a', label: 'Attended', w: 1.1, align: 'right' }, { key: 'd', label: 'Added', w: 0.95, align: 'right' }, { key: 'c', label: 'Cancelled lessons', w: 1.5, align: 'right' }, { key: 'h', label: 'Hours', w: 0.95, align: 'right' }, { key: 'r', label: 'Rate / hour', w: 1.6, align: 'right' }, { key: 'b', label: 'Total billed', w: 1.6, align: 'right' }], rows, { size: 9 });
     if (single && sched.length) { R.heading('Weekly classes and class dates (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.5 }, { key: 'w', label: 'Weekly classes', w: 2.6 }, { key: 'd', label: 'Dates of classes', w: 3.6 }], sched, { size: 9 }); }
-    if (single && det.length) { R.heading('Dates (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.6 }, { key: 'c', label: 'Cancelled at the last minute', w: 2.4 }, { key: 'd', label: 'Added / replacement', w: 2.2 }, { key: 'n', label: 'No class (told in advance)', w: 2.4 }], det, { size: 9 }); }
+    if (single && det.length) { R.heading('Dates (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.6 }, { key: 'c', label: 'Cancelled lessons', w: 3.6 }, { key: 'd', label: 'Added / replacement', w: 3.2 }], det, { size: 9 }); }
     grids.forEach(function (g) {
       R.heading(g.name, { size: 12 });
-      R.table([{ key: 'm', label: 'Month', w: 2.4 }, { key: 'a', label: 'Attended', w: 1.2, align: 'right' }, { key: 'd', label: 'Added', w: 1, align: 'right' }, { key: 'c', label: 'Cancelled', w: 1.3, align: 'right' }, { key: 'n', label: 'No class', w: 1.2, align: 'right' }, { key: 'h', label: 'Hours', w: 1, align: 'right' }, { key: 'b', label: 'Total billed', w: 1.6, align: 'right' }], g.rows, { size: 9 });
+      R.table([{ key: 'm', label: 'Month', w: 2.4 }, { key: 'a', label: 'Attended', w: 1.2, align: 'right' }, { key: 'd', label: 'Added', w: 1, align: 'right' }, { key: 'c', label: 'Cancelled lessons', w: 1.8, align: 'right' }, { key: 'h', label: 'Hours', w: 1, align: 'right' }, { key: 'b', label: 'Total billed', w: 1.6, align: 'right' }], g.rows, { size: 9 });
     });
-    R.para('Attended = scheduled classes that took place. Added = extra or replacement classes that took place. Cancelled = last-minute cancellations (scheduled classes not attended, and absences). No class = classes the student told you about in advance, such as Student Holiday; these are not billed and not counted as cancelled.', { size: 8.5 });
+    R.para('Attended = scheduled classes that took place. Added = extra or replacement classes that took place. Cancelled lessons = scheduled classes that did not take place (cancelled in advance or at the last minute, holidays and absences); these are not billed.', { size: 8.5 });
     if (cb) { cb(R.finish().bytes(), kind + ' ' + label.replace(/ /g, '-') + '.pdf'); return; }
     L.saveBlob(kind + ' ' + label.replace(/ /g, '-') + '.pdf', R.finish().blob());
     if (single) { try { localStorage.setItem('sd_rep_' + from, '1'); } catch (e) {} }

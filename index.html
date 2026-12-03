@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=66" defer></script>
-<script src="accounts.js?v=66" defer></script>
-<script src="layout.js?v=66" defer></script>
-<script src="planner2.js?v=66" defer></script>
-<script src="v38.js?v=66" defer></script>
-<script src="pay.js?v=66" defer></script>
+<script src="lib.js?v=68" defer></script>
+<script src="accounts.js?v=68" defer></script>
+<script src="layout.js?v=68" defer></script>
+<script src="planner2.js?v=68" defer></script>
+<script src="v38.js?v=68" defer></script>
+<script src="pay.js?v=68" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -136,6 +136,13 @@ a{color:var(--g)}
 .cell .dn{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:12px;font-size:12px;cursor:pointer;border:0;background:none}
 .cell.today .dn{background:var(--g);color:var(--gtx);font-weight:600}
 .chip{display:block;font-size:11px;line-height:1.3;padding:2px 5px;margin-top:3px;border-radius:4px;border-left:3px solid var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.dbl{margin-top:4px;font:12px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;color:var(--amb)}
+.fic{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:8px;border:1px solid var(--bd);background:var(--panel2);color:var(--tx)}
+.fic:hover{border-color:var(--mut)}
+.fic.on{background:var(--teal);color:#fff;border-color:var(--teal)}
+.tb .fic select,.fic select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;padding:0;font-size:16px}
+.prow.canc .nm,.chip.canc{text-decoration:line-through;opacity:.55}
+.prow.canc .nm .sub{text-decoration:none;display:block}
 .prow{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--bd);border-left:4px solid var(--c);cursor:pointer;min-height:52px}
 .prow:last-child{border-bottom:0}
 .prow .nm{flex:1;min-width:0;display:flex;flex-direction:column}
@@ -457,7 +464,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 66</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 68</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -479,7 +486,10 @@ var MONTHS=['January','February','March','April','May','June','July','August','S
 var STATUSES=['Present','Absent','Cancelled','Absent – charged'];
 var BILLABLE=['Present','Absent – charged'];
 var S={students:[],rates:[],lessons:[],payments:[],expenses:[],plans:[],settings:{}};
-var ui={page:'dashboard',month:'',day:'',pv:'week',pd:'',pc:'',tab:'daily',combine:true,fStudent:'',fStatus:''};
+var ui={page:'dashboard',month:'',day:'',pv:'week',pd:'',pc:'',tab:'daily',combine:true,fStudent:'',fStatus:'',sf:'active'};
+/* every filter is the same icon button; the list opens when it is tapped (the select sits invisibly on top of the icon) */
+var FSVG='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 3v18M12 3v18M19 3v18"/><path d="M2 15h6M9 8h6M16 14h6"/></svg>';
+function fIcon(sel,on,tip){return '<span class="fic'+(on?' on':'')+'" title="'+tip+'">'+FSVG+sel+'</span>'}
 var CRUMB={accounts:'Accounts',dashboard:'Dashboard',attendance:'Attendance',students:'Students',billing:'Billing',settings:'Settings',planner:'Planner',connect:'Connect'};
 
 function $(id){return document.getElementById(id)}
@@ -528,6 +538,9 @@ function rateFor(id,iso){var v=null;ratesOf(id).forEach(function(r){if(r.effecti
 function isPaid(id,m){return S.payments.some(function(p){return p.studentId===id&&p.month===m&&String(p.paid).toUpperCase()!=='FALSE'})}
 
 /* ===== billing engine ===== */
+function endHM(t,h){var m=/^(\d{1,2}):(\d{2})$/.exec(t||'');if(!m)return '?';var e=Math.round(+m[1]*60+ +m[2]+(+h||1)*60)%1440;return ('0'+Math.floor(e/60)).slice(-2)+':'+('0'+(e%60)).slice(-2)}
+/* Outstanding: monthly bills up to the last finished month, weekly bills up to the current day */
+function owingNow(x){var t=todayISO();return x.key.length>7?x.key<=t:x.key<t.slice(0,7)}
 function lines(month,from,to){
   var out=[];
   S.students.forEach(function(st){
@@ -537,14 +550,18 @@ function lines(month,from,to){
     if(isWeekly(st)){var bm={};ls.forEach(function(l){var k=weekStart(l.date,month);(bm[k]=bm[k]||[]).push(l)});Object.keys(bm).sort().forEach(function(k){buckets.push({key:k,ls:bm[k]})})}
     else buckets.push({key:month,ls:ls});
     buckets.forEach(function(bk){
-      var h=0,amt=0,miss=false,byRate={},dates=[],per=[],byH={};
+      var h=0,amt=0,miss=false,byRate={},dates=[],per=[],byH={},byD={};
+      bk.ls.forEach(function(l){(byD[l.date]=byD[l.date]||[]).push(l)});
+      var dbl=[],dblN={},stT=window.studentTimes?studentTimes(st):{};
+      Object.keys(byD).sort().forEach(function(iso){var a=byD[iso];if(a.length<2)return;dblN[dm(iso)]=a.length;
+        dbl.push({iso:iso,d:dm(iso),n:a.length,items:a.map(function(l){var t=l.extra?(l.time||''):(stT[dowOf(iso)]||'');return {t:t?t+'–'+endHM(t,l.hours):'time not set',kind:l.extra?(l.note||'Extra'):'Class'}}).sort(function(x,y){return x.t<y.t?-1:1})})});
       bk.ls.forEach(function(l){
         var r=rateFor(st.id,l.date); if(r==null){miss=true;r=0}
         h+=+l.hours; amt+=r2(+l.hours*r); byRate[r]=(byRate[r]||0)+ +l.hours;
         var d=dm(l.date); if(dates.indexOf(d)<0)dates.push(d); if(per.indexOf(+l.hours)<0)per.push(+l.hours); var hk=String(+l.hours); (byH[hk]=byH[hk]||[]); if(byH[hk].indexOf(d)<0)byH[hk].push(d);
       });
       per.sort(function(a,b){return a-b});
-      out.push({st:st,hours:r2(h),per:per,byH:byH,count:bk.ls.length,amount:r2(amt),byRate:byRate,dates:dates,missing:miss,key:bk.key,wk:bk.key.length>7?dm(bk.key)+' to '+dm(weekEnd(bk.key,month)):'',paid:isPaid(st.id,bk.key),month:month});
+      out.push({st:st,hours:r2(h),per:per,byH:byH,count:bk.ls.length,dbl:dbl,dblN:dblN,amount:r2(amt),byRate:byRate,dates:dates,missing:miss,key:bk.key,wk:bk.key.length>7?dm(bk.key)+' to '+dm(weekEnd(bk.key,month)):'',paid:isPaid(st.id,bk.key),month:month});
     });
   });
   return out;
@@ -558,23 +575,32 @@ function groups(ls,combine){
   });
   return order.map(function(k){var g=map[k];g.total=r2(g.items.reduce(function(a,b){return a+b.amount},0));g.paid=g.items.every(function(i){return i.paid});return g});
 }
-var BILL_TPL='Good {greeting} {name}, the fees for {month} is RM{total} in total. The breakdown is as follows:\n\n{breakdown}\n\nThe following is my bank details for your reference.\n{bank}\n\nThank you.';
+var BILL_TPL='Good {greeting} {name}, the fees for {month} is *RM{total}* in total. The breakdown is as follows:\n\n{breakdown}\n\n{note}\n\nThe following is my bank details for your reference.\n{bank}\n\nThank you!';
+var BILL_TPL_M='Good {greeting} {name}, the fees for {month} is RM{total} in total. The breakdown is as follows:\n\n{breakdown}\n\n{note}\n\nThe following is my bank details for your reference.\n{bank}\n\nThank you!';
 var BILL_LINE='{student}\n*{hours}* - {dates}';
+var BILL_LINE_M='{student}\n*{hours}* - {dates}\n_Total: RM{amount}_';
+/* wording saved before these templates existed counts as "not changed" */
+var OLD_TPL=['Good {greeting} {name}, the fees for {month} is RM{total} in total. The breakdown is as follows:\n\n{breakdown}\n\nThe following is my bank details for your reference.\n{bank}\n\nThank you.'];
+function tplOf(key,def){var v=String((S.settings&&S.settings[key])||'').trim();return !v||OLD_TPL.indexOf(v)>=0?def:v}
 function buildMessage(g,month){
-  var h=hourNow(), greet=h<12?'morning':h<18?'afternoon':'evening';
-  var line=String((S.settings&&S.settings.billLine)||'').trim()||BILL_LINE;
-  function one(ln,i,hh,ds,cnt){return ln.split('{student}').join(i.st.name).split('{hours}').join(hrs(hh)).split('{lessons}').join(cnt).split('{totalhours}').join(hrs(i.hours)).split('{dates}').join(ds.join(', '))}
+  var h=hourNow(), greet=h<12?'morning':h<18?'afternoon':'evening', multi=g.items.length>1, anyD=false, anyMore=false;
+  var line=tplOf(multi?'billLineMulti':'billLine',multi?BILL_LINE_M:BILL_LINE);
+  /* a date with 2 or more classes on the same day gets a star */
+  function mk(i,ds){return ds.map(function(d){var n=i.dblN&&i.dblN[d];if(n){anyD=true;if(n>2)anyMore=true;return d+'*'}return d})}
+  function one(ln,i,hh,ds,cnt){return ln.split('{student}').join(i.st.name).split('{hours}').join(hrs(hh)).split('{lessons}').join(cnt).split('{totalhours}').join(hrs(i.hours)).split('{amount}').join(r2(i.amount).toFixed(2)).split('{dates}').join(mk(i,ds).join(', '))}
   var body=g.items.map(function(i){
-    if(i.per&&i.per.length>1&&i.byH){   /* mixed lesson lengths: one line per length, longest first, student name once */
+    if(i.per&&i.per.length>1&&i.byH){   /* mixed lesson lengths: one line per length, longest first, student name once, total once */
       var ks=Object.keys(i.byH).sort(function(a,b){return +b-+a});
-      return ks.map(function(k,n){return one(n?line.replace(/\{student\}[ \t]*\n?/,''):line,i,+k,i.byH[k],i.byH[k].length)}).join('\n');
+      return ks.map(function(k,n){var ln=line;if(n)ln=ln.replace(/\{student\}[ \t]*\n?/,'');if(n<ks.length-1)ln=ln.replace(/\n?[^\n]*\{amount\}[^\n]*/,'');return one(ln,i,+k,i.byH[k],i.byH[k].length)}).join('\n');
     }
     return one(line,i,i.per&&i.per.length?i.per[0]:i.hours,i.dates,i.count||i.dates.length);
   }).join('\n\n');
+  var note=anyD?(anyMore?'*means more than one class in one day.':'*means 2 classes in one day.'):'';
   var bank=String(S.settings.bankDetails||'').trim();
-  var tpl=String((S.settings&&S.settings.billTemplate)||'').trim()||BILL_TPL;
+  var tpl=tplOf(multi?'billTemplateMulti':'billTemplate',multi?BILL_TPL_M:BILL_TPL);
   if(!bank)tpl=tpl.replace(/\n?\{bank\}/g,'');
-  return tpl.split('{greeting}').join(greet).split('{name}').join(g.label).split('{month}').join(g.wk?(g.wk+' '+MONTHS[+month.slice(5)-1]):MONTHS[+month.slice(5)-1]).split('{total}').join(g.total.toFixed(2)).split('{breakdown}').join(body).split('{bank}').join(bank);
+  if(note&&tpl.indexOf('{note}')<0)tpl=tpl.replace('{breakdown}','{breakdown}\n\n{note}');
+  return tpl.split('{greeting}').join(greet).split('{name}').join(g.label).split('{month}').join(g.wk?(g.wk+' '+MONTHS[+month.slice(5)-1]):MONTHS[+month.slice(5)-1]).split('{total}').join(g.total.toFixed(2)).split('{breakdown}').join(body).split('{note}').join(note).split('{bank}').join(bank).replace(/\n{3,}/g,'\n\n');
 }
 function monthsWithLessons(){var s={};S.lessons.forEach(function(l){s[String(l.date).slice(0,7)]=1});return Object.keys(s).sort()}
 
@@ -696,7 +722,7 @@ PAGES.dashboard=function(){
   var mx=Math.max.apply(null,ser.map(function(s){return s.v}))||1;
   var bars=ser.map(function(s){return '<div class="cb">'+(s.k===m&&s.v?'<em style="bottom:calc('+(s.v/mx*100)+'% + 0px)">'+rm(s.v)+'</em>':'')+'<i style="height:'+(s.v?Math.max(4,s.v/mx*100):0)+'%;'+(s.v?'':'min-height:4px;height:4px')+'"></i><span>'+MONTHS[+s.k.slice(5)-1].slice(0,3)+'</span></div>'}).join('');
   // outstanding per student, all months
-  var per={};monthsWithLessons().forEach(function(mm){lines(mm).forEach(function(x){if(!x.paid&&x.amount>0){var o=per[x.st.id]||(per[x.st.id]={st:x.st,amt:0});o.amt=r2(o.amt+x.amount)}})});
+  var per={};monthsWithLessons().forEach(function(mm){lines(mm).forEach(function(x){if(!x.paid&&x.amount>0&&owingNow(x)){var o=per[x.st.id]||(per[x.st.id]={st:x.st,amt:0});o.amt=r2(o.amt+x.amount)}})});
   var out=Object.keys(per).map(function(k){return per[k]}).sort(function(a,b){return b.amt-a.amt});
   var mb=Math.max(1,Math.max.apply(null,out.slice(0,12).map(function(o){var q={};subjects(o.st).forEach(function(n){q[n.toLowerCase()]=1});return Object.keys(q).length})));
   var outTotal=r2(out.reduce(function(a,b){return a+b.amt},0)), COL=['#0F4C5C','#F26B2B','#4F46C8','#2E9D5B','#F2B01E'];
@@ -791,7 +817,7 @@ function recordsView(){
       +'<td class="num mono">'+(r==null?'<span class="badge b-a">no rate</span>':rm(r))+'</td><td class="num mono">'+(bill&&r!=null?rm(r2(l.hours*r)):'–')+'</td><td>'+esc(l.note)+'</td>'
       +'<td class="num"><button class="btn sm" onclick="lessonForm(\''+l.id+'\')">Edit</button></td></tr>';
   }).join('');
-  return '<div class="head"><div class="tb">'+monthPick()+'<select onchange="ui.fStudent=this.value;render()" aria-label="Student">'+opts+'</select><select onchange="ui.fStatus=this.value;render()" aria-label="Status">'+sopts+'</select></div>'
+  return '<div class="head"><div class="tb">'+monthPick()+''+fIcon('<select onchange="ui.fStudent=this.value;render()" aria-label="Filter by student">'+opts+'</select>',!!ui.fStudent,'Filter by student')+fIcon('<select onchange="ui.fStatus=this.value;render()" aria-label="Filter by status">'+sopts+'</select>',!!ui.fStatus,'Filter by status')+'</div>'
     +'<span style="flex:1"></span><button class="btn pri" onclick="lessonForm()">+ Log lesson</button></div>'
     +(rows.length?'<div class="tw"><table><thead><tr><th>Date</th><th>Student</th><th class="num">Hours</th><th>Status</th><th class="num">Rate / hr</th><th class="num">Amount</th><th>Note</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
       :'<div class="card empty">No lessons for this selection. Log your first lesson to get started.</div>');
@@ -831,7 +857,8 @@ function stBadge(s){var f=stFrom(s),k=stState(s),lc=stLast(s);
   return '<span class="badge b-g">Active</span>'}
 PAGES.students=function(){
   var t=todayISO();
-  var shown=S.students.filter(function(s){return stState(s)!=='removed'});
+  var sf=ui.sf||'active';
+  var shown=S.students.filter(function(s){var k=stState(s);if(k==='removed')return false;return sf==='all'||(sf==='active'?(k==='active'||k==='upcoming'):k==='archived')}).sort(function(a,b){return a.name.localeCompare(b.name)});
   var body=shown.map(function(s){
     var rs=ratesOf(s.id),cur=rateFor(s.id,t),since='';
     rs.forEach(function(r){if(r.effectiveFrom<=t)since=r.effectiveFrom});
@@ -841,9 +868,9 @@ PAGES.students=function(){
       +'<td>'+(fut?'<span class="badge b-a">'+rm(fut.rate)+' from '+dmy(fut.effectiveFrom)+'</span>':'')+'</td>'
       +'<td class="num mono">'+r2(s.defaultHours)+'</td><td>'+stBadge(s)+'</td></tr>';
   }).join('');
-  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="summaryReport()">Income Summary</button><button class="btn" onclick="incomeFull()">Full Income Report (PDF)</button><button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
+  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="summaryReport()">Income Summary</button><button class="btn" onclick="incomeFull()">Full Income Report (PDF)</button>'+fIcon('<select onchange="ui.sf=this.value;render()" aria-label="Show students"><option value="active"'+(sf==='active'?' selected':'')+'>Active students</option><option value="archived"'+(sf==='archived'?' selected':'')+'>Archived students</option><option value="all"'+(sf==='all'?' selected':'')+'>All students</option></select>',sf!=='active','Show: '+(sf==='all'?'all':sf)+' students')+'<button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
    +(shown.length?'<div class="tw"><table><thead><tr><th>Name</th><th>Bill to</th><th>Class days</th><th class="num">Rate / hr</th><th>Since</th><th>Upcoming change</th><th class="num">Default hrs</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table></div>'
-   :'<div class="card empty">No students yet. Add one with a starting hourly rate.</div>');
+   :'<div class="card empty">'+(S.students.length?'No '+(sf==='all'?'':sf+' ')+'students to show. Use the filter beside + New student to change the list.':'No students yet. Add one with a starting hourly rate.')+'</div>');
 };
 
 function studentForm(id){
@@ -949,7 +976,7 @@ PAGES.billing=function(){
     var ids=g.items.map(function(i){return i.st.id});
     var rows=g.items.map(function(i){
       var rt=Object.keys(i.byRate).map(function(r){return r2(i.byRate[r])+'h × '+rm(r)}).join(' + ');
-      return '<tr><td>'+esc(i.st.name)+'</td><td class="num mono">'+r2(i.hours)+'</td><td class="mono">'+esc(i.dates.join(', '))+'</td><td class="mono">'+rt+'</td><td class="num mono">'+rm(i.amount)+'</td></tr>';
+      return '<tr><td>'+esc(i.st.name)+'</td><td class="num mono">'+r2(i.hours)+'</td><td class="mono">'+esc(i.dates.map(function(d){return i.dblN&&i.dblN[d]?d+'*':d}).join(', '))+(i.dbl&&i.dbl.length?'<div class="dbl">'+i.dbl.map(function(x){return '<div>* '+x.d+': '+x.n+' classes · '+x.items.map(function(c){return esc(c.t)+' ('+esc(c.kind)+')'}).join(' and ')+'</div>'}).join('')+'</div>':'')+'</td><td class="mono">'+rt+'</td><td class="num mono">'+rm(i.amount)+'</td></tr>';
     }).join('');
     var miss=g.items.some(function(i){return i.missing});
     return '<div class="card bill'+(ui.hl&&ui.hl===g.label?' hl':'')+'"><div class="bh"><strong>'+esc(g.label)+'</strong>'+(g.wk?'<span class="badge b-m">Week '+g.wk+'</span>':'')+'<span class="badge '+(g.paid?'b-g':'b-a')+'">'+(g.paid?'Paid':'Unpaid')+'</span>'
@@ -976,20 +1003,23 @@ function copyMsg(i){
 }
 
 PAGES.settings=function(){
-  var T=(S.settings&&S.settings.billTemplate)||BILL_TPL, L=(S.settings&&S.settings.billLine)||BILL_LINE;
+  var T=tplOf('billTemplate',BILL_TPL), L=tplOf('billLine',BILL_LINE), TM=tplOf('billTemplateMulti',BILL_TPL_M), LM=tplOf('billLineMulti',BILL_LINE_M);
   return '<div class="head"><h1>Settings</h1></div><div class="card" style="max-width:640px;display:grid;gap:12px">'
    +'<div><label>Bank details (optional)</label><textarea id="setBank" placeholder="Bank name&#10;Account name&#10;Account number">'+esc(S.settings.bankDetails||'')+'</textarea>'
    +'<div class="hint">Fills the {bank} part of the billing message. If empty, that line is left out.</div></div>'
-   +'<div><label>Billing message template</label><textarea id="setTpl" style="min-height:190px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px">'+esc(T)+'</textarea>'
-   +'<div class="hint">Edit the wording freely. Keep these placeholders where the details should go: <b>{greeting}</b> (morning, afternoon or evening), <b>{name}</b> (Bill to), <b>{month}</b>, <b>{total}</b> (amount without RM), <b>{breakdown}</b> (one block per student), <b>{bank}</b>.</div></div>'
-   +'<div><label>Breakdown line for each student</label><textarea id="setLine" style="min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px">'+esc(L)+'</textarea>'
-   +'<div class="hint">Placeholders: <b>{student}</b>, <b>{hours}</b> (hours of ONE lesson, e.g. 1.5 hours), <b>{dates}</b>, and optionally <b>{lessons}</b> (number of lessons) and <b>{totalhours}</b> (all billable hours in the month). Use *stars* around text to make it bold in WhatsApp.</div></div>'
+ +'<div><label>Billing message: one student</label><textarea id="setTpl" style="min-height:190px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px">'+esc(T)+'</textarea>'
+   +'<div class="hint">Edit the wording freely. Keep these placeholders where the details should go: <b>{greeting}</b> (morning, afternoon or evening), <b>{name}</b> (Bill to), <b>{month}</b>, <b>{total}</b> (amount without RM), <b>{breakdown}</b> (one block per student), <b>{note}</b> (the line explaining the * for days with 2 classes; empty when there are none), <b>{bank}</b>.</div></div>'
+ +'<div><label>Breakdown line for each student</label><textarea id="setLine" style="min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px">'+esc(L)+'</textarea>'
+   +'<div class="hint">Placeholders: <b>{student}</b>, <b>{hours}</b> (hours of ONE lesson, e.g. 1.5 hours), <b>{dates}</b>, and optionally <b>{lessons}</b> (number of lessons) and <b>{totalhours}</b> (all billable hours in the month). Use *stars* around text to make it bold in WhatsApp. Dates with 2 classes in one day get a * automatically.</div></div>'
+   +'<div><label>Billing message: more than one student under the same Bill to</label><textarea id="setTplM" style="min-height:190px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px">'+esc(TM)+'</textarea></div>'
+   +'<div><label>Breakdown line for each student (more than one student)</label><textarea id="setLineM" style="min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px">'+esc(LM)+'</textarea>'
+   +'<div class="hint">Also: <b>{amount}</b> (that student\'s total, without RM) for the _Total_ line. _Underscores_ make text italic in WhatsApp.</div></div>'
    +'<div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" onclick="saveSettings()">Save settings</button><button class="btn" onclick="resetTpl()">Reset message to original</button></div>'
    +'<div class="sec sub">Your data is stored in a Google Sheet, so it stays in sync on every device. <a href="'+esc(S.sheetUrl||'#')+'" target="_blank" rel="noopener">Open the Google Sheet</a></div></div>';
 };
-function resetTpl(){$('setTpl').value=BILL_TPL;$('setLine').value=BILL_LINE;toast('Original wording restored. Press Save settings to keep it.')}
+function resetTpl(){$('setTpl').value=BILL_TPL;$('setLine').value=BILL_LINE;$('setTplM').value=BILL_TPL_M;$('setLineM').value=BILL_LINE_M;toast('Original wording restored. Press Save settings to keep it.')}
 function saveSettings(){
-  var p={bankDetails:$('setBank').value,billTemplate:$('setTpl').value.trim()===BILL_TPL?'':$('setTpl').value,billLine:$('setLine').value.trim()===BILL_LINE?'':$('setLine').value};
+  var p={bankDetails:$('setBank').value,billTemplate:$('setTpl').value.trim()===BILL_TPL?'':$('setTpl').value,billLine:$('setLine').value.trim()===BILL_LINE?'':$('setLine').value,billTemplateMulti:$('setTplM').value.trim()===BILL_TPL_M?'':$('setTplM').value,billLineMulti:$('setLineM').value.trim()===BILL_LINE_M?'':$('setLineM').value};
   var had=S.settings&&S.settings.billTemplate;S.settings=Object.assign(S.settings||{},p);op('saveSettings',p);stash();toast('Settings saved');if(p.billTemplate&&!had)staleScript();
 }
 
@@ -1015,8 +1045,8 @@ function dailyView(){
     if(l)tickIds[l.id]=1;
     var chip='';
     if(!(l&&billable(l))){
-      if(l&&l.status==='Cancelled')chip='<span class="badge b-m">No class</span>'+(l.note?'<span class="sub">'+esc(l.note)+'</span>':'')+'<button class="btn sm" onclick="tick(\''+s.id+'\',false)">Undo</button>';
-      else chip=(day<todayISO()?'<span class="badge b-r">Cancelled</span>':'')+'<button class="btn sm" title="Told in advance (holiday etc.)" onclick="noClass(\''+s.id+'\')">No class</button>';
+      if(l&&(l.status==='Cancelled'||l.status==='Absent'))chip='<span class="badge b-m">Cancelled lesson</span>'+(l.note&&l.note!=='Cancelled'?'<span class="sub">'+esc(l.note)+'</span>':'')+'<button class="btn sm" onclick="tick(\''+s.id+'\',false)">Undo</button>';
+      else chip=day<todayISO()?'<span class="badge b-m">Cancelled lesson</span>':'<button class="btn sm" title="This class will not take place" onclick="noClass(\''+s.id+'\')">Cancel lesson</button>';
     }
     return '<div class="trow"><input type="checkbox" id="c_'+s.id+'"'+(l&&billable(l)?' checked':'')+' onchange="tick(\''+s.id+'\',this.checked)" aria-label="Attended">'
       +'<label class="nm" for="c_'+s.id+'">'+esc(s.name)+(rateFor(s.id,day)==null?'<span class="sub" style="color:var(--amb)">No rate set</span>':'')+'</label>'+chip
@@ -1036,7 +1066,7 @@ function dailyView(){
     +'<div class="tw" style="margin-bottom:12px">'+(rows||'<div class="empty">No one is scheduled on '+FULLDAY[dw]+'. Set class days on the Students page, or add an extra class below.</div>')+'</div>'
     +'<div class="sub" style="margin:0 2px 6px">Extra or replacement classes: choose the type, start time and hours, then pick the student.</div>'
     +'<div class="tw">'+exRows+blank+'</div>'
-    +'<div class="sub" style="margin:12px 2px">'+done.length+' attended · '+th+' hour'+(th===1?'':'s')+' · tick = attended · unticked days count as last-minute cancellations. Use No class when the student told you in advance (holiday etc.)</div>';
+    +'<div class="sub" style="margin:12px 2px">'+done.length+' attended · '+th+' hour'+(th===1?'':'s')+' · tick = attended · cancelled lessons and unticked past days count as cancelled lessons. Use Cancel lesson when a class will not take place.</div>';
 }
 function noClass(sid){
   var st=S.students.find(function(x){return x.id===sid}),l=dayLesson(sid);
@@ -1076,8 +1106,7 @@ function sitLabel(s){var y=String(s.sitYear||'').trim();if(s.syllabus==='Checkpo
 function bullets(s){var seen={};var b=subjects(s).filter(function(n){var k=n.toLowerCase();if(seen[k])return false;seen[k]=1;return true}).map(function(n){return '<i class="bul" title="'+esc(n)+'" style="--bc:'+subjColor(n)+'"></i>'}).join('');return b?'<span class="buls">'+b+'</span>':''}
 function namePill(s){return '<span class="pill" style="--pc:'+sylColor(s)+'">'+esc(s.name)+'</span>'}
 
-/* Cancelled (last-minute) = scheduled day in the past (from the student's first rate date) with no lesson record, plus lessons marked Absent. 'No class' (Cancelled) is not missed. */
-/* Returns the dates of last-minute cancellations for one student in a month. Told-in-advance holidays are marked 'No class' and never counted. */
+/* Cancelled lessons = lessons marked Cancelled or Absent (holidays, told in advance), plus scheduled days in the past (from the student's first rate date) with no lesson record. */
 function missedFor(s,month){
   var t=todayISO(),out=[],last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();
   var ds=schedDays(s),rs=ratesOf(s.id);
@@ -1086,11 +1115,10 @@ function missedFor(s,month){
     if(!isActiveOn(s,iso)||iso>=t||iso<rs[0].effectiveFrom||ds.indexOf(dowOf(iso))<0)continue;
     if(!S.lessons.some(function(l){return l.studentId===s.id&&l.date===iso&&!l.extra}))out.push(iso);
   }
-  S.lessons.forEach(function(l){if(l.studentId===s.id&&String(l.date).indexOf(month)===0&&(l.status==='Absent'||l.status==='Absent – charged'))out.push(l.date)});
+  S.lessons.forEach(function(l){if(l.studentId===s.id&&String(l.date).indexOf(month)===0&&(l.status==='Absent'||l.status==='Absent – charged'||l.status==='Cancelled'))out.push(l.date)});
   return out.sort();
 }
-function cancelledMarked(month){return S.lessons.filter(function(l){return l.status==='Cancelled'&&String(l.date).indexOf(month)===0}).length}
-function missedCount(month){return S.students.reduce(function(a,s){return a+missedFor(s,month).length},0)+cancelledMarked(month)}
+function missedCount(month){return S.students.reduce(function(a,s){return a+missedFor(s,month).length},0)}
 function dayLesson(sid){return S.lessons.find(function(x){return x.date===ui.day&&x.studentId===sid&&!x.extra})}
 function tick(sid,on){
   var st=S.students.find(function(x){return x.id===sid}),hv=+$('h_'+sid).value||+st.defaultHours||1,l=dayLesson(sid);

@@ -12,7 +12,7 @@
   /* ---- months a student still owes ---- */
   window.payOwed = function () {
     var per = {};
-    monthsWithLessons().forEach(function (mm) { lines(mm).forEach(function (x) { if (!x.paid && x.amount > 0) { var o = per[x.st.id] || (per[x.st.id] = {}); o[x.key] = r2((o[x.key] || 0) + x.amount); } }); });
+    monthsWithLessons().forEach(function (mm) { lines(mm).forEach(function (x) { if (!x.paid && x.amount > 0 && owingNow(x)) { var o = per[x.st.id] || (per[x.st.id] = {}); o[x.key] = r2((o[x.key] || 0) + x.amount); } }); });
     return per;
   };
   window.payChips = function (sid) {
