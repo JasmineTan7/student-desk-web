@@ -573,7 +573,7 @@
   };
   PAGES.settings = function () {
     return '<div class="card" style="max-width:640px;margin-bottom:12px;display:grid;gap:8px"><strong>App version</strong><div class="sub">This copy is version 39. If a change you were told about is missing, upload the latest <b>web</b> folder to Netlify, then press the button below.</div><div><button class="btn" onclick="refreshApp()">Refresh app</button></div></div>' + _s() + '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Free AI (optional)</strong>'
-      + '<div class="sub">Paste a free API key. The app recognises it: a Gemini key (starts with AIza) reads receipt photos, PDFs and WhatsApp messages; a Groq key (starts with gsk_) is a backup for WhatsApp messages only, used when Gemini fails. Photos and PDFs only ever go to Gemini. Keys stay private inside your Apps Script.</div>'
+      + '<div class="sub">Paste a free API key. The app recognises it: a Gemini key (starts with AQ. or AIza) reads receipt photos, PDFs and WhatsApp messages; a Groq key (starts with gsk_) is a backup for WhatsApp messages only, used when Gemini fails. Photos and PDFs only ever go to Gemini. Keys stay private inside your Apps Script.</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
       + (S.geminiReady ? '<span class="badge b-g">Gemini: ' + esc(S.llmModel || 'saved') + '</span><button class="btn sm dng" onclick="saveClaudeKey(true,\'gemini\')">Remove</button>' : '<span class="badge b-m">Gemini: not set</span>')
       + (S.groqReady ? '<span class="badge b-g">Groq: ' + esc(S.groqModel || 'saved') + '</span><button class="btn sm dng" onclick="saveClaudeKey(true,\'groq\')">Remove</button>' : '<span class="badge b-m">Groq: not set</span>') + '</div>'
@@ -594,8 +594,7 @@
   window.saveAiKey = function () {
     var k = ($('ckey').value || '').trim(), jobs;
     if (k) {
-      var slot = /^gsk_/.test(k) ? 'groq' : /^AIza/.test(k) ? 'gemini' : '';
-      if (!slot) { toast('Not recognised. Gemini keys start with AIza and Groq keys start with gsk_.', true); return; }
+      var slot = /^gsk_/.test(k) ? 'groq' : 'gemini';   // Groq keys start with gsk_; anything else is treated as a Gemini key (they start with AQ. or AIza)
       jobs = [saveSlot(slot, k, false)];
     } else {
       jobs = []; if (S.geminiReady) jobs.push(saveSlot('gemini', '', true)); if (S.groqReady) jobs.push(saveSlot('groq', '', true));
