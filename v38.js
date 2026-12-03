@@ -299,6 +299,8 @@
     if (p.kind === 'class') cxBtn = p.cancelled ? '<button class="btn" onclick="clsCancel(\'' + sid + '\',\'' + p.date + '\',false)">Restore this class</button>' : '<button class="btn dng" onclick="clsCancel(\'' + sid + '\',\'' + p.date + '\',true)">Class cancelled</button>';
     else if (p.kind === 'extra' && p.lid) cxBtn = '<button class="btn dng" onclick="extraCancel(\'' + p.lid + '\')">Class cancelled</button>';
     if (cxBtn) html += '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>' + (p.cancelled ? 'This class is cancelled' : 'Cancel this class') + '</b><div class="hint">' + (p.cancelled ? 'It does not ring and counts as a cancelled lesson in Attendance and the reports.' : 'Marks this one class as a cancelled lesson in Attendance and stops its alarms. You can restore it here.') + '</div><div>' + cxBtn + '</div></div>';
+    var curNote = typeof ov.n === 'string' ? ov.n : '';
+    html += '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>Note for this event</b><textarea id="evNote" style="min-height:80px" maxlength="300" placeholder="Anything to remember for this class (only this one)">' + esc(curNote) + '</textarea></div>';
     var rowI = function (lb, val) { return val ? '<div style="display:grid;grid-template-columns:78px 1fr;gap:8px;padding:3px 0"><span class="sub">' + lb + '</span><span style="word-break:break-word">' + val + '</span></div>' : ''; };
     var addr = String(st.address || '').trim(), locn = String(st.location || '').trim(), nts = String(st.notes || '').trim();
     var mapQ = encodeURIComponent(addr || locn);
@@ -336,6 +338,7 @@
       } else if (window.AndroidAlarm && AndroidAlarm.clearToneFor) { try { AndroidAlarm.clearToneFor(tid); } catch (e) {} }
       if (Object.keys(o).length) rec[k] = o;
     });
+    var nt = ($('evNote') ? $('evNote').value : '').trim(); if (nt) rec.n = nt.slice(0, 300);
     if (Object.keys(rec).length) ov[key] = rec; else delete ov[key];
     Object.keys(ov).forEach(function (kk) { var d = kk.slice(-10); if (/^\d{4}-\d\d-\d\d$/.test(d) && d < today) delete ov[kk]; });   // past events are dropped
     var ks = Object.keys(ov); while (ks.length > 25) delete ov[ks.shift()];
@@ -469,19 +472,92 @@
     }, 120);
   }
   /* any style of message: the saved free AI service reads it (when set up); otherwise the built-in reader looks for the dates */
+  /* ---- replacement and extra classes from a message ---- */
+  function hm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim()); return m && +m[1] < 24 && +m[2] < 60 ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
+  function nameHits(text) {
+    var norm = function (x) { return ' ' + String(x || '').toLowerCase().replace(/[^a-z0-9À-￿]+/g, ' ').trim() + ' '; }, low = norm(text), sids = [], first = {};
+    var list = (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) !== 'removed'; });
+    list.forEach(function (s) { var f = norm(s.name).trim().split(' ')[0]; if (f.length > 1) (first[f] = first[f] || []).push(s); });
+    list.forEach(function (s) { var nm = norm(s.name), f = nm.trim().split(' ')[0]; if (nm.trim() && low.indexOf(nm) >= 0) sids.push(s.id); else if (f.length > 1 && low.indexOf(' ' + f + ' ') >= 0 && first[f].length === 1) sids.push(s.id); });
+    return sids;
+  }
+  function stuOf(id) { return (S.students || []).filter(function (s) { return s.id === id; })[0]; }
+  function dowL(iso) { return ({ Mon: 'Mon', Tue: 'Tue', Wed: 'Wed', Thu: 'Thu', Fri: 'Fri', Sat: 'Sat', Sun: 'Sun' })[dowOf(iso)] + ' ' + dmy(iso); }
+  /* turns the message's classes into planned changes for one student, with any clashes */
+  function planClasses(kind, cls, sid) {
+    var s0 = stuOf(sid), out = [];
+    cls.forEach(function (c) {
+      var orig = kind === 'replace' ? (c.orig || c.date) : '', reg = null, rows = [];
+      if (orig) reg = window.classesOn(orig, true).filter(function (x) { return x.sid === sid; })[0] || null;
+      var tm = (window.studentTimes ? studentTimes(s0) : {})[dowOf(c.date)] || '';
+      var st = c.start || tm, hrs = +s0.defaultHours || 1, en = c.end || '';
+      if (!st) { out.push({ err: 'No time for ' + dowL(c.date) + ' and the student has no regular time that day.' }); return; }
+      if (!en) { var m0 = t2m(st) + Math.round(hrs * 60); en = m2t(m0); }
+      var o = { id: '', date: c.date, time: st, endTime: en, category: 'work' }, cl = (window.findClashes ? findClashes(o) : []).filter(function (x) { return !(reg && x.id === reg.id); });
+      out.push({ kind: kind, orig: orig, reg: reg, date: c.date, time: st, endTime: en, hours: Math.round((t2m(en) - t2m(st)) / 60 * 100) / 100, clashes: cl });
+    });
+    return out;
+  }
+  function describe(list, kind) {
+    return list.map(function (x) {
+      if (x.err) return '<li style="color:var(--red)">' + esc(x.err) + '</li>';
+      var h = '';
+      if (x.kind === 'replace') h += '<div><b>Remove</b> ' + (x.reg ? dowL(x.orig) + ' · ' + x.reg.time + '–' + x.reg.endTime + ' (regular class)' : dowL(x.orig) + ' <span class="sub">(no regular class found that day)</span>') + '</div>';
+      h += '<div><b>Add</b> ' + dowL(x.date) + ' · ' + x.time + '–' + x.endTime + ' (' + (x.kind === 'replace' ? 'Replacement' : 'Additional') + ')</div>';
+      if (x.clashes.length) h += '<div style="color:var(--red);margin-top:2px">Clashes with: ' + x.clashes.map(function (c) { return esc(c.title) + ' ' + c.time + '–' + c.endTime; }).join('; ') + '</div>';
+      return '<li style="margin-bottom:8px">' + h + '</li>';
+    }).join('');
+  }
+  function applyClasses(list, sid) {
+    list.forEach(function (x) {
+      if (x.err) return;
+      if (x.kind === 'replace' && x.reg) clsReplaced(sid, x.orig);
+      var l = { id: uid(), date: x.date, studentId: sid, hours: x.hours || 1, status: 'Present', note: x.kind === 'replace' ? 'Replacement' : 'Additional', extra: 1, time: x.time };
+      S.lessons.push(l); op('saveLesson', l);
+    });
+    stash(); render(); toast('Done. Open Planner to see the changes.');
+  }
+  function askClasses(kind, cls, sid0, text) {
+    var sid = sid0, act = (S.students || []).filter(function (s) { return typeof isActive !== 'function' || isActive(s); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var list = sid ? planClasses(kind, cls, sid) : [], clash = list.some(function (x) { return x.clashes && x.clashes.length; }), bad = list.some(function (x) { return x.err; });
+    if (sid && !clash && !bad) { applyClasses(list, sid); return; }
+    var sel = sid ? '<div class="sub" style="margin-bottom:8px">Student: <b>' + esc(stuOf(sid).name) + '</b></div>'
+      : '<div style="margin-bottom:10px"><label>Which student is this message from?</label><select id="msS" onchange="window._msSid=this.value"><option value="">Choose…</option>' + act.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('') + '</select></div>';
+    window._msSid = '';
+    var body = sel + (sid ? '<ul style="margin:0;padding-left:18px">' + describe(list, kind) + '</ul>' + (clash ? '<div class="hint">Nothing has been changed yet. Apply anyway, or cancel and change the class yourself.</div>' : '')
+      : '<div class="hint">After you choose, you will see exactly what changes before anything is saved.</div>');
+    window.confirmBox(sid ? (clash ? 'Clash found' : 'Apply these changes?') : 'Student needed', body, sid ? (clash ? 'Apply anyway' : 'Apply') : 'Continue').then(function (ok) {
+      if (!ok) return;
+      if (sid) { if (!bad) applyClasses(list, sid); else toast('Fix the time first.', true); return; }
+      if (!window._msSid) { toast('Choose the student.', true); setTimeout(function () { askClasses(kind, cls, '', text); }, 150); return; }
+      askClasses(kind, cls, window._msSid, text);
+    });
+  }
+  /* any style of message: the saved free AI service reads it (when set up); otherwise the built-in reader looks for absence dates */
   window.shareHoliday = function (text) {
     var local = parseHol(text), names = (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) !== 'removed'; }).map(function (s) { return s.name; });
-    if (!window.S || !S.claudeReady || !window.post) { if (!local) { toast('No dates found in that message.', true); return; } openHol(local); return; }
+    var wordy = /replac|reschedul|make.?up|extra class|additional|add(ed)? (a )?class|swap/i.test(text);
+    if (!window.S || !S.claudeReady || !window.post) {
+      if (wordy) { toast('Replacement and extra-class messages need the free AI service saved in Settings.', true); return; }
+      if (!local) { toast('No dates found in that message.', true); return; } openHol(local); return;
+    }
     toast('Reading the message…');
-    post('readHoliday', { text: String(text).slice(0, 2000), today: todayISO(), students: names }, 40000).then(function (j) {
-      var x = (j && j.result) || {}, from = /^\d{4}-\d\d-\d\d$/.test(x.from || '') ? x.from : '', to = /^\d{4}-\d\d-\d\d$/.test(x.to || '') ? x.to : from;
-      if (!from) { if (local) openHol(local); else toast('No dates found in that message.', true); return; }
-      if (to < from) to = from;
-      var low = String((x.names || []).join(' | ')).toLowerCase(), sids = [], maybe = [];
+    post('readHoliday', { text: String(text).slice(0, 2500), today: todayISO(), students: names }, 40000).then(function (j) {
+      var x = (j && j.result) || {}, kind = String(x.kind || '').toLowerCase(), isD = function (d) { return /^\d{4}-\d\d-\d\d$/.test(d || ''); };
+      var low = String((x.names || []).join(' | ')).toLowerCase(), sids = [];
       (S.students || []).forEach(function (s) { var n = String(s.name || '').toLowerCase().trim(); if (n && low.indexOf(n) >= 0) sids.push(s.id); });
+      if (!sids.length) sids = nameHits(text);
+      if ((kind === 'replace' || kind === 'add') && (x.classes || []).length) {
+        var cls = x.classes.map(function (c) { return { orig: isD(c.orig_date) ? c.orig_date : '', date: isD(c.date) ? c.date : (isD(c.orig_date) ? c.orig_date : ''), start: hm(c.start), end: hm(c.end) }; }).filter(function (c) { return c.date; });
+        if (cls.length) { if (typeof go === 'function' && ui.page !== 'planner') go('planner'); askClasses(kind, cls, sids.length === 1 ? sids[0] : '', text); return; }
+      }
+      var from = isD(x.from) ? x.from : '', to = isD(x.to) ? x.to : from;
+      if (!from) { if (local && !wordy) openHol(local); else toast('Could not find dates for a holiday, replacement or extra class in that message.', true); return; }
+      if (to < from) to = from;
+      var maybe = [];
       if (!sids.length && local) { sids = local.sids; maybe = local.maybe; }
-      openHol({ from: from, to: to, fromT: /^\d\d:\d\d$/.test(x.from_time || '') ? x.from_time : '', toT: /^\d\d:\d\d$/.test(x.to_time || '') ? x.to_time : '', sids: sids, maybe: maybe, text: (x.summary || String(text)).replace(/\s+/g, ' ').trim() });
-    }, function () { if (local) openHol(local); else toast('Could not read the message. Check the connection.', true); });
+      openHol({ from: from, to: to, fromT: hm(x.from_time), toT: hm(x.to_time), sids: sids, maybe: maybe, text: (x.summary || String(text)).replace(/\s+/g, ' ').trim() });
+    }, function () { if (local && !wordy) openHol(local); else toast('Could not read the message. Check the connection.', true); });
   };
   /* the Android app hands over text shared to Student Desk; wait until the data has loaded */
   window.sdShare = function (text) {
@@ -491,7 +567,7 @@
     }, 500);
   };
   window.msgHol = function () {
-    openDrawer('Student holiday from a message', '<div class="hint">Paste the message the parent sent, for example “Jason, they will be traveling from 18/12-31/12.” The student and the dates are filled in for you to check. On the Android app you can also share a WhatsApp message straight to Student Desk.</div><textarea id="mhT" style="min-height:130px" placeholder="Paste the message here"></textarea>',
+    openDrawer('Read a message', '<div class="hint">Paste the message from the parent or student: a holiday (“away 18/12-31/12”), a replacement class or an extra class. It can be in any style. You check the details before anything is saved. On the Android app you can also share a WhatsApp message straight to Student Desk.</div><textarea id="mhT" style="min-height:130px" placeholder="Paste the message here"></textarea>',
       '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="msgHolGo()">Read message</button>');
   };
   window.msgHolGo = function () { var t = $('mhT').value; if (!t.trim()) { toast('Paste the message first.', true); return; } closeDrawer(); setTimeout(function () { shareHoliday(t); }, 80); };

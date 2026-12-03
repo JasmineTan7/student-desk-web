@@ -34,7 +34,7 @@
   function ids(p) { return String(p.studentIds || '').split(',').filter(Boolean); }
   function stu(id) { return (S.students || []).find(function (x) { return x.id === id; }); }
   function fullDay(iso) { return FULLDAY[dowOf(iso)].slice(0, 3) + ' ' + dmy(iso); }
-  var HOLN = ['Personal Holiday', 'Student Holiday'];
+  var HOLN = ['Personal Holiday', 'Student Holiday', 'Replaced'];
   /* events cancelled one by one (work events that are not weekly classes) are kept in the alarmDefaults setting as _cx: {eventId: 1} */
   function cxMap() { try { return (JSON.parse((S.settings || {}).alarmDefaults || '{}') || {})._cx || {}; } catch (e) { return {}; } }
   /* a holiday covers whole days, or only a time window: from "time" on its first day until "endTime" on its last day */
@@ -82,7 +82,8 @@
       var st = t2m(tm), en = st + Math.round((+s.defaultHours || 1) * 60);
       if (!ls) ls = (S.lessons || []).filter(function (l) { return l.date === iso && !l.extra; });
       var les = ls.filter(function (l) { return l.studentId === s.id; })[0];
-      var hid = onStudentHoliday(s.id, iso, st, en) || (!raw && (pholHit(iso, st, en) || hdSet()['v:' + s.id + ':' + iso]));
+      var rpl = !!les && les.status === 'Cancelled' && les.note === 'Replaced';   // swapped for a replacement class: not shown
+      var hid = rpl || onStudentHoliday(s.id, iso, st, en) || (!raw && (pholHit(iso, st, en) || hdSet()['v:' + s.id + ':' + iso]));
       var canc = !hid && !!les && (les.status === 'Cancelled' || les.status === 'Absent') && HOLN.indexOf(les.note) < 0;
       out.push({ id: 'v:' + s.id + ':' + iso, virtual: 1, kind: 'class', sid: s.id, date: iso, time: m2t(st), endTime: m2t(en), em: en, sm: st,
         title: classLabel(s), category: 'work', holiday: hid || canc, hidden: hid, cancelled: canc, commute: +s.commute || 0 });
@@ -299,7 +300,8 @@
     if (p.virtual) window._pvMap[p.id] = p;
     var open = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
     var tm = isHol(p.category) ? '<span class="mono">' + holText(p, p._on || p.date) + '</span>' : (p.category === 'extra' && !p.time) ? '<span class="mono">No time</span>' : '<span class="mono">' + esc(p.time) + (p.endTime ? '–' + esc(p.endTime) : '') + '</span>';
-    var sub = p.cancelled ? '<span class="sub">Class cancelled</span>' : p.virtual ? '' : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
+    var evn = p.virtual && p.kind !== 'commute' && typeof evOv === 'function' ? evOv(p.id, 'n') : '';
+    var sub = p.cancelled ? '<span class="sub">Class cancelled</span>' : p.virtual ? (typeof evn === 'string' && evn ? '<span class="sub">' + esc(evn) + '</span>' : '') : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
     var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(function (i) { return (stu(i) || {}).name; }).join(', ') + '</span>' : '';
     return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm">' + esc(p.title || CATS[p.category]) + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
   }
@@ -441,6 +443,15 @@
       S.lessons = S.lessons.filter(function (x) { return x.id !== l.id; }); op('deleteLesson', { id: l.id }); toast('Class restored');
     }
     stash(); closeDrawer(); render();
+  };
+  /* a regular class that a replacement class takes the place of: removed from the planner (and counted as a cancelled lesson in the reports) */
+  window.clsReplaced = function (sid, iso) {
+    var s0 = stu(sid); if (!s0) return;
+    var l = (S.lessons || []).filter(function (x) { return x.date === iso && x.studentId === sid && !x.extra; })[0];
+    if (l && billable(l)) return;
+    if (l) { l.status = 'Cancelled'; l.note = 'Replaced'; }
+    else { l = { id: uid(), date: iso, studentId: sid, hours: +s0.defaultHours || 1, status: 'Cancelled', note: 'Replaced', extra: '' }; S.lessons.push(l); }
+    op('saveLesson', l);
   };
   window.extraCancel = function (lid) {
     var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
