@@ -547,7 +547,7 @@
       if (!local) { toast('No dates found in that message.', true); return; } openHol(local); return;
     }
     toast('Reading the message…');
-    post('readHoliday', { text: String(text).slice(0, 2500), today: todayISO(), students: names }, 40000).then(function (j) {
+    post('readHoliday', { text: String(text).slice(0, 2500), today: todayISO(), students: names }, 70000).then(function (j) {
       var x = (j && j.result) || {}, kind = String(x.kind || '').toLowerCase(), isD = function (d) { return /^\d{4}-\d\d-\d\d$/.test(d || ''); };
       var low = String((x.names || []).join(' | ')).toLowerCase(), sids = [];
       (S.students || []).forEach(function (s) { var n = String(s.name || '').toLowerCase().trim(); if (n && low.indexOf(n) >= 0) sids.push(s.id); });
@@ -562,7 +562,7 @@
       var maybe = [];
       if (!sids.length && local) { sids = local.sids; maybe = local.maybe; }
       openHol({ from: from, to: to, fromT: hm(x.from_time), toT: hm(x.to_time), sids: sids, maybe: maybe, text: (x.summary || String(text)).replace(/\s+/g, ' ').trim() });
-    }, function () { if (local && !wordy) openHol(local); else toast('Could not read the message. Check the connection.', true); });
+    }, function (e) { if (local && !wordy) openHol(local); else toast(e && e.net ? 'Could not reach the server (offline, or it took too long). Try again.' : 'Could not read the message: ' + String((e && e.message) || 'unknown error').slice(0, 160), true); });
   };
   /* the Android app hands over text shared to Student Desk; wait until the data has loaded */
   window.sdShare = function (text) {
