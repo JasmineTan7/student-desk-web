@@ -572,27 +572,39 @@
     Promise.all(jobs).then(done, done);
   };
   PAGES.settings = function () {
-    return '<div class="card" style="max-width:640px;margin-bottom:12px;display:grid;gap:8px"><strong>App version</strong><div class="sub">This copy is version 39. If a change you were told about is missing, upload the latest <b>web</b> folder to Netlify, then press the button below.</div><div><button class="btn" onclick="refreshApp()">Refresh app</button></div></div>' + _s() + '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Free AI (optional): Gemini</strong>'
-      + '<div class="sub">Gemini reads receipt photos and PDFs, and WhatsApp messages (holidays, replacement and extra classes). Photos and PDFs are only ever sent to Gemini. The key stays private inside your Apps Script.</div>'
-      + '<div>' + (S.geminiReady ? '<span class="badge b-g">Saved' + (S.llmModel ? ': ' + esc(S.llmModel) : '') + '</span>' : '<span class="badge b-m">Not set</span>') + '</div>'
-      + '<div class="row2"><div><label>Service address (https://…)</label><input id="llmB" value="' + esc(S.llmBase || 'https://generativelanguage.googleapis.com/v1beta/openai') + '"></div><div><label>Model</label><input id="llmM" value="' + esc(S.llmModel || 'gemini-flash-latest') + '"></div></div>'
-      + '<div class="tb"><input type="password" id="ckey" placeholder="' + (S.geminiReady ? 'Key already saved. Leave empty to keep it' : 'Paste the Gemini API key') + '" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" onclick="saveClaudeKey(false,\'gemini\')">Save</button>' + (S.geminiReady ? '<button class="btn dng" onclick="saveClaudeKey(true,\'gemini\')">Remove</button>' : '') + '</div>'
-      + '<div class="hint">Receipts and payment proofs are stored in the “Student Desk Evidence” folder in your Google Drive.</div></div>'
-      + '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Free AI backup (optional): Groq, text only</strong>'
-      + '<div class="sub">Used only for WhatsApp messages, and only when Gemini fails or is busy. Groq never sees photos or PDFs.</div>'
-      + '<div>' + (S.groqReady ? '<span class="badge b-g">Saved' + (S.groqModel ? ': ' + esc(S.groqModel) : '') + '</span>' : '<span class="badge b-m">Not set</span>') + '</div>'
-      + '<div><label>Model</label><input id="grM" value="' + esc(S.groqModel || 'llama-3.3-70b-versatile') + '"></div>'
-      + '<div class="tb"><input type="password" id="grKey" placeholder="' + (S.groqReady ? 'Key already saved. Leave empty to keep it' : 'Paste the Groq API key') + '" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" onclick="saveClaudeKey(false,\'groq\')">Save</button>' + (S.groqReady ? '<button class="btn dng" onclick="saveClaudeKey(true,\'groq\')">Remove</button>' : '') + '</div></div>';
+    return '<div class="card" style="max-width:640px;margin-bottom:12px;display:grid;gap:8px"><strong>App version</strong><div class="sub">This copy is version 39. If a change you were told about is missing, upload the latest <b>web</b> folder to Netlify, then press the button below.</div><div><button class="btn" onclick="refreshApp()">Refresh app</button></div></div>' + _s() + '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Free AI (optional)</strong>'
+      + '<div class="sub">Paste a free API key. The app recognises it: a Gemini key (starts with AIza) reads receipt photos, PDFs and WhatsApp messages; a Groq key (starts with gsk_) is a backup for WhatsApp messages only, used when Gemini fails. Photos and PDFs only ever go to Gemini. Keys stay private inside your Apps Script.</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+      + (S.geminiReady ? '<span class="badge b-g">Gemini: ' + esc(S.llmModel || 'saved') + '</span><button class="btn sm dng" onclick="saveClaudeKey(true,\'gemini\')">Remove</button>' : '<span class="badge b-m">Gemini: not set</span>')
+      + (S.groqReady ? '<span class="badge b-g">Groq: ' + esc(S.groqModel || 'saved') + '</span><button class="btn sm dng" onclick="saveClaudeKey(true,\'groq\')">Remove</button>' : '<span class="badge b-m">Groq: not set</span>') + '</div>'
+      + '<div class="tb"><input type="password" id="ckey" placeholder="Paste a Gemini or Groq API key" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" onclick="saveAiKey()">Save</button></div>'
+      + '<details><summary class="sub" style="cursor:pointer">Models (change only if a model stops working)</summary><div class="row2" style="margin-top:8px"><div><label>Gemini model</label><input id="llmM" value="' + esc(S.llmModel || 'gemini-flash-latest') + '"></div><div><label>Groq model</label><input id="grM" value="' + esc(S.groqModel || 'llama-3.3-70b-versatile') + '"></div></div>'
+      + '<div style="margin-top:8px"><label>Gemini service address</label><input id="llmB" value="' + esc(S.llmBase || 'https://generativelanguage.googleapis.com/v1beta/openai') + '"></div><div class="hint">To change a model, edit it and press Save with the key box empty.</div></details>'
+      + '<div class="hint">Receipts and payment proofs are stored in the “Student Desk Evidence” folder in your Google Drive.</div></div>';
+  };
+  function saveSlot(slot, key, keep) {
+    var gq = slot === 'groq', bs = gq ? '' : (($('llmB') || {}).value || ''), md = ((gq ? ($('grM') || {}).value : ($('llmM') || {}).value) || '').trim() || (gq ? 'llama-3.3-70b-versatile' : 'gemini-flash-latest');
+    return post('setLlm', { slot: slot, key: key, keep: keep, base: bs, model: md }).then(function (j) {
+      var ok = !!(j.result && j.result.ready);
+      if (gq) { S.groqReady = ok; S.groqModel = ok ? md : ''; } else { S.geminiReady = ok; S.llmModel = ok ? md : ''; S.llmBase = ok ? (bs || 'https://generativelanguage.googleapis.com/v1beta/openai') : ''; }
+      S.claudeReady = !!(S.geminiReady || S.groqReady); return ok;
+    });
+  }
+  /* one key box: the key's first letters say which service it is */
+  window.saveAiKey = function () {
+    var k = ($('ckey').value || '').trim(), jobs;
+    if (k) {
+      var slot = /^gsk_/.test(k) ? 'groq' : /^AIza/.test(k) ? 'gemini' : '';
+      if (!slot) { toast('Not recognised. Gemini keys start with AIza and Groq keys start with gsk_.', true); return; }
+      jobs = [saveSlot(slot, k, false)];
+    } else {
+      jobs = []; if (S.geminiReady) jobs.push(saveSlot('gemini', '', true)); if (S.groqReady) jobs.push(saveSlot('groq', '', true));
+      if (!jobs.length) { toast('Paste a key first.', true); return; }
+    }
+    busy(true); Promise.all(jobs).then(function () { busy(false); stash(); toast('Saved'); render(); }, function (e) { busy(false, true); toast(e.message || String(e), true); });
   };
   window.saveClaudeKey = function (remove, slot) {
-    var gq = slot === 'groq', have = gq ? S.groqReady : S.geminiReady, kEl = $(gq ? 'grKey' : 'ckey');
-    var k = remove ? '' : ((kEl && kEl.value) || '').trim(), keep = !remove && !k && have; if (!remove && !k && !keep) { toast('Paste the key first.', true); return; }
-    var bs = gq ? '' : (($('llmB') || {}).value || ''), md = ((gq ? ($('grM') || {}).value : ($('llmM') || {}).value) || '').trim();
-    busy(true); post('setLlm', { slot: gq ? 'groq' : 'gemini', key: k, keep: keep, base: bs, model: md }).then(function (j) {
-      busy(false); var ok = !!(j.result && j.result.ready);
-      if (gq) { S.groqReady = ok; S.groqModel = ok ? md : ''; } else { S.geminiReady = ok; S.llmModel = ok ? md : ''; S.llmBase = ok ? bs : ''; }
-      S.claudeReady = !!(S.geminiReady || S.groqReady); stash(); toast(ok ? 'Saved' : 'Removed'); render();
-    }, function (e) { busy(false, true); toast(e.message || String(e), true); });
+    busy(true); saveSlot(slot, '', false).then(function () { busy(false); stash(); toast('Removed'); render(); }, function (e) { busy(false, true); toast(e.message || String(e), true); });
   };
 
   /* ---------- Monthly report (per student) ---------- */
