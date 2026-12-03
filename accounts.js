@@ -575,17 +575,18 @@
       + '<div class="sub">Optional. A free AI service reads each receipt photo and fills in the date, item, shop, amount and tax category for you to check. Without one you type these in yourself. The key stays private inside your Apps Script. Each receipt photo you upload is sent to the service you pick. PDFs are not read.</div>'
       + '<div>' + (S.claudeReady ? '<span class="badge b-g">Saved' + (S.llmModel ? ': ' + esc(S.llmModel) : '') + '</span>' : '<span class="badge b-m">Not set</span>') + '</div>'
       + '<div><label>Service</label><select id="llmP" onchange="llmPreset()"><option value="gemini">Google Gemini (free tier)</option><option value="groq">Groq (free tier)</option><option value="custom">Other / my own free-LLM gateway</option></select></div>'
-      + '<div class="row2"><div><label>Service address (https://…)</label><input id="llmB" value="https://generativelanguage.googleapis.com/v1beta/openai"></div><div><label>Model</label><input id="llmM" value="gemini-2.5-flash"></div></div>'
-      + '<div class="tb"><input type="password" id="ckey" placeholder="Paste the free API key" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" onclick="saveClaudeKey()">Save</button>' + (S.claudeReady ? '<button class="btn dng" onclick="saveClaudeKey(true)">Remove</button>' : '') + '</div>'
+      + '<div class="row2"><div><label>Service address (https://…)</label><input id="llmB" value="' + esc(S.llmBase || 'https://generativelanguage.googleapis.com/v1beta/openai') + '"></div><div><label>Model</label><input id="llmM" value="' + esc(S.llmModel || 'gemini-flash-latest') + '"></div></div>'
+      + '<div class="tb"><input type="password" id="ckey" placeholder="' + (S.claudeReady ? 'Key already saved. Leave empty to keep it' : 'Paste the free API key') + '" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" onclick="saveClaudeKey()">Save</button>' + (S.claudeReady ? '<button class="btn dng" onclick="saveClaudeKey(true)">Remove</button>' : '') + '</div>'
       + '<div class="hint">Receipts and payment proofs are stored in the “Student Desk Evidence” folder in your Google Drive.</div></div>';
   };
   window.llmPreset = function () {
-    var v = $('llmP').value, P = { gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-2.5-flash'], groq: ['https://api.groq.com/openai/v1', 'meta-llama/llama-4-scout-17b-16e-instruct'], custom: ['', ''] };
+    var v = $('llmP').value, P = { gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-flash-latest'], groq: ['https://api.groq.com/openai/v1', 'meta-llama/llama-4-scout-17b-16e-instruct'], custom: ['', ''] };
     $('llmB').value = P[v][0]; $('llmM').value = P[v][1];
   };
   window.saveClaudeKey = function (remove) {
-    var k = remove ? '' : ($('ckey').value || '').trim(); if (!remove && !k) { toast('Paste the key first.', true); return; }
-    busy(true); post('setLlm', { key: k, base: ($('llmB') || {}).value, model: ($('llmM') || {}).value }).then(function (j) { busy(false); S.claudeReady = !!(j.result && j.result.ready); stash(); toast(S.claudeReady ? 'Key saved' : 'Key removed'); render(); }, function (e) { busy(false, true); toast(e.message || String(e), true); });
+    var k = remove ? '' : ($('ckey').value || '').trim(), keep = !remove && !k && S.claudeReady; if (!remove && !k && !keep) { toast('Paste the key first.', true); return; }
+    var bs = ($('llmB') || {}).value, md = (($('llmM') || {}).value || '').trim();
+    busy(true); post('setLlm', { key: k, keep: keep, base: bs, model: md }).then(function (j) { busy(false); S.claudeReady = !!(j.result && j.result.ready); S.llmModel = S.claudeReady ? md : ''; S.llmBase = S.claudeReady ? bs : ''; stash(); toast(S.claudeReady ? 'Key saved' : 'Key removed'); render(); }, function (e) { busy(false, true); toast(e.message || String(e), true); });
   };
 
   /* ---------- Monthly report (per student) ---------- */
