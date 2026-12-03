@@ -44,8 +44,8 @@
   function m2t(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
   function prefs() { var o = { from: '07:00', to: '22:00', min: 60 }; try { Object.assign(o, JSON.parse(localStorage.getItem('sd_avail') || '{}')); } catch (e) {} return o; }
   function locOf(sid) { var s = (S.students || []).find(function (x) { return x.id === sid; }); return s && s.location ? s.location : ''; }
-  function freeSlots(iso, pf) {
-    var evs = dayEvents(iso), a0 = t2m(pf.from), a1 = t2m(pf.to);
+  function freeSlots(iso, pf, evsIn) {
+    var evs = evsIn || dayEvents(iso), a0 = t2m(pf.from), a1 = t2m(pf.to);
     if (evs.some(function (e) { return e.category === 'phol'; })) return { off: 'Personal holiday' };
     var busy = [];
     evs.forEach(function (e) {
@@ -68,19 +68,50 @@
     if (cur < a1) push(cur, a1, prev, null);
     return { slots: out };
   }
+  /* the fixed weekly schedule only: each student's class days and times, plus the commute before each class. One-off changes are ignored here. */
+  function weeklyBlocks(dw, iso) {
+    var cls = [];
+    (S.students || []).forEach(function (s) {
+      if (!isActiveOn(s, iso) || schedDays(s).indexOf(dw) < 0) return;
+      var tm = studentTimes(s)[dw]; if (!tm) return;
+      var st = t2m(tm), en = st + Math.round((+s.defaultHours || 1) * 60);
+      cls.push({ sid: s.id, sm: st, em: en, commute: +s.commute || 0 });
+    });
+    var evs = [];
+    cls.forEach(function (c) {
+      evs.push({ category: 'work', kind: 'class', sid: c.sid, time: m2t(c.sm), endTime: m2t(c.em) });
+      if (!c.commute) return;
+      var from = c.sm - c.commute, prev = 0;
+      cls.forEach(function (o) { if (o !== c && o.em <= c.sm && o.em > prev) prev = o.em; });
+      if (prev > from) from = prev;
+      if (from < c.sm) evs.push({ category: 'commute', kind: 'commute', sid: c.sid, time: m2t(from), endTime: m2t(c.sm) });
+    });
+    return evs;
+  }
   window.availTimes = function () {
-    var pf = prefs(), ws = wkStart(ui.pd), html = '';
+    var pf = prefs(), ws = wkStart(ui.pd), html = '', gen = {}, today = todayISO();
     var head = '<div class="row2" style="margin-bottom:6px"><div><label>From</label><input type="time" id="avF" value="' + pf.from + '" onchange="availSave()"></div><div><label>To</label><input type="time" id="avT" value="' + pf.to + '" onchange="availSave()"></div></div>'
       + '<div style="margin-bottom:10px"><label>Shortest gap to list</label><select id="avM" onchange="availSave()">' + [30, 45, 60, 90, 120].map(function (m) { return '<option value="' + m + '"' + (pf.min === m ? ' selected' : '') + '>' + m + ' minutes</option>'; }).join('') + '</select></div>';
     for (var i = 0; i < 7; i++) {
-      var iso = addD(ws, i), r = freeSlots(iso, pf);
-      html += '<div style="margin-top:12px"><div style="font-weight:700;color:var(--tx)">' + FULLDAY[dowOf(iso)] + ' ' + dmy(iso) + '</div>';
-      if (r.off) html += '<div class="sub">' + r.off + '</div>';
-      else if (!r.slots.length) html += '<div class="sub">No free time</div>';
-      else html += r.slots.map(function (x) { return '<div style="padding:3px 0"><span class="mono">' + m2t(x.s) + '–' + m2t(x.e) + '</span>, ' + esc(x.where) + '</div>'; }).join('');
+      var iso = addD(ws, i), dw = dowOf(iso), r = freeSlots(iso, pf, weeklyBlocks(dw, iso));
+      gen[dw] = r.slots || [];
+      html += '<div style="margin-top:12px"><div style="font-weight:700;color:var(--tx)">' + FULLDAY[dw] + '</div>';
+      if (!gen[dw].length) html += '<div class="sub">No free time</div>';
+      else html += gen[dw].map(function (x) { return '<div style="padding:3px 0"><span class="mono">' + m2t(x.s) + '–' + m2t(x.e) + '</span>, ' + esc(x.where) + '</div>'; }).join('');
       html += '</div>';
     }
-    openDrawer('Available timings: ' + dmy(ws) + ' – ' + dmy(addD(ws, 6)), head + '<div class="hint">Free gaps after your classes, commute and events. The place shows where you will be just before and after the gap.</div>' + html, '<button class="btn pri" onclick="closeDrawer()">Close</button>');
+    /* exceptions: replacement and added classes (from today on) that fall inside one of those general free timings */
+    var ex = (S.lessons || []).filter(function (l) {
+      if (!l.extra || l.date < today || !(S.students || []).some(function (x) { return x.id === l.studentId; }) || !(billable(l) || l.status === 'Scheduled')) return false;
+      var sl = gen[dowOf(l.date)] || [];
+      if (!l.time) return false;
+      var st = t2m(l.time), en = st + Math.round((+l.hours || 1) * 60);
+      return sl.some(function (x) { return st < x.e && en > x.s; });
+    }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : t2m(a.time) - t2m(b.time); });
+    html += '<div style="margin-top:18px;padding-top:10px;border-top:1px solid var(--bd,#ddd)"><div style="font-weight:700;color:var(--tx)">Exceptions</div>'
+      + (ex.length ? ex.map(function (l) { var en = t2m(l.time) + Math.round((+l.hours || 1) * 60); return '<div style="padding:3px 0">' + dmy(l.date) + ', <span class="mono">' + l.time + '–' + m2t(en) + '</span>, ' + esc(stName(l.studentId)) + '</div>'; }).join('')
+        : '<div class="sub">None. No replacement or added class takes up these free timings.</div>') + '</div>';
+    openDrawer('Available timings', head + '<div class="hint">Free gaps in your fixed weekly schedule (classes and commute). Replaced or added classes are listed under Exceptions.</div>' + html, '<button class="btn pri" onclick="closeDrawer()">Close</button>');
   };
   window.availSave = function () { try { localStorage.setItem('sd_avail', JSON.stringify({ from: $('avF').value || '07:00', to: $('avT').value || '22:00', min: +$('avM').value || 60 })); } catch (e) {} availTimes(); };
   var _planner = PAGES.planner;

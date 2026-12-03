@@ -84,7 +84,7 @@
       var les = ls.filter(function (l) { return l.studentId === s.id; })[0];
       var rpl = !!les && les.status === 'Cancelled' && les.note === 'Replaced';   // swapped for a replacement class: not shown
       var hid = rpl || onStudentHoliday(s.id, iso, st, en) || (!raw && (pholHit(iso, st, en) || hdSet()['v:' + s.id + ':' + iso]));
-      var canc = !hid && !!les && (les.status === 'Cancelled' || les.status === 'Absent') && HOLN.indexOf(les.note) < 0;
+      var canc = !hid && !!les && les.status === 'Cancelled' && HOLN.indexOf(les.note) < 0;
       out.push({ id: 'v:' + s.id + ':' + iso, virtual: 1, kind: 'class', sid: s.id, date: iso, time: m2t(st), endTime: m2t(en), em: en, sm: st,
         title: classLabel(s), category: 'work', holiday: hid || canc, hidden: hid, cancelled: canc, commute: +s.commute || 0 });
     });
@@ -212,7 +212,7 @@
   }
   function clearHoliday(ev) {
     var hs = holStatus(ev), set = {}; holStudents(ev).forEach(function (s) { set[s.id] = 1; });
-    var gone = S.lessons.filter(function (l) { return l.note === hs[1] && (l.status === 'Cancelled' || l.status === 'Absent') && set[l.studentId] && l.date >= ev.date && l.date <= endDateOf(ev); });
+    var gone = S.lessons.filter(function (l) { return l.note === hs[1] && l.status === 'Cancelled' && set[l.studentId] && l.date >= ev.date && l.date <= endDateOf(ev); });
     gone.forEach(function (l) { op('deleteLesson', { id: l.id }); });
     S.lessons = S.lessons.filter(function (l) { return gone.indexOf(l) < 0; });
   }
@@ -340,7 +340,7 @@
     return '<div class="head"><h1>Planner</h1><div class="seg">' + ['month', 'week', 'day'].map(function (x) { return '<button class="' + (v === x ? 'on' : '') + '" onclick="pView(\'' + x + '\')">' + x[0].toUpperCase() + x.slice(1) + '</button>'; }).join('') + '</div>'
       + '<button class="btn" onclick="classForm(\'' + (v === 'day' ? ui.pd : t) + '\')">Add class</button><button class="btn" onclick="msgHol()">From message</button><button class="btn pri" onclick="planForm(null,\'' + (v === 'day' ? ui.pd : t) + '\')">+ New item</button></div>' + banner + tip
       + '<div class="tb" style="margin-bottom:14px"><button class="btn" onclick="pNav(-1)" aria-label="Previous">‹</button><button class="btn" onclick="ui.pd=todayISO();render()">Today</button><button class="btn" onclick="pNav(1)" aria-label="Next">›</button><b style="margin:0 8px">' + label + '</b>'
-      + fIcon('<select onchange="ui.pc=this.value;render()" aria-label="Filter"><option value="">All</option><option value="work"' + (ui.pc === 'work' ? ' selected' : '') + '>Work</option><option value="personal"' + (ui.pc === 'personal' ? ' selected' : '') + '>Personal</option></select>', !!ui.pc, 'Filter: all, work or personal')
+      + fIcon('<select onchange="ui.pc=this.value;render()" aria-label="Filter"><option value="">All</option><option value="personal"' + (ui.pc === 'personal' ? ' selected' : '') + '>Personal</option><option value="work"' + (ui.pc === 'work' ? ' selected' : '') + '>Work</option></select>', !!ui.pc, 'Filter: all, work or personal')
       + '<span class="legend"><span><i style="background:var(--red)"></i>Work</span><span><i style="background:#F0A99B"></i>Commute</span><span><i style="background:var(--blue)"></i>Personal</span><span><i style="background:#FFD400"></i>Wake-up</span><span><i style="background:#B6A48D"></i>Personal holiday</span><span><i style="background:#9AA0A6"></i>Student holiday</span><span><i style="background:#F4A261"></i>Replacement / extra</span></span></div>' + body;
   };
 
@@ -408,7 +408,7 @@
       hdWrite(o.id, (c === 'personal' || c === 'work') ? clashes.map(function (x) { return x.id; }).filter(Boolean) : null);
       op('savePlan', o); if (isHol(c)) applyHoliday(o);
       stash(); closeDrawer(); if (o.alarm) unlockAudio(); render();
-      if (c === 'shol') toast('Saved. Their classes are marked Absent (Student Holiday).');
+      if (c === 'shol') toast('Saved. Their classes are marked Cancelled (Student Holiday).');
       if (c === 'phol') toast('Saved. All classes in these dates are marked Cancelled and alarms are snoozed.');
       if (c === 'phol' && clashes.some(function (x) { return x.kind === 'class'; })) holidayDrafts(o);
     }
@@ -439,7 +439,7 @@
       if (l) { l.status = 'Cancelled'; l.note = l.note || 'Cancelled'; }
       else { l = { id: uid(), date: iso, studentId: sid, hours: +s0.defaultHours || 1, status: 'Cancelled', note: 'Cancelled', extra: '' }; S.lessons.push(l); }
       op('saveLesson', l); toast('Class cancelled. It is now a cancelled lesson in Attendance.');
-    } else if (l && (l.status === 'Cancelled' || l.status === 'Absent') && HOLN.indexOf(l.note) < 0) {
+    } else if (l && l.status === 'Cancelled' && HOLN.indexOf(l.note) < 0) {
       S.lessons = S.lessons.filter(function (x) { return x.id !== l.id; }); op('deleteLesson', { id: l.id }); toast('Class restored');
     }
     stash(); closeDrawer(); render();

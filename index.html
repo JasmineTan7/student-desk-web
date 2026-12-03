@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=81" defer></script>
-<script src="accounts.js?v=81" defer></script>
-<script src="layout.js?v=81" defer></script>
-<script src="planner2.js?v=81" defer></script>
-<script src="v38.js?v=81" defer></script>
-<script src="pay.js?v=81" defer></script>
+<script src="lib.js?v=83" defer></script>
+<script src="accounts.js?v=83" defer></script>
+<script src="layout.js?v=83" defer></script>
+<script src="planner2.js?v=83" defer></script>
+<script src="v38.js?v=83" defer></script>
+<script src="pay.js?v=83" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -465,7 +465,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 81</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 83</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -484,8 +484,10 @@ input,select,textarea{background:#fff;border-radius:10px}
 /* ===== constants & helpers ===== */
 var TZ='Asia/Kuala_Lumpur';
 var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-var STATUSES=['Present','Absent','Cancelled','Absent – charged','Scheduled'];
-var BILLABLE=['Present','Absent – charged'];
+var STATUSES=['Present','Cancelled','Scheduled'];
+var BILLABLE=['Present'];
+/* the old statuses Absent and Absent – charged no longer exist: they are now Cancelled */
+function fixSt(d){try{(d&&d.lessons||[]).forEach(function(l){if(l.status==='Absent'||l.status==='Absent – charged')l.status='Cancelled'})}catch(e){}return d}
 var S={students:[],rates:[],lessons:[],payments:[],expenses:[],plans:[],settings:{}};
 var ui={page:'dashboard',month:'',day:'',pv:'week',pd:'',pc:'',tab:'daily',combine:true,fStudent:'',fStatus:'',sf:'active'};
 /* every filter is the same icon button; the list opens when it is tapped (the select sits invisibly on top of the icon) */
@@ -612,7 +614,7 @@ function busy(b,off){$('dot').className='dot'+(off?' off':b?' busy':'');$('syncT
 function post(action,p,ms){
   var ac=window.AbortController?new AbortController():null,t=ac?setTimeout(function(){ac.abort()},ms||25000):0;
   return fetch(CFG.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({key:CFG.key,action:action,p:p||{}}),signal:ac?ac.signal:undefined})
-    .then(function(r){clearTimeout(t);return r.json()},function(e){clearTimeout(t);var x=new Error('offline');x.net=true;throw x}).then(function(j){if(j.error)throw new Error(j.error);return j});
+    .then(function(r){clearTimeout(t);return r.json()},function(e){clearTimeout(t);var x=new Error('offline');x.net=true;throw x}).then(function(j){if(j.error)throw new Error(j.error);if(j.data)fixSt(j.data);return j});
 }
 /* saves made offline or on a bad connection are kept on the phone and sent when the signal returns */
 function saveQ(){try{localStorage.setItem('sd_q',JSON.stringify(pending))}catch(e){}}
@@ -809,11 +811,11 @@ function recordsView(){
   var m=ui.month;
   var rows=S.lessons.filter(function(l){return String(l.date).indexOf(m)===0&&(!ui.fStudent||l.studentId===ui.fStudent)&&(!ui.fStatus||l.status===ui.fStatus)})
     .sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:0});
-  var opts='<option value="">All students</option>'+S.students.map(function(s){return '<option value="'+s.id+'"'+(ui.fStudent===s.id?' selected':'')+'>'+esc(s.name)+'</option>'}).join('');
-  var sopts='<option value="">All statuses</option>'+STATUSES.map(function(s){return '<option'+(ui.fStatus===s?' selected':'')+'>'+s+'</option>'}).join('');
+  var opts='<option value="">All students</option>'+S.students.slice().sort(function(a,b){return a.name.localeCompare(b.name)}).map(function(s){return '<option value="'+s.id+'"'+(ui.fStudent===s.id?' selected':'')+'>'+esc(s.name)+'</option>'}).join('');
+  var sopts='<option value="">All statuses</option>'+STATUSES.slice().sort(function(a,b){return a.localeCompare(b)}).map(function(s){return '<option'+(ui.fStatus===s?' selected':'')+'>'+s+'</option>'}).join('');
   var body=rows.map(function(l){
     var r=rateFor(l.studentId,l.date), bill=BILLABLE.indexOf(l.status)>=0;
-    var cls=l.status==='Present'?'b-g':l.status==='Absent – charged'?'b-a':l.status==='Absent'?'b-r':'b-m';
+    var cls=l.status==='Present'?'b-g':'b-m';
     return '<tr><td class="mono">'+dmy(l.date)+'</td><td>'+esc(stName(l.studentId))+'</td><td class="num mono">'+r2(l.hours)+'</td><td><span class="badge '+cls+'">'+l.status+'</span></td>'
       +'<td class="num mono">'+(r==null?'<span class="badge b-a">no rate</span>':rm(r))+'</td><td class="num mono">'+(bill&&r!=null?rm(r2(l.hours*r)):'–')+'</td><td>'+esc(l.note)+'</td>'
       +'<td class="num"><button class="btn sm" onclick="lessonForm(\''+l.id+'\')">Edit</button></td></tr>';
@@ -835,7 +837,7 @@ function lessonForm(id){
     +'<div><label>Student</label><select id="lStu" onchange="lessonStu()">'+act.map(function(s){return '<option value="'+s.id+'"'+(s.id===l.studentId?' selected':'')+'>'+esc(s.name)+'</option>'}).join('')+'</select></div>'
     +'<div class="row2"><div><label>Hours</label><input type="number" id="lHrs" step="0.25" min="0.25" value="'+l.hours+'" inputmode="decimal"></div>'
     +'<div><label>Status</label><select id="lSta">'+STATUSES.map(function(s){return '<option'+(s===l.status?' selected':'')+'>'+s+'</option>'}).join('')+'</select></div></div>'
-    +'<div class="hint">Billed: Present and Absent – charged. Absent and Cancelled are recorded but not billed.</div>'
+    +'<div class="hint">Billed: Present only. Cancelled and Scheduled are recorded but not billed.</div>'
     +'<div><label>Note (optional)</label><input id="lNote" value="'+esc(l.note)+'"></div>',
     (id?'<button class="btn dng" onclick="delLesson(\''+id+'\')">Delete</button><span style="flex:1"></span>':'')+'<button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="saveLesson(\''+(id||'')+'\')">Save lesson</button>');
 }
@@ -869,7 +871,7 @@ PAGES.students=function(){
       +'<td>'+(fut?'<span class="badge b-a">'+rm(fut.rate)+' from '+dmy(fut.effectiveFrom)+'</span>':'')+'</td>'
       +'<td class="num mono">'+r2(s.defaultHours)+'</td><td>'+stBadge(s)+'</td></tr>';
   }).join('');
-  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="summaryReport()">Income Summary</button><button class="btn" onclick="incomeFull()">Full Income Report (PDF)</button>'+fIcon('<select onchange="ui.sf=this.value;render()" aria-label="Show students"><option value="active"'+(sf==='active'?' selected':'')+'>Active students</option><option value="archived"'+(sf==='archived'?' selected':'')+'>Archived students</option><option value="all"'+(sf==='all'?' selected':'')+'>All students</option></select>',sf!=='active','Show: '+(sf==='all'?'all':sf)+' students')+'<button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
+  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="summaryReport()">Income Summary</button><button class="btn" onclick="incomeFull()">Full Income Report (PDF)</button>'+fIcon('<select onchange="ui.sf=this.value;render()" aria-label="Show students"><option value="active"'+(sf==='active'?' selected':'')+'>Active students</option><option value="all"'+(sf==='all'?' selected':'')+'>All students</option><option value="archived"'+(sf==='archived'?' selected':'')+'>Archived students</option></select>',sf!=='active','Show: '+(sf==='all'?'all':sf)+' students')+'<button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
    +(shown.length?'<div class="tw"><table><thead><tr><th>Name</th><th>Bill to</th><th>Class days</th><th class="num">Rate / hr</th><th>Since</th><th>Upcoming change</th><th class="num">Default hrs</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table></div>'
    :'<div class="card empty">'+(S.students.length?'No '+(sf==='all'?'':sf+' ')+'students to show. Use the filter beside + New student to change the list.':'No students yet. Add one with a starting hourly rate.')+'</div>');
 };
@@ -1046,7 +1048,7 @@ function dailyView(){
     if(l)tickIds[l.id]=1;
     var chip='';
     if(!(l&&billable(l))){
-      if(l&&(l.status==='Cancelled'||l.status==='Absent'))chip='<span class="badge b-m">Cancelled lesson</span>'+(l.note&&l.note!=='Cancelled'?'<span class="sub">'+esc(l.note)+'</span>':'')+'<button class="btn sm" onclick="tick(\''+s.id+'\',false)">Undo</button>';
+      if(l&&l.status==='Cancelled')chip='<span class="badge b-m">Cancelled lesson</span>'+(l.note&&l.note!=='Cancelled'?'<span class="sub">'+esc(l.note)+'</span>':'')+'<button class="btn sm" onclick="tick(\''+s.id+'\',false)">Undo</button>';
       else chip=day<todayISO()?'<span class="badge b-m">Cancelled lesson</span>':'<button class="btn sm" title="This class will not take place" onclick="noClass(\''+s.id+'\')">Cancel lesson</button>';
     }
     return '<div class="trow"><input type="checkbox" id="c_'+s.id+'"'+(l&&billable(l)?' checked':'')+' onchange="tick(\''+s.id+'\',this.checked)" aria-label="Attended">'
@@ -1108,7 +1110,7 @@ function sitLabel(s){var y=String(s.sitYear||'').trim();if(s.syllabus==='Checkpo
 function bullets(s){var seen={};var b=subjects(s).filter(function(n){var k=n.toLowerCase();if(seen[k])return false;seen[k]=1;return true}).map(function(n){return '<i class="bul" title="'+esc(n)+'" style="--bc:'+subjColor(n)+'"></i>'}).join('');return b?'<span class="buls">'+b+'</span>':''}
 function namePill(s){return '<span class="pill" style="--pc:'+sylColor(s)+'">'+esc(s.name)+'</span>'}
 
-/* Cancelled lessons = lessons marked Cancelled or Absent (holidays, told in advance), plus scheduled days in the past (from the student's first rate date) with no lesson record. */
+/* Cancelled lessons = lessons marked Cancelled (holidays, told in advance), plus scheduled days in the past (from the student's first rate date) with no lesson record. */
 function missedFor(s,month){
   var t=todayISO(),out=[],last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();
   var ds=schedDays(s),rs=ratesOf(s.id);
@@ -1117,7 +1119,7 @@ function missedFor(s,month){
     if(!isActiveOn(s,iso)||iso>=t||iso<rs[0].effectiveFrom||ds.indexOf(dowOf(iso))<0)continue;
     if(!S.lessons.some(function(l){return l.studentId===s.id&&l.date===iso&&!l.extra}))out.push(iso);
   }
-  S.lessons.forEach(function(l){if(l.studentId===s.id&&String(l.date).indexOf(month)===0&&(l.status==='Absent'||l.status==='Absent – charged'||l.status==='Cancelled'))out.push(l.date)});
+  S.lessons.forEach(function(l){if(l.studentId===s.id&&String(l.date).indexOf(month)===0&&l.status==='Cancelled')out.push(l.date)});
   return out.sort();
 }
 function missedCount(month){return S.students.reduce(function(a,s){return a+missedFor(s,month).length},0)}
@@ -1383,13 +1385,26 @@ function nativeSync(){
 
 /* ===== boot ===== */
 ui.month=todayISO().slice(0,7);ui.day=ui.pd=todayISO();
+/* the app can stay open for days (especially on Android): when the date changes, move Dashboard / Attendance / Planner on to the new day and month */
+var _seenDay=todayISO();
+window.sdResume=function(){
+  var t=todayISO();if(t===_seenDay)return;
+  var o=_seenDay;_seenDay=t;
+  if(ui.month===o.slice(0,7))ui.month=t.slice(0,7);
+  if(ui.day===o)ui.day=t;
+  if(ui.pd===o)ui.pd=t;
+  if(typeof CFG!=='undefined'&&CFG){try{if(!$('drawer').classList.contains('show'))render()}catch(e){}}
+};
+setInterval(window.sdResume,30000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden)window.sdResume()});
+window.addEventListener('focus',window.sdResume);window.addEventListener('pageshow',window.sdResume);
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDrawer()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
 keepAlive();
 document.addEventListener('DOMContentLoaded',function(){
   var hsh=location.hash.slice(1);if(PAGES[hsh]&&hsh!=='connect')ui.page=hsh;
   if(!CFG){ui.page='connect';render();return}
-  var cached=null;try{cached=JSON.parse(localStorage.getItem('sd_data')||'null')}catch(e){}
+  var cached=null;try{cached=fixSt(JSON.parse(localStorage.getItem('sd_data')||'null'))}catch(e){}
   if(cached){S=cached;S.plans=S.plans||[];S.expenses=S.expenses||[];render();nativeSync()}
   try{pending=JSON.parse(localStorage.getItem('sd_q')||'[]')||[]}catch(e){pending=[]}
   (pending.length?flush():Promise.resolve()).then(function(){return reload()}).then(function(){if(!cached)render()}).catch(function(e){busy(false,true);if(!cached)$('view').innerHTML='<div class="empty">Could not load data ('+esc(e.message||'offline')+'). Check your connection and reload.</div>'});

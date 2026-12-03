@@ -153,7 +153,7 @@
     var yopt = '<option value="">Year…</option>' + Object.keys(yrs).sort().reverse().map(function (y) { return '<option value="' + y + '"' + (acc.from === y + '-01-01' && acc.to === y + '-12-31' ? ' selected' : '') + '>' + y + '</option>'; }).join('') + '<option value="all">All years</option>';
     var tabs = '<select id="accGrp" onchange="accSet(\'group\',this.value)" aria-label="Category" style="min-width:220px;font-weight:600">' + [['all', 'All categories']].concat(ORDER.map(function (g) { return [g, GROUPS[g].label]; })).map(function (t) { return '<option value="' + t[0] + '"' + (acc.group === t[0] ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select>';
     var catOpts = '<option value="">All tax categories</option>' + (acc.group === 'expense' || acc.group === 'all'
-      ? '<optgroup label="Tax-deductible">' + TAXCATS.filter(function (c) { return c.ded; }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup><optgroup label="Not deductible">' + TAXCATS.filter(function (c) { return !c.ded; }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup>' : '');
+      ? '<optgroup label="Tax-deductible">' + TAXCATS.filter(function (c) { return c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup><optgroup label="Not deductible">' + TAXCATS.filter(function (c) { return !c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup>' : '');
     var body = '';
     if (!list.length) body = '<div class="card empty">' + (all().length ? 'Nothing matches these filters.' : 'No entries yet. Press “Add entry” and attach the receipt and payment proof.') + '</div>';
     years.forEach(function (y) {
@@ -382,8 +382,8 @@
   function drawCat(cur, reason) {
     var g = GROUPS[draft.group], h = '';
     if (draft.group === 'expense') {
-      h = '<div><label>Tax category</label><select id="aC" onchange="accCatChange()"><option value="">Choose…</option><optgroup label="Tax-deductible">' + TAXCATS.filter(function (c) { return c.ded; }).map(function (c) { return '<option value="' + c.id + '"' + (c.label === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('')
-        + '</optgroup><optgroup label="Not deductible">' + TAXCATS.filter(function (c) { return !c.ded; }).map(function (c) { return '<option value="' + c.id + '"' + (c.label === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup></select><div id="aTreat" style="margin-top:6px"></div></div>'
+      h = '<div><label>Tax category</label><select id="aC" onchange="accCatChange()"><option value="">Choose…</option><optgroup label="Tax-deductible">' + TAXCATS.filter(function (c) { return c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option value="' + c.id + '"' + (c.label === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('')
+        + '</optgroup><optgroup label="Not deductible">' + TAXCATS.filter(function (c) { return !c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option value="' + c.id + '"' + (c.label === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup></select><div id="aTreat" style="margin-top:6px"></div></div>'
         + '<div><label>Why this category</label><input id="aR" value="' + esc(reason) + '" oninput="accReasonTouched()"></div>';
     } else if (g.taxCats) {
       h = '<div><label>Type</label><select id="aC">' + g.taxCats.map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div>';
@@ -683,7 +683,7 @@
         var inM = S.lessons.filter(function (l) { return l.studentId === s.id && String(l.date).indexOf(m) === 0; });
         var att = inM.filter(function (l) { return !l.extra && l.status === 'Present'; }).length, add = inM.filter(function (l) { return l.extra && l.status === 'Present'; });
         var can = missedFor(s, m), x = by[m][s.id], cn = {};
-        inM.forEach(function (l) { if (l.note && l.note !== 'Cancelled' && (l.status === 'Cancelled' || l.status === 'Absent')) cn[l.date] = l.note; });
+        inM.forEach(function (l) { if (l.note && l.note !== 'Cancelled' && l.status === 'Cancelled') cn[l.date] = l.note; });
         if (!att && !add.length && !can.length && !x) return;
         sum.a += att; sum.d += add.length; sum.c += can.length; sum.h += x ? x.hours : 0; sum.b += x ? x.amount : 0;
         if (x) Object.keys(x.byRate).forEach(function (r) { rates[+r] = 1; });
