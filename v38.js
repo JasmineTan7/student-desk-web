@@ -513,7 +513,7 @@
     list.forEach(function (x) {
       if (x.err) return;
       if (x.kind === 'replace' && x.reg) clsReplaced(sid, x.orig);
-      var l = { id: uid(), date: x.date, studentId: sid, hours: x.hours || 1, status: 'Present', note: x.kind === 'replace' ? 'Replacement class for ' + dm(x.orig || x.date) : 'Additional class', extra: 1, time: x.time };
+      var l = { id: uid(), date: x.date, studentId: sid, hours: x.hours || 1, status: 'Scheduled', note: x.kind === 'replace' ? 'Replacement class for ' + dm(x.orig || x.date) : 'Additional class', extra: 1, time: x.time };
       S.lessons.push(l); op('saveLesson', l);
       if (msg) { var k = 'x:' + l.id; ov[k] = Object.assign(ov[k] || {}, { n: msg }); }
     });
@@ -521,20 +521,21 @@
     var js = JSON.stringify(all); if (js !== ((S.settings || {}).alarmDefaults || '')) { S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); }
     stash(); render(); toast('Done. Open Planner to see the changes.');
   }
-  function askClasses(kind, cls, sid0, text) {
+  function askClasses(kind, cls, sid0, text, always) {
     var sid = sid0, act = (S.students || []).filter(function (s) { return typeof isActive !== 'function' || isActive(s); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     var list = sid ? planClasses(kind, cls, sid) : [], clash = list.some(function (x) { return x.clashes && x.clashes.length; }), bad = list.some(function (x) { return x.err; });
-    if (sid && !clash && !bad) { applyClasses(list, sid, text); return; }
+    if (sid && !clash && !bad && !always) { applyClasses(list, sid, text); return; }
     var sel = sid ? '<div class="sub" style="margin-bottom:8px">Student: <b>' + esc(stuOf(sid).name) + '</b></div>'
       : '<div style="margin-bottom:10px"><label>Which student is this message from?</label><select id="msS" onchange="window._msSid=this.value"><option value="">Choose…</option>' + act.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('') + '</select></div>';
     window._msSid = '';
-    var body = sel + (sid ? '<ul style="margin:0;padding-left:18px">' + describe(list, kind) + '</ul>' + (clash ? '<div class="hint">Nothing has been changed yet. Apply anyway, or cancel and change the class yourself.</div>' : '')
+    var body = sel + (sid ? '<ul style="margin:0;padding-left:18px">' + describe(list, kind) + '</ul>' + (clash ? '<div class="hint">Nothing has been changed yet. Apply anyway, or cancel and change the class yourself.</div>' : '<div class="hint">Nothing has been changed yet. Press Apply to make these changes. Attendance is still marked on the day of the class.</div>')
+        + (always && text ? '<div class="sub" style="margin-top:10px;border-left:3px solid var(--bd);padding-left:8px">Message: ' + esc(String(text).replace(/\s+/g, ' ').trim().slice(0, 200)) + '</div>' : '')
       : '<div class="hint">After you choose, you will see exactly what changes before anything is saved.</div>');
-    window.confirmBox(sid ? (clash ? 'Clash found' : 'Apply these changes?') : 'Student needed', body, sid ? (clash ? 'Apply anyway' : 'Apply') : 'Continue').then(function (ok) {
+    window.confirmBox(sid ? (clash ? 'Clash found' : (always ? 'Check these changes' : 'Apply these changes?')) : 'Student needed', body, sid ? (clash ? 'Apply anyway' : 'Apply') : 'Continue').then(function (ok) {
       if (!ok) return;
       if (sid) { if (!bad) applyClasses(list, sid, text); else toast('Fix the time first.', true); return; }
-      if (!window._msSid) { toast('Choose the student.', true); setTimeout(function () { askClasses(kind, cls, '', text); }, 150); return; }
-      askClasses(kind, cls, window._msSid, text);
+      if (!window._msSid) { toast('Choose the student.', true); setTimeout(function () { askClasses(kind, cls, '', text, always); }, 150); return; }
+      askClasses(kind, cls, window._msSid, text, always);
     });
   }
   /* ---- add a replacement or extra class by hand, any time before the day ---- */
@@ -581,7 +582,7 @@
       if (!sids.length) sids = nameHits(text);
       if ((kind === 'replace' || kind === 'add') && (x.classes || []).length) {
         var cls = x.classes.map(function (c) { return { orig: isD(c.orig_date) ? c.orig_date : '', date: isD(c.date) ? c.date : (isD(c.orig_date) ? c.orig_date : ''), start: hm(c.start), end: hm(c.end) }; }).filter(function (c) { return c.date; });
-        if (cls.length) { if (typeof go === 'function' && ui.page !== 'planner') go('planner'); askClasses(kind, cls, sids.length === 1 ? sids[0] : '', text); return; }
+        if (cls.length) { if (typeof go === 'function' && ui.page !== 'planner') go('planner'); askClasses(kind, cls, sids.length === 1 ? sids[0] : '', text, true); return; }
       }
       var from = isD(x.from) ? x.from : '', to = isD(x.to) ? x.to : from;
       if (!from) { if (local && !wordy) openHol(local); else toast('Could not find dates for a holiday, replacement or extra class in that message.', true); return; }

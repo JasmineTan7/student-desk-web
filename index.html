@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=79" defer></script>
-<script src="accounts.js?v=79" defer></script>
-<script src="layout.js?v=79" defer></script>
-<script src="planner2.js?v=79" defer></script>
-<script src="v38.js?v=79" defer></script>
-<script src="pay.js?v=79" defer></script>
+<script src="lib.js?v=81" defer></script>
+<script src="accounts.js?v=81" defer></script>
+<script src="layout.js?v=81" defer></script>
+<script src="planner2.js?v=81" defer></script>
+<script src="v38.js?v=81" defer></script>
+<script src="pay.js?v=81" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -139,6 +139,7 @@ a{color:var(--g)}
 .dbl{margin-top:4px;font:12px/1.4 -apple-system,Segoe UI,Roboto,sans-serif;color:var(--amb)}
 .fic{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border-radius:8px;border:1px solid var(--bd);background:var(--panel2);color:var(--tx)}
 .fic:hover{border-color:var(--mut)}
+.fic.lb{width:auto;padding:0 12px;gap:6px}.fic .fl{font-size:14px;font-weight:600}
 .fic.on{background:var(--teal);color:#fff;border-color:var(--teal)}
 .tb .fic select,.fic select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;padding:0;font-size:16px}
 .prow.canc .nm,.chip.canc{text-decoration:line-through;opacity:.55}
@@ -464,7 +465,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 79</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 81</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -483,13 +484,13 @@ input,select,textarea{background:#fff;border-radius:10px}
 /* ===== constants & helpers ===== */
 var TZ='Asia/Kuala_Lumpur';
 var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
-var STATUSES=['Present','Absent','Cancelled','Absent – charged'];
+var STATUSES=['Present','Absent','Cancelled','Absent – charged','Scheduled'];
 var BILLABLE=['Present','Absent – charged'];
 var S={students:[],rates:[],lessons:[],payments:[],expenses:[],plans:[],settings:{}};
 var ui={page:'dashboard',month:'',day:'',pv:'week',pd:'',pc:'',tab:'daily',combine:true,fStudent:'',fStatus:'',sf:'active'};
 /* every filter is the same icon button; the list opens when it is tapped (the select sits invisibly on top of the icon) */
 var FSVG='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 3v18M12 3v18M19 3v18"/><path d="M2 15h6M9 8h6M16 14h6"/></svg>';
-function fIcon(sel,on,tip){return '<span class="fic'+(on?' on':'')+'" title="'+tip+'">'+FSVG+sel+'</span>'}
+function fIcon(sel,on,tip,label){return '<span class="fic'+(on?' on':'')+(label?' lb':'')+'" title="'+tip+'">'+FSVG+(label?'<span class="fl">'+label+'</span>':'')+sel+'</span>'}
 var CRUMB={accounts:'Accounts',dashboard:'Dashboard',attendance:'Attendance',students:'Students',billing:'Billing',settings:'Settings',planner:'Planner',connect:'Connect'};
 
 function $(id){return document.getElementById(id)}
@@ -736,7 +737,7 @@ PAGES.dashboard=function(){
   +kp('<svg viewBox="0 0 40 40"><rect x="6" y="5" width="28" height="30" rx="5"/><path d="M12 13h8M12 19h5M12 25h5M26 17v8M22 21h8"/></svg>','#F4EBBE','#0F4C5C',MONTHS[+m.slice(5)-1]+' fees',rm(rev)+eyeBtn('eye-in only-m'),'')
   +kp('<svg viewBox="0 0 40 40"><rect x="5" y="7" width="30" height="28" rx="5"/><path d="M12 3v7M28 3v7M5 16h30M12 22h3M18 22h3M24 22h3M12 28h3M18 28h3"/></svg>','#F9D9C6','#E8622C','Billable hours',hr,'')
   +kp('<svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="15"/><path d="M13 20.5l5 5 9-10"/></svg>','#DAD7F5','#4F46C8','Cancelled lessons',missedCount(m),'')
-  +kp('<svg viewBox="0 0 40 40"><circle cx="14" cy="14" r="5"/><circle cx="27" cy="15" r="4"/><path d="M4 33c0-6 4-10 10-10s10 4 10 10M25 24c6 0 11 3 11 9"/></svg>','#F4EBBE','#0F4C5C','Extra classes',ml.filter(function(l){return l.extra}).length,'')
+  +kp('<svg viewBox="0 0 40 40"><circle cx="14" cy="14" r="5"/><circle cx="27" cy="15" r="4"/><path d="M4 33c0-6 4-10 10-10s10 4 10 10M25 24c6 0 11 3 11 9"/></svg>','#F4EBBE','#0F4C5C','Extra classes',ml.filter(function(l){return l.extra&&l.status==='Present'}).length,'')
   +kp('<svg viewBox="0 0 40 40"><circle cx="20" cy="13" r="7"/><path d="M7 35c0-8 6-12 13-12s13 4 13 12z"/></svg>','#F4EBBE','#E8622C','Active students',active,'')
   +'</div>'
   +(warn?'<div class="card g3" style="border-color:var(--amb)">'+warn+' active student(s) have no hourly rate. Open Students to add one.</div>':'')
@@ -817,7 +818,7 @@ function recordsView(){
       +'<td class="num mono">'+(r==null?'<span class="badge b-a">no rate</span>':rm(r))+'</td><td class="num mono">'+(bill&&r!=null?rm(r2(l.hours*r)):'–')+'</td><td>'+esc(l.note)+'</td>'
       +'<td class="num"><button class="btn sm" onclick="lessonForm(\''+l.id+'\')">Edit</button></td></tr>';
   }).join('');
-  return '<div class="head"><div class="tb">'+monthPick()+''+fIcon('<select onchange="ui.fStudent=this.value;render()" aria-label="Filter by student">'+opts+'</select>',!!ui.fStudent,'Filter by student')+fIcon('<select onchange="ui.fStatus=this.value;render()" aria-label="Filter by status">'+sopts+'</select>',!!ui.fStatus,'Filter by status')+'</div>'
+  return '<div class="head"><div class="tb">'+monthPick()+''+fIcon('<select onchange="ui.fStudent=this.value;render()" aria-label="Filter by student">'+opts+'</select>',!!ui.fStudent,'Filter by student','Students')+fIcon('<select onchange="ui.fStatus=this.value;render()" aria-label="Filter by status">'+sopts+'</select>',!!ui.fStatus,'Filter by status','Status')+'</div>'
     +'<span style="flex:1"></span><button class="btn pri" onclick="lessonForm()">+ Log lesson</button></div>'
     +(rows.length?'<div class="tw"><table><thead><tr><th>Date</th><th>Student</th><th class="num">Hours</th><th>Status</th><th class="num">Rate / hr</th><th class="num">Amount</th><th>Note</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
       :'<div class="card empty">No lessons for this selection. Log your first lesson to get started.</div>');
@@ -1054,7 +1055,8 @@ function dailyView(){
   }).join('');
   var ex=dl.filter(function(l){return !tickIds[l.id]});
   var exRows=ex.map(function(l){
-    return '<div class="trow"><span class="badge b-a">'+esc(l.note||'Extra')+'</span><span class="nm">'+esc(stName(l.studentId))+(billable(l)?'':'<span class="sub">'+esc(l.status)+'</span>')+'</span>'
+    var ok=billable(l),sch=l.status==='Scheduled';
+    return '<div class="trow">'+((ok||sch)?'<input type="checkbox"'+(ok?' checked':'')+' onchange="extraAttend(\''+l.id+'\',this.checked)" aria-label="Attended">':'')+'<span class="badge b-a">'+esc(l.note||'Extra')+'</span><span class="nm">'+esc(stName(l.studentId))+(ok||sch?'':'<span class="sub">'+esc(l.status)+'</span>')+'</span>'
       +'<input class="hrs" type="time" style="width:auto" value="'+esc(l.time||'')+'" onchange="extraTime(\''+l.id+'\',this.value)" aria-label="Start time">'
       +'<input class="hrs" type="number" step="0.25" min="0.25" inputmode="decimal" value="'+l.hours+'" onchange="extraHours(\''+l.id+'\',this.value)" aria-label="Hours"><span class="sub">h</span>'
       +'<button class="btn sm dng" onclick="delExtra(\''+l.id+'\')" aria-label="Remove">✕</button></div>';
@@ -1133,9 +1135,10 @@ function tickHours(sid,v){var hv=+v,l=dayLesson(sid);if(l&&hv>0){l.hours=hv;op('
 function addExtra(){
   var sid=$('xs').value;if(!sid)return;
   var st=S.students.find(function(x){return x.id===sid}),hv=+$('xh').value||+st.defaultHours||1;
-  var l={id:uid(),date:ui.day,studentId:sid,hours:hv,status:'Present',note:$('xk').value,extra:1,time:$('xt').value||''};
+  var l={id:uid(),date:ui.day,studentId:sid,hours:hv,status:ui.day>todayISO()?'Scheduled':'Present',note:$('xk').value,extra:1,time:$('xt').value||''};
   S.lessons.push(l);op('saveLesson',l);stash();render();
 }
+function extraAttend(id,on){var l=S.lessons.find(function(x){return x.id===id});if(!l)return;l.status=on?'Present':'Scheduled';op('saveLesson',l);stash();render()}
 function extraTime(id,v){var l=S.lessons.find(function(x){return x.id===id});if(l){l.time=v;op('saveLesson',l);stash()}}
 function extraHours(id,v){var l=S.lessons.find(function(x){return x.id===id}),hv=+v;if(l&&hv>0){l.hours=hv;op('saveLesson',l);stash()}render()}
 function delExtra(id){S.lessons=S.lessons.filter(function(x){return x.id!==id});op('deleteLesson',{id:id});stash();render()}
