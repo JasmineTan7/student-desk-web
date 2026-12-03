@@ -418,9 +418,10 @@
       draft.busy = k; drawSlots();
       var r = await readFileBytes(file), g = GROUPS[draft.group], slot = g.docs.filter(function (d) { return d.k === k; })[0];
       var b64 = L.bytesToB64(r.bytes);
-      if (S.claudeReady && !draft.readDone && (k === 'receipt' || k === 'statement') && r.mime === 'image/jpeg') {   // read it at the same time as it uploads, from a small copy
+      if (S.geminiReady && !draft.readDone && (k === 'receipt' || k === 'statement') && (r.mime === 'image/jpeg' || r.mime === 'application/pdf')) {   // read it at the same time as it uploads, from a small copy
         draft.readDone = true;
-        L.toJpeg(file, 1000, 0.7).then(function (sm) { readReceipt(L.bytesToB64(sm.bytes), 'image/jpeg'); }).catch(function () { readReceipt(b64, r.mime); });
+        if (r.mime === 'application/pdf') readReceipt(b64, r.mime);
+        else L.toJpeg(file, 1000, 0.7).then(function (sm) { readReceipt(L.bytesToB64(sm.bytes), 'image/jpeg'); }).catch(function () { readReceipt(b64, r.mime); });
       }
       var j = await post('uploadFile', { name: L.safeName(draft.group + '_' + k + '_' + (file.name || 'file').replace(/\.[^.]+$/, '')) + '.' + r.ext, mime: r.mime, kind: k, b64: b64 });
       var rec = j.result; rec.kind = k; cache[rec.id] = { bytes: r.bytes, mime: r.mime, name: rec.name };
@@ -571,22 +572,27 @@
     Promise.all(jobs).then(done, done);
   };
   PAGES.settings = function () {
-    return '<div class="card" style="max-width:640px;margin-bottom:12px;display:grid;gap:8px"><strong>App version</strong><div class="sub">This copy is version 39. If a change you were told about is missing, upload the latest <b>web</b> folder to Netlify, then press the button below.</div><div><button class="btn" onclick="refreshApp()">Refresh app</button></div></div>' + _s() + '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Receipt reader (optional)</strong>'
-      + '<div class="sub">Optional. A free AI service reads each receipt photo and fills in the date, item, shop, amount and tax category for you to check. Without one you type these in yourself. The key stays private inside your Apps Script. Each receipt photo you upload is sent to the service you pick. PDFs are not read.</div>'
-      + '<div>' + (S.claudeReady ? '<span class="badge b-g">Saved' + (S.llmModel ? ': ' + esc(S.llmModel) : '') + '</span>' : '<span class="badge b-m">Not set</span>') + '</div>'
-      + '<div><label>Service</label><select id="llmP" onchange="llmPreset()"><option value="gemini">Google Gemini (free tier)</option><option value="groq">Groq (free tier)</option><option value="custom">Other / my own free-LLM gateway</option></select></div>'
+    return '<div class="card" style="max-width:640px;margin-bottom:12px;display:grid;gap:8px"><strong>App version</strong><div class="sub">This copy is version 39. If a change you were told about is missing, upload the latest <b>web</b> folder to Netlify, then press the button below.</div><div><button class="btn" onclick="refreshApp()">Refresh app</button></div></div>' + _s() + '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Free AI (optional): Gemini</strong>'
+      + '<div class="sub">Gemini reads receipt photos and PDFs, and WhatsApp messages (holidays, replacement and extra classes). Photos and PDFs are only ever sent to Gemini. The key stays private inside your Apps Script.</div>'
+      + '<div>' + (S.geminiReady ? '<span class="badge b-g">Saved' + (S.llmModel ? ': ' + esc(S.llmModel) : '') + '</span>' : '<span class="badge b-m">Not set</span>') + '</div>'
       + '<div class="row2"><div><label>Service address (https://…)</label><input id="llmB" value="' + esc(S.llmBase || 'https://generativelanguage.googleapis.com/v1beta/openai') + '"></div><div><label>Model</label><input id="llmM" value="' + esc(S.llmModel || 'gemini-flash-latest') + '"></div></div>'
-      + '<div class="tb"><input type="password" id="ckey" placeholder="' + (S.claudeReady ? 'Key already saved. Leave empty to keep it' : 'Paste the free API key') + '" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" onclick="saveClaudeKey()">Save</button>' + (S.claudeReady ? '<button class="btn dng" onclick="saveClaudeKey(true)">Remove</button>' : '') + '</div>'
-      + '<div class="hint">Receipts and payment proofs are stored in the “Student Desk Evidence” folder in your Google Drive.</div></div>';
+      + '<div class="tb"><input type="password" id="ckey" placeholder="' + (S.geminiReady ? 'Key already saved. Leave empty to keep it' : 'Paste the Gemini API key') + '" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" onclick="saveClaudeKey(false,\'gemini\')">Save</button>' + (S.geminiReady ? '<button class="btn dng" onclick="saveClaudeKey(true,\'gemini\')">Remove</button>' : '') + '</div>'
+      + '<div class="hint">Receipts and payment proofs are stored in the “Student Desk Evidence” folder in your Google Drive.</div></div>'
+      + '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Free AI backup (optional): Groq, text only</strong>'
+      + '<div class="sub">Used only for WhatsApp messages, and only when Gemini fails or is busy. Groq never sees photos or PDFs.</div>'
+      + '<div>' + (S.groqReady ? '<span class="badge b-g">Saved' + (S.groqModel ? ': ' + esc(S.groqModel) : '') + '</span>' : '<span class="badge b-m">Not set</span>') + '</div>'
+      + '<div><label>Model</label><input id="grM" value="' + esc(S.groqModel || 'llama-3.3-70b-versatile') + '"></div>'
+      + '<div class="tb"><input type="password" id="grKey" placeholder="' + (S.groqReady ? 'Key already saved. Leave empty to keep it' : 'Paste the Groq API key') + '" autocomplete="off" style="flex:1;min-width:220px"><button class="btn" onclick="saveClaudeKey(false,\'groq\')">Save</button>' + (S.groqReady ? '<button class="btn dng" onclick="saveClaudeKey(true,\'groq\')">Remove</button>' : '') + '</div></div>';
   };
-  window.llmPreset = function () {
-    var v = $('llmP').value, P = { gemini: ['https://generativelanguage.googleapis.com/v1beta/openai', 'gemini-flash-latest'], groq: ['https://api.groq.com/openai/v1', 'meta-llama/llama-4-scout-17b-16e-instruct'], custom: ['', ''] };
-    $('llmB').value = P[v][0]; $('llmM').value = P[v][1];
-  };
-  window.saveClaudeKey = function (remove) {
-    var k = remove ? '' : ($('ckey').value || '').trim(), keep = !remove && !k && S.claudeReady; if (!remove && !k && !keep) { toast('Paste the key first.', true); return; }
-    var bs = ($('llmB') || {}).value, md = (($('llmM') || {}).value || '').trim();
-    busy(true); post('setLlm', { key: k, keep: keep, base: bs, model: md }).then(function (j) { busy(false); S.claudeReady = !!(j.result && j.result.ready); S.llmModel = S.claudeReady ? md : ''; S.llmBase = S.claudeReady ? bs : ''; stash(); toast(S.claudeReady ? 'Key saved' : 'Key removed'); render(); }, function (e) { busy(false, true); toast(e.message || String(e), true); });
+  window.saveClaudeKey = function (remove, slot) {
+    var gq = slot === 'groq', have = gq ? S.groqReady : S.geminiReady, kEl = $(gq ? 'grKey' : 'ckey');
+    var k = remove ? '' : ((kEl && kEl.value) || '').trim(), keep = !remove && !k && have; if (!remove && !k && !keep) { toast('Paste the key first.', true); return; }
+    var bs = gq ? '' : (($('llmB') || {}).value || ''), md = ((gq ? ($('grM') || {}).value : ($('llmM') || {}).value) || '').trim();
+    busy(true); post('setLlm', { slot: gq ? 'groq' : 'gemini', key: k, keep: keep, base: bs, model: md }).then(function (j) {
+      busy(false); var ok = !!(j.result && j.result.ready);
+      if (gq) { S.groqReady = ok; S.groqModel = ok ? md : ''; } else { S.geminiReady = ok; S.llmModel = ok ? md : ''; S.llmBase = ok ? bs : ''; }
+      S.claudeReady = !!(S.geminiReady || S.groqReady); stash(); toast(ok ? 'Saved' : 'Removed'); render();
+    }, function (e) { busy(false, true); toast(e.message || String(e), true); });
   };
 
   /* ---------- Monthly report (per student) ---------- */
