@@ -107,10 +107,10 @@
   };
   window.saveAlarmDefs = function () {
     var o = {}; Object.keys(window.ALARM_LBL).forEach(function (k) { o[k] = { on: $('adOn_' + k).checked, name: $('adNm_' + k).value.trim() || ALARM_DEF[k].name, theme: $('adTh_' + k) ? $('adTh_' + k).value : 'std' }; });
-    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; if (_o0._st) o._st = _o0._st; if (_o0._wk) o._wk = _o0._wk; if (_o0._pw) o._pw = _o0._pw; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
+    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; if (_o0._st) o._st = _o0._st; if (_o0._wk) o._wk = _o0._wk; if (_o0._pw) o._pw = _o0._pw; if (_o0._lc) o._lc = _o0._lc; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
     var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); toast('Default alarm settings saved'); render();
   };
-  window.resetAlarmDefs = function () { S.settings = S.settings || {}; var _k = {}; try { var _o1 = JSON.parse(S.settings.alarmDefaults || '{}') || {}; if (_o1._ov) _k._ov = _o1._ov; if (_o1._st) _k._st = _o1._st; if (_o1._wk) _k._wk = _o1._wk; if (_o1._pw) _k._pw = _o1._pw; } catch (e) {} var _js = Object.keys(_k).length ? JSON.stringify(_k) : ''; S.settings.alarmDefaults = _js; op('saveSettings', { alarmDefaults: _js }); stash(); toast('Defaults restored'); render(); };
+  window.resetAlarmDefs = function () { S.settings = S.settings || {}; var _k = {}; try { var _o1 = JSON.parse(S.settings.alarmDefaults || '{}') || {}; if (_o1._ov) _k._ov = _o1._ov; if (_o1._st) _k._st = _o1._st; if (_o1._wk) _k._wk = _o1._wk; if (_o1._pw) _k._pw = _o1._pw; if (_o1._lc) _k._lc = _o1._lc; } catch (e) {} var _js = Object.keys(_k).length ? JSON.stringify(_k) : ''; S.settings.alarmDefaults = _js; op('saveSettings', { alarmDefaults: _js }); stash(); toast('Defaults restored'); render(); };
 
   function ti() { try { return JSON.parse(AndroidAlarm.toneInfo()); } catch (e) { return null; } }
   function mmss(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
@@ -295,6 +295,10 @@
     var secs = []; if (p.kind !== 'extra') secs.push(['c', 'Commute alarm (time to leave)']); secs.push(['e', 'Class end alarm']);
     window._evKey = key;
     var html = '<div class="sub"><b>' + esc(p.title || 'Class') + '</b> · ' + dmy(p.date || '') + ' ' + esc(p.time || '') + (st.name ? ' · ' + esc(st.name) : '') + '</div><div class="hint">Only this one event uses what you choose here. Tick “follow default” to use the student’s setting or the default.</div>';
+    var rowI = function (lb, val) { return val ? '<div style="display:grid;grid-template-columns:78px 1fr;gap:8px;padding:3px 0"><span class="sub">' + lb + '</span><span style="word-break:break-word">' + val + '</span></div>' : ''; };
+    var addr = String(st.address || '').trim(), locn = String(st.location || '').trim(), nts = String(st.notes || '').trim();
+    var mapQ = encodeURIComponent(addr || locn);
+    if (locn || addr || nts) html += '<div class="card" style="margin-top:10px"><b>Class details</b>' + rowI('Location', esc(locn)) + rowI('Address', esc(addr) + (mapQ ? ' <a href="https://www.google.com/maps/search/?api=1&query=' + mapQ + '" target="_blank" rel="noopener">Open map</a>' : '')) + rowI('Notes', esc(nts).replace(/\n/g, '<br>')) + '</div>';
     secs.forEach(function (x) {
       var k = x[0], o = ov[k] || {}, dTh = k === 'c' ? ((D.commute || {}).theme || 'std') : ((D.end || {}).theme || 'std'), tid = 'ov:' + key + ':' + k, sg = o.song || null;
       html += '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>' + x[1] + '</b>'

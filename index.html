@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=61" defer></script>
-<script src="accounts.js?v=61" defer></script>
-<script src="layout.js?v=61" defer></script>
-<script src="planner2.js?v=61" defer></script>
-<script src="v38.js?v=61" defer></script>
-<script src="pay.js?v=61" defer></script>
+<script src="lib.js?v=65" defer></script>
+<script src="accounts.js?v=65" defer></script>
+<script src="layout.js?v=65" defer></script>
+<script src="planner2.js?v=65" defer></script>
+<script src="v38.js?v=65" defer></script>
+<script src="pay.js?v=65" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -457,7 +457,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 61</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 65</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -503,9 +503,15 @@ function stFlag(st){return st.active!==false&&String(st.active).toUpperCase()!==
 var _stC={s:null,o:{}};
 function stMap(){var s=(S.settings||{}).alarmDefaults||'';if(s!==_stC.s){_stC.s=s;try{_stC.o=(JSON.parse(s||'{}')||{})._st||{}}catch(e){_stC.o={}}}return _stC.o}
 function stFrom(st){return stMap()[st.id]||''}
-function stState(st){var f=stFrom(st),t=todayISO();if(f&&f<=t)return'active';if(f)return stFlag(st)?'upcoming':'archived';return stFlag(st)?'active':'archived'}
+/* short-term students: a last-class date (_lc) archives them after that day; 6 months later they are removed from the lists (their lessons, rates and bills stay) unless made long-term */
+var _lcC={s:null,o:{}};
+function lcMap(){var s=(S.settings||{}).alarmDefaults||'';if(s!==_lcC.s){_lcC.s=s;try{_lcC.o=(JSON.parse(s||'{}')||{})._lc||{}}catch(e){_lcC.o={}}}return _lcC.o}
+function stLast(st){return lcMap()[st.id]||''}
+function addMonthsISO(iso,n){var d=new Date(iso+'T12:00:00Z'),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+n);var last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return d.toISOString().slice(0,10)}
+function setLast(id,iso){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._lc=o._lc||{};if(iso)o._lc[id]=iso;else delete o._lc[id];if(!Object.keys(o._lc).length)delete o._lc;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
+function stState(st){var f=stFrom(st),t=todayISO(),lc=stLast(st);if(lc&&t>lc)return t>addMonthsISO(lc,6)?'removed':'archived';if(f&&f<=t)return'active';if(f)return stFlag(st)?'upcoming':'archived';return stFlag(st)?'active':'archived'}
 function isActive(st){return stState(st)==='active'}
-function isActiveOn(st,iso){var f=stFrom(st);return f?iso>=f:stFlag(st)}
+function isActiveOn(st,iso){var lc=stLast(st);if(lc&&iso>lc)return false;var f=stFrom(st);return f?iso>=f:stFlag(st)}
 function setStFrom(id,iso){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._st=o._st||{};if(iso)o._st[id]=iso;else delete o._st[id];if(!Object.keys(o._st).length)delete o._st;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
 /* some students pay weekly: the flag lives in the alarmDefaults setting (_pw: {studentId:1}), so the Google Sheet script needs no change */
 var _pwC={s:null,o:{}};
@@ -698,7 +704,7 @@ PAGES.dashboard=function(){
   var kp=function(ic,k,col,t,big,sub,cls){return '<div class="card kpi" style="--k:'+k+';--ic:'+col+'"><div class="ic">'+ic+'</div><div><h3>'+t+'</h3><div class="big">'+big+'</div>'+(sub?'<div class="sub '+(cls||'')+'">'+sub+'</div>':'')+'</div></div>'};
   return '<div class="dash" style="'+gapVars()+'"><div class="head" data-row="head" data-id="row:head"><h1>Welcome to</h1><label class="mp"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M12 14h2M8 18h2"/></svg><span>'+MONTHS[+m.slice(5)-1]+', '+m.slice(0,4)+' <span style="font-size:13px">&#9662;</span></span><input type="month" value="'+m+'" onclick="try{this.showPicker()}catch(e){}" onchange="ui.month=this.value||ui.month;render()" aria-label="Month"></label>'+eyeBtn('only-d')
   +'<div class="hbtn"><button class="btn dark" onclick="paySummary()"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>Payment Summary</button>'
-  +'<button class="btn" onclick="monthReport()">Monthly Report</button></div></div>'
+  +'<button class="btn" onclick="monthReport()">Attendance Report</button></div></div>'
   +'<div class="g2" data-row="alert" data-id="row:alert">'+alertCard()+reportBanner()+'</div>'
   +'<div class="kgrid g3" data-row="kpi" data-id="row:kpi">'
   +kp('<svg viewBox="0 0 40 40"><rect x="6" y="5" width="28" height="30" rx="5"/><path d="M12 13h8M12 19h5M12 25h5M26 17v8M22 21h8"/></svg>','#F4EBBE','#0F4C5C',MONTHS[+m.slice(5)-1]+' fees',rm(rev)+eyeBtn('eye-in only-m'),'')
@@ -817,13 +823,16 @@ function saveLesson(id){
 }
 function delLesson(id){confirmBox('Delete this lesson?','<div class="sub">This removes it from attendance and billing.</div>','Delete').then(function(ok){if(!ok)return;S.lessons=S.lessons.filter(function(x){return x.id!==id});op('deleteLesson',{id:id});stash();closeDrawer();toast('Lesson deleted');render()})}
 
-function stBadge(s){var f=stFrom(s),k=stState(s);
+function stBadge(s){var f=stFrom(s),k=stState(s),lc=stLast(s);
+  if(lc&&k==='archived')return '<span class="badge b-m">Finished</span> <span class="sub">last class '+dmy(lc)+'</span>';
+  if(lc&&k==='active')return '<span class="badge b-g">Active</span> <span class="sub">last class '+dmy(lc)+'</span>';
   if(k==='upcoming')return '<span class="badge b-a">Starts '+dmy(f)+'</span>';
   if(k==='archived')return '<span class="badge b-m">Archived</span>'+(f?' <span class="sub">resumes '+dmy(f)+'</span>':'');
   return '<span class="badge b-g">Active</span>'}
 PAGES.students=function(){
   var t=todayISO();
-  var body=S.students.map(function(s){
+  var shown=S.students.filter(function(s){return stState(s)!=='removed'});
+  var body=shown.map(function(s){
     var rs=ratesOf(s.id),cur=rateFor(s.id,t),since='';
     rs.forEach(function(r){if(r.effectiveFrom<=t)since=r.effectiveFrom});
     var fut=rs.filter(function(r){return r.effectiveFrom>t})[0];
@@ -833,7 +842,7 @@ PAGES.students=function(){
       +'<td class="num mono">'+r2(s.defaultHours)+'</td><td>'+stBadge(s)+'</td></tr>';
   }).join('');
   return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="summaryReport()">Income Summary</button><button class="btn" onclick="incomeFull()">Full Income Report (PDF)</button><button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
-   +(S.students.length?'<div class="tw"><table><thead><tr><th>Name</th><th>Bill to</th><th>Class days</th><th class="num">Rate / hr</th><th>Since</th><th>Upcoming change</th><th class="num">Default hrs</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table></div>'
+   +(shown.length?'<div class="tw"><table><thead><tr><th>Name</th><th>Bill to</th><th>Class days</th><th class="num">Rate / hr</th><th>Since</th><th>Upcoming change</th><th class="num">Default hrs</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table></div>'
    :'<div class="card empty">No students yet. Add one with a starting hourly rate.</div>');
 };
 
@@ -844,6 +853,7 @@ function studentForm(id){
    +'<div class="row2"><div><label>Default hours per lesson</label><input id="sHrs" type="number" step="0.25" min="0.25" value="'+s.defaultHours+'"></div>'
    +'<div><label>Status</label><select id="sAct" onchange="stDateHint()"><option value="1"'+(stState(s)==='archived'?'':' selected')+'>Active</option><option value="0"'+(stState(s)==='archived'?' selected':'')+'>Archived</option></select></div></div>'
    +'<div><label>Payment</label><select id="sPay"><option value="m"'+(isWeekly(s)?'':' selected')+'>Monthly</option><option value="w"'+(isWeekly(s)?' selected':'')+'>Weekly (a bill every week)</option></select></div>'
+   +'<div id="sLastBox"><label>Last class (DD/MM/YY, optional)</label><input id="sLast" placeholder="DD/MM/YY" inputmode="numeric" maxlength="8" value="'+(stLast(s)?dmy(stLast(s)):'')+'"><div class="hint">For short-term students. After this day the student is archived automatically, and 6 months later removed from the lists (past lessons and bills are kept). Clear the date to make the student long-term.</div></div>'
    +'<div><label id="sFromLb">Starts on (DD/MM/YY)</label><input id="sFrom" placeholder="DD/MM/YY" inputmode="numeric" maxlength="8" value="'+(stFrom(s)>todayISO()?dmy(stFrom(s)):'')+'"><div class="hint" id="sFromHint"></div></div>'
    +'<div><label>Weekly class days</label><div class="days">'+DOW7.map(function(d){return '<label class="chk day"><input type="checkbox" class="dayc" onchange="timesRefresh()" value="'+d+'"'+(schedDays(s).indexOf(d)>=0?' checked':'')+'> '+d+'</label>'}).join('')+'</div><div class="hint">The student appears on that day\'s attendance tick list.</div></div>'
    +'<div><label>Class start time (each day is blocked on the Planner for the lesson hours)</label><div id="sTimes" class="subcols" data-base="'+esc(s.times||'{}')+'"></div></div>'
@@ -872,7 +882,7 @@ function studentForm(id){
     (id?'<button class="btn dng" onclick="delStudent(\''+id+'\')">Delete</button><span style="flex:1"></span>':'')+'<button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="saveStudent(\''+(id||'')+'\')">Save student</button>');
   sylChange();subCols();timesRefresh();stDateHint();if(window.stAlDraw)stAlDraw(s,id);
 }
-function stDateHint(){var a=$('sAct').value==='1';$('sFromLb').textContent=a?'Starts on (DD/MM/YY, optional)':'Resumes on (DD/MM/YY, optional)';$('sFromHint').textContent=a?'Leave empty if the student starts now. With a date, the student shows as Upcoming and joins attendance, the planner and alarms on that day.':'Leave empty to keep the student archived. With a date (for example the next school year), the student becomes Active again on that day by itself.'}
+function stDateHint(){var a=$('sAct').value==='1';$('sLastBox').style.display=a?'':'none';$('sFromLb').textContent=a?'Starts on (DD/MM/YY, optional)':'Resumes on (DD/MM/YY, optional)';$('sFromHint').textContent=a?'Leave empty if the student starts now. With a date, the student shows as Upcoming and joins attendance, the planner and alarms on that day.':'Leave empty to keep the student archived. With a date (for example the next school year), the student becomes Active again on that day by itself.'}
 function timesRefresh(){
   var el=$('sTimes');if(!el)return;
   var cur={},base={};try{base=JSON.parse(el.dataset.base||'{}')||{}}catch(e){}
@@ -904,7 +914,8 @@ function saveStudent(id){
   var ix=S.students.findIndex(function(x){return x.id===nid});
   if(ix>=0)S.students[ix]=Object.assign({},S.students[ix],loc);else{S.students.push(loc);S.rates.push({studentId:nid,effectiveFrom:p.effectiveFrom,rate:+p.rate})}
   if(!id)p.newId=nid;
-  setStFrom(nid,fromIso);setWeekly(nid,$('sPay').value==='w');
+  var lastIso=(!p.active&&stLast({id:nid})&&stLast({id:nid})<todayISO())?stLast({id:nid}):'';if(p.active&&$('sLast').value.trim()){lastIso=parseDMY($('sLast').value);if(!lastIso){toast('Enter the last class date as DD/MM/YY, for example 20/12/26.',true);return}}
+  setStFrom(nid,fromIso);setLast(nid,lastIso);setWeekly(nid,$('sPay').value==='w');
   window._stId_new=null;stash();closeDrawer();toast('Student saved');render();
   op('saveStudent',p);   // sent in the background with the other changes
 

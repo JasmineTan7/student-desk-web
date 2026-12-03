@@ -646,12 +646,21 @@
       });
   };
   window.monthReport = function (m) { if (m) buildSummary(m, m, ''); else summaryReport(); };
+  var FULLD = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+  function endAt(t, hrs) { var m = /^(\d{1,2}):(\d{2})$/.exec(t || ''); if (!m) return ''; var e = Math.round(+m[1] * 60 + +m[2] + (+hrs || 1) * 60) % 1440; return ('0' + Math.floor(e / 60)).slice(-2) + ':' + ('0' + (e % 60)).slice(-2); }
+  /** "Every Monday 16:00 to 17:30; Every Wednesday & Friday 15:00 to 16:00" */
+  function weeklyText(s) {
+    var tm = {}; try { tm = JSON.parse(s.times || '{}') || {}; } catch (e) { }
+    var by = {}, order = [];
+    schedDays(s).forEach(function (d) { var t = tm[d] || '', k = t ? t + ' to ' + (endAt(t, s.defaultHours) || '?') : '(time not set)'; if (!by[k]) { by[k] = []; order.push(k); } by[k].push(FULLD[d] || d); });
+    return order.map(function (k) { return 'Every ' + by[k].join(' & ') + ' ' + k; }).join('; ') || '-';
+  }
   window.buildSummary = function (from, to, sid, cb) {
     var ms = monthsBetween(from, to), by = {};
     ms.forEach(function (m) { var o = {}; lines(m).forEach(function (x) { var q = o[x.st.id]; if (q) { q.hours = r2(q.hours + x.hours); q.amount = r2(q.amount + x.amount); q.count = (q.count || 0) + (x.count || 0); } else o[x.st.id] = Object.assign({}, x); }); by[m] = o; });
-    var single = ms.length === 1, rows = [], tot = { a: 0, d: 0, c: 0, n: 0, h: 0, b: 0 }, det = [], grids = [];
+    var sched = [], single = ms.length === 1, rows = [], tot = { a: 0, d: 0, c: 0, n: 0, h: 0, b: 0 }, det = [], grids = [];
     S.students.filter(function (s) { return !sid || s.id === sid; }).sort(function (a, b) { return a.name.localeCompare(b.name); }).forEach(function (s) {
-      var sum = { a: 0, d: 0, c: 0, n: 0, h: 0, b: 0 }, rates = {}, mrows = [], canD = [], addD = [], noD = [];
+      var sum = { a: 0, d: 0, c: 0, n: 0, h: 0, b: 0 }, rates = {}, mrows = [], canD = [], addD = [], noD = [], clsD = [];
       ms.forEach(function (m) {
         var inM = S.lessons.filter(function (l) { return l.studentId === s.id && String(l.date).indexOf(m) === 0; });
         var att = inM.filter(function (l) { return !l.extra && l.status === 'Present'; }).length, add = inM.filter(function (l) { return l.extra && l.status === 'Present'; });
@@ -659,6 +668,7 @@
         if (!att && !add.length && !can.length && !no.length && !x) return;
         sum.a += att; sum.d += add.length; sum.c += can.length; sum.n += no.length; sum.h += x ? x.hours : 0; sum.b += x ? x.amount : 0;
         if (x) Object.keys(x.byRate).forEach(function (r) { rates[+r] = 1; });
+        inM.filter(function (l) { return l.status === 'Present'; }).map(function (l) { return l.date; }).sort().forEach(function (d) { if (clsD.indexOf(dm(d)) < 0) clsD.push(dm(d)); });
         can.forEach(function (d) { canD.push(dm(d)); }); add.forEach(function (l) { addD.push(dm(l.date)); }); no.forEach(function (l) { noD.push(dm(l.date) + (l.note ? ' (' + l.note + ')' : '')); });
         mrows.push({ m: monthLabel(m), a: String(att), d: String(add.length), c: String(can.length), n: String(no.length), h: String(x ? r2(x.hours) : 0), b: rm(x ? x.amount : 0) });
       });
@@ -667,15 +677,17 @@
       var tag = s.syllabus ? ' (' + sylOf(s).s + (sitLabel(s) ? ' ' + sitLabel(s) : '') + ')' : '';
       var rr = Object.keys(rates).map(Number).sort(function (a, b) { return a - b; }).map(function (r) { return rm(r); }).join(' / ') || '-';
       rows.push({ s: s.name + tag, a: String(sum.a), d: String(sum.d), c: String(sum.c), n: String(sum.n), h: String(r2(sum.h)), r: rr, b: rm(sum.b) });
+      if (single) sched.push({ s: s.name, w: weeklyText(s), d: clsD.join(', ') || '-' });
       if (single) { if (canD.length || addD.length || noD.length) det.push({ s: s.name, c: canD.join(', ') || '-', d: addD.join(', ') || '-', n: noD.join(', ') || '-' }); }
       else grids.push({ name: s.name + tag, rows: mrows.concat([{ m: 'Total', a: String(sum.a), d: String(sum.d), c: String(sum.c), n: String(sum.n), h: String(r2(sum.h)), b: rm(sum.b), __type: 'total' }]) });
     });
     var label = single ? monthLabel(from) : (from.slice(5) === '01' && to.slice(5) === '12' && from.slice(0, 4) === to.slice(0, 4)) ? from.slice(0, 4) : monthLabel(from) + ' to ' + monthLabel(to);
     if (!rows.length) { if (cb) { cb(null, ''); return; } toast('There are no classes recorded for ' + label + '.', true); return; }
     rows.push({ s: 'Total', a: String(tot.a), d: String(tot.d), c: String(tot.c), n: String(tot.n), h: String(r2(tot.h)), r: '', b: rm(tot.b), __type: 'total' });
-    var kind = single ? 'Monthly Report' : (/^\d{4}$/.test(label) ? 'Yearly Report' : 'Summary Report');
+    var kind = single ? 'Attendance Report' : (/^\d{4}$/.test(label) ? 'Yearly Report' : 'Summary Report');
     var R = new L.Report({ title: kind + ': ' + label, subtitle: sid ? stName(sid) : 'Classes, rates and fees for each student', right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk ' + kind.toLowerCase() });
     R.table([{ key: 's', label: 'Student', w: 3.2 }, { key: 'a', label: 'Attended', w: 1.1, align: 'right' }, { key: 'd', label: 'Added', w: 0.95, align: 'right' }, { key: 'c', label: 'Cancelled', w: 1.2, align: 'right' }, { key: 'n', label: 'No class', w: 1.1, align: 'right' }, { key: 'h', label: 'Hours', w: 0.95, align: 'right' }, { key: 'r', label: 'Rate / hour', w: 1.6, align: 'right' }, { key: 'b', label: 'Total billed', w: 1.6, align: 'right' }], rows, { size: 9 });
+    if (single && sched.length) { R.heading('Weekly classes and class dates (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.5 }, { key: 'w', label: 'Weekly classes', w: 2.6 }, { key: 'd', label: 'Dates of classes', w: 3.6 }], sched, { size: 9 }); }
     if (single && det.length) { R.heading('Dates (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.6 }, { key: 'c', label: 'Cancelled at the last minute', w: 2.4 }, { key: 'd', label: 'Added / replacement', w: 2.2 }, { key: 'n', label: 'No class (told in advance)', w: 2.4 }], det, { size: 9 }); }
     grids.forEach(function (g) {
       R.heading(g.name, { size: 12 });
