@@ -133,7 +133,6 @@
       var a0 = allDay ? 0 : t2m(o.time), a1 = allDay ? 1440 : t2m(endTimeOf(o));
       var cls = classesOn(d), cand = [];
       cls.forEach(function (c) { if (!c.holiday) cand.push(c); });
-      commutesFor(cls).forEach(function (c) { cand.push(c); });
       extrasOn(d).forEach(function (c) { if (c.sm >= 0) cand.push(c); });
       (S.plans || []).forEach(function (p) {
         if (p.id === o.id || p.category !== 'work' || p.date !== d) return;
@@ -145,7 +144,7 @@
   };
   function clashHtml(list) {
     var rows = list.slice(0, 14).map(function (c) {
-      return '<li><b>' + esc(c.title) + '</b><br><span class="sub">' + (c.kind === 'commute' ? 'Commute' : c.kind === 'work' ? 'Work event' : c.kind === 'extra' ? 'Extra class' : 'Class') + ' · ' + esc(fullDay(c.date)) + ' · ' + c.time + '–' + c.endTime + '</span></li>';
+      return '<li><b>' + esc(c.title) + '</b><br><span class="sub">' + (c.kind === 'work' ? 'Work event' : c.kind === 'extra' ? 'Extra class' : 'Class') + ' · ' + esc(fullDay(c.date)) + ' · ' + c.time + '–' + c.endTime + '</span></li>';
     }).join('');
     return '<div style="margin-bottom:8px">This event clashes with ' + list.length + ' Work item' + (list.length === 1 ? '' : 's') + ':</div><ul style="margin:0;padding-left:18px;display:grid;gap:8px">' + rows + '</ul>'
       + (list.length > 14 ? '<div class="sub" style="margin-top:6px">…and ' + (list.length - 14) + ' more</div>' : '');
