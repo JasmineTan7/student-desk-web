@@ -109,7 +109,7 @@
     return (S.lessons || []).filter(function (l) { return l.extra && l.date === iso && billable(l) && stu(l.studentId); }).map(function (l) {
       var s = stu(l.studentId), st = l.time ? t2m(l.time) : -1, en = st >= 0 ? st + Math.round((+l.hours || 1) * 60) : -1;
       return { id: 'x:' + l.id, virtual: 1, kind: 'extra', sid: s.id, date: iso, time: l.time || '', endTime: st >= 0 ? m2t(en) : '', sm: st, em: en,
-        title: (l.note || 'Extra class') + ': ' + classLabel(s), category: 'extra', lid: l.id, open: "ui.day='" + iso + "';go('attendance')" };
+        title: /^(Replacement class for|Additional class)/.test(l.note || '') ? l.note : (l.note || 'Extra class') + ': ' + classLabel(s), who: s.name, category: 'extra', lid: l.id, open: "ui.day='" + iso + "';go('attendance')" };
     }).filter(function (c) { return !(hdSet()[c.id] || pholHit(iso, c.sm, c.em)); });
   };
 
@@ -301,7 +301,7 @@
     var open = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
     var tm = isHol(p.category) ? '<span class="mono">' + holText(p, p._on || p.date) + '</span>' : (p.category === 'extra' && !p.time) ? '<span class="mono">No time</span>' : '<span class="mono">' + esc(p.time) + (p.endTime ? '–' + esc(p.endTime) : '') + '</span>';
     var evn = p.virtual && p.kind !== 'commute' && typeof evOv === 'function' ? evOv(p.id, 'n') : '';
-    var sub = p.cancelled ? '<span class="sub">Class cancelled</span>' : p.virtual ? (typeof evn === 'string' && evn ? '<span class="sub">' + esc(evn) + '</span>' : '') : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
+    var sub = p.cancelled ? '<span class="sub">Class cancelled</span>' : p.virtual ? ((p.who || (typeof evn === 'string' && evn)) ? '<span class="sub">' + esc([p.who, typeof evn === 'string' ? evn : ''].filter(Boolean).join(' · ')) + '</span>' : '') : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
     var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(function (i) { return (stu(i) || {}).name; }).join(', ') + '</span>' : '';
     return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm">' + esc(p.title || CATS[p.category]) + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
   }
