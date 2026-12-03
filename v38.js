@@ -471,7 +471,6 @@
       toast(r.sids.length ? 'Check the student and dates, then press Save.' : (r.maybe.length ? 'Several students are called ' + r.maybe.join(' / ') + '. Tick the right one, then Save.' : 'Tick the student this message is from, then press Save.'), false);
     }, 120);
   }
-  /* any style of message: the saved free AI service reads it (when set up); otherwise the built-in reader looks for the dates */
   /* ---- replacement and extra classes from a message ---- */
   function hm(t) { var m = /^(\d{1,2}):(\d{2})$/.exec(String(t || '').trim()); return m && +m[1] < 24 && +m[2] < 60 ? ('0' + m[1]).slice(-2) + ':' + m[2] : ''; }
   function nameHits(text) {
@@ -538,6 +537,34 @@
       askClasses(kind, cls, window._msSid, text);
     });
   }
+  /* ---- add a replacement or extra class by hand, any time before the day ---- */
+  window.classForm = function (date) {
+    var act = (S.students || []).filter(function (x) { return typeof isActive !== 'function' || isActive(x); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    if (!act.length) { toast('Add a student first.', true); return; }
+    var d0 = date || (window.ui && ui.pd) || todayISO();
+    openDrawer('Add a replacement or extra class',
+      '<div><label>Type</label><select id="cfK" onchange="cfType()"><option value="add">Additional (extra) class</option><option value="replace">Replacement class</option></select></div>'
+      + '<div><label>Student</label><select id="cfS" onchange="cfAuto()"><option value="">Choose…</option>' + act.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div>'
+      + '<div class="row2"><div><label>Class date</label><input type="date" id="cfD" value="' + d0 + '" onchange="cfAuto()"></div><div id="cfOBox" style="display:none"><label>Replaces the class on</label><input type="date" id="cfO" value="' + d0 + '"></div></div>'
+      + '<div class="row2"><div><label>Start time</label><input type="time" id="cfT" onchange="cfAuto(1)"></div><div><label>End time</label><input type="time" id="cfE"></div></div>'
+      + '<div class="hint" id="cfH">The class is added to the planner and Attendance. If it overlaps something, you are told before anything changes.</div>',
+      '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="cfSave()">Add</button>');
+  };
+  window.cfType = function () { var r = $('cfK').value === 'replace'; $('cfOBox').style.display = r ? '' : 'none'; $('cfH').textContent = r ? 'The regular class on the “Replaces” date is removed from the planner, and this class is added. If only the time changes, use the same date for both.' : 'The class is added to the planner and Attendance. If it overlaps something, you are told before anything changes.'; };
+  window.cfAuto = function (fromTime) {
+    var s0 = stuOf($('cfS').value); if (!s0) return;
+    if (!fromTime && !$('cfT').value) { var tm = (window.studentTimes ? studentTimes(s0) : {})[dowOf($('cfD').value || todayISO())]; if (tm) $('cfT').value = tm; }
+    var st = $('cfT').value; if (st) { var m = t2m(st) + Math.round((+s0.defaultHours || 1) * 60); $('cfE').value = m2t(Math.min(m, 1439)); }
+  };
+  window.cfSave = function () {
+    var kind = $('cfK').value, sid = $('cfS').value, d = $('cfD').value, st = $('cfT').value, en = $('cfE').value, o = kind === 'replace' ? ($('cfO').value || d) : '';
+    if (!sid) { toast('Choose the student.', true); return; }
+    if (!d || !st || !en) { toast('Add the date, start time and end time.', true); return; }
+    if (t2m(en) <= t2m(st)) { toast('The end time must be after the start time.', true); return; }
+    closeDrawer();
+    setTimeout(function () { askClasses(kind, [{ orig: o, date: d, start: st, end: en }], sid, ''); }, 60);
+  };
+
   /* any style of message: the saved free AI service reads it (when set up); otherwise the built-in reader looks for absence dates */
   window.shareHoliday = function (text) {
     var local = parseHol(text), names = (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) !== 'removed'; }).map(function (s) { return s.name; });
@@ -562,7 +589,7 @@
       var maybe = [];
       if (!sids.length && local) { sids = local.sids; maybe = local.maybe; }
       openHol({ from: from, to: to, fromT: hm(x.from_time), toT: hm(x.to_time), sids: sids, maybe: maybe, text: (x.summary || String(text)).replace(/\s+/g, ' ').trim() });
-    }, function (e) { if (local && !wordy) openHol(local); else toast(e && e.net ? 'Could not reach the server (offline, or it took too long). Try again.' : 'Could not read the message: ' + String((e && e.message) || 'unknown error').slice(0, 160), true); });
+    }, function (e) { if (local && !wordy) openHol(local); else toast(e && e.net ? 'Could not reach the server (offline, or it took too long). Try again.' : 'Could not read the message: ' + String((e && e.message) || 'unknown error').slice(0, 500), true); });
   };
   /* the Android app hands over text shared to Student Desk; wait until the data has loaded */
   window.sdShare = function (text) {
