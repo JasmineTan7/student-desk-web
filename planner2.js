@@ -83,10 +83,10 @@
       if (!ls) ls = (S.lessons || []).filter(function (l) { return l.date === iso && !l.extra; });
       var les = ls.filter(function (l) { return l.studentId === s.id; })[0];
       var rpl = !!les && les.status === 'Cancelled' && les.note === 'Replaced';   // swapped for a replacement class: not shown
-      var hid = rpl || onStudentHoliday(s.id, iso, st, en) || (!raw && (pholHit(iso, st, en) || hdSet()['v:' + s.id + ':' + iso]));
-      var canc = !hid && !!les && les.status === 'Cancelled' && HOLN.indexOf(les.note) < 0;
+      var hid = onStudentHoliday(s.id, iso, st, en) || (!raw && (pholHit(iso, st, en) || hdSet()['v:' + s.id + ':' + iso]));
+      var canc = !hid && !!les && les.status === 'Cancelled' && HOLN.indexOf(les.note) < 0 || (!hid && rpl);   // a replaced class stays on its day, struck through
       out.push({ id: 'v:' + s.id + ':' + iso, virtual: 1, kind: 'class', sid: s.id, date: iso, time: m2t(st), endTime: m2t(en), em: en, sm: st,
-        title: classLabel(s), category: 'work', holiday: hid || canc, hidden: hid, cancelled: canc, commute: +s.commute || 0 });
+        title: classLabel(s), category: 'work', holiday: hid || canc, hidden: hid, cancelled: canc, replaced: rpl && !hid, commute: +s.commute || 0 });
     });
     out.sort(function (a, b) { return a.sm - b.sm; });
     return out;
@@ -150,6 +150,11 @@
     cls.forEach(function (c) { if (!c.hidden) list.push(c); });
     commutesFor(cls).forEach(function (c) { list.push(c); });
     extrasOn(iso).forEach(function (c) { list.push(c); });
+    /* a replacement or extra class that was cancelled stays on its day, struck through */
+    (S.lessons || []).filter(function (l) { return l.extra && l.date === iso && l.status === 'Cancelled' && stu(l.studentId); }).forEach(function (l) {
+      var s = stu(l.studentId), st = l.time ? t2m(l.time) : -1, en = st >= 0 ? st + Math.round((+l.hours || 1) * 60) : -1;
+      list.push({ id: 'xc:' + l.id, virtual: 0, kind: 'extra', sid: s.id, date: iso, time: l.time || '', endTime: st >= 0 ? m2t(en) : '', sm: st, em: en, title: /^(Replacement class for|Additional class)/.test(l.note || '') ? l.note : 'Extra class: ' + classLabel(s), who: s.name, category: 'extra', cancelled: 1, holiday: 1, open: "ui.day='" + iso + "';go('attendance')" });
+    });
     var wk = wakeEvent(iso); if (wk) list.push(wk);
     var f = ui.pc;
     if (f === 'work') list = list.filter(function (p) { return p.category === 'work' || p.category === 'commute' || p.category === 'extra'; });
@@ -301,7 +306,7 @@
     var open = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
     var tm = isHol(p.category) ? '<span class="mono">' + holText(p, p._on || p.date) + '</span>' : (p.category === 'extra' && !p.time) ? '<span class="mono">No time</span>' : '<span class="mono">' + esc(p.time) + (p.endTime ? '–' + esc(p.endTime) : '') + '</span>';
     var evn = p.virtual && p.kind !== 'commute' && typeof evOv === 'function' ? evOv(p.id, 'n') : '';
-    var sub = p.cancelled ? '<span class="sub">Class cancelled</span>' : p.virtual ? ((p.who || (typeof evn === 'string' && evn)) ? '<span class="sub">' + esc([p.who, typeof evn === 'string' ? evn : ''].filter(Boolean).join(' · ')) + '</span>' : '') : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
+    var sub = p.cancelled ? '<span class="sub">' + (p.replaced ? 'Class replaced' : 'Class cancelled') + '</span>' : p.virtual ? ((p.who || (typeof evn === 'string' && evn)) ? '<span class="sub">' + esc([p.who, typeof evn === 'string' ? evn : ''].filter(Boolean).join(' · ')) + '</span>' : '') : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
     var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(function (i) { return (stu(i) || {}).name; }).join(', ') + '</span>' : '';
     return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm">' + esc(p.title || CATS[p.category]) + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
   }

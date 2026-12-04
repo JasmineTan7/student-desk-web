@@ -327,7 +327,8 @@
     window._evKey = key; window._evCls = p.kind === 'class' ? { sid: sid, date: p.date } : null;
     var html = '<div class="sub"><b>' + esc(p.title || 'Class') + '</b> · ' + dmy(p.date || '') + ' ' + esc(p.time || '') + (st.name ? ' · ' + esc(st.name) : '') + '</div><div class="hint">Only this one event uses what you choose here. Tick “follow default” to use the student’s setting or the default.</div>';
     var cxBtn = '';
-    if (p.kind === 'class') cxBtn = p.cancelled ? '<button class="btn" onclick="clsCancel(\'' + sid + '\',\'' + p.date + '\',false)">Restore this class</button>' : '<button class="btn dng" onclick="clsCancel(\'' + sid + '\',\'' + p.date + '\',true)">Class cancelled</button>';
+    if (p.kind === 'class' && p.replaced) cxBtn = '';
+    else if (p.kind === 'class') cxBtn = p.cancelled ? '<button class="btn" onclick="clsCancel(\'' + sid + '\',\'' + p.date + '\',false)">Restore this class</button>' : '<button class="btn dng" onclick="clsCancel(\'' + sid + '\',\'' + p.date + '\',true)">Class cancelled</button>';
     else if (p.kind === 'extra' && p.lid) cxBtn = '<button class="btn dng" onclick="extraCancel(\'' + p.lid + '\')">Class cancelled</button>';
     if (cxBtn) html += '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>' + (p.cancelled ? 'This class is cancelled' : 'Cancel this class') + '</b><div class="hint">' + (p.cancelled ? 'It does not ring and counts as a cancelled lesson in Attendance and the reports.' : 'Marks this one class as a cancelled lesson in Attendance and stops its alarms. You can restore it here.') + '</div><div>' + cxBtn + '</div></div>';
     var curNote = typeof ov.n === 'string' ? ov.n : '';
@@ -557,10 +558,11 @@
     var js = JSON.stringify(all); if (js !== ((S.settings || {}).alarmDefaults || '')) { S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); }
     stash(); render(); toast('Done. Open Planner to see the changes.');
   }
-  function askClasses(kind, cls, sid0, text, always) {
+  function askClasses(kind, cls, sid0, text, always, done) {
+    done = done || function () {};
     var sid = sid0, act = (S.students || []).filter(function (s) { return typeof isActive !== 'function' || isActive(s); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     var list = sid ? planClasses(kind, cls, sid) : [], clash = list.some(function (x) { return x.clashes && x.clashes.length; }), bad = list.some(function (x) { return x.err; });
-    if (sid && !clash && !bad && !always) { applyClasses(list, sid, text); return; }
+    if (sid && !clash && !bad && !always) { applyClasses(list, sid, text); done(); return; }
     var sel = sid ? '<div class="sub" style="margin-bottom:8px">Student: <b>' + esc(stuOf(sid).name) + '</b></div>'
       : '<div style="margin-bottom:10px"><label>Which student is this message from?</label><select id="msS" onchange="window._msSid=this.value"><option value="">Choose…</option>' + act.map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('') + '</select></div>';
     window._msSid = '';
@@ -568,24 +570,35 @@
         + (always && text ? '<div class="sub" style="margin-top:10px;border-left:3px solid var(--bd);padding-left:8px">Message: ' + esc(String(text).replace(/\s+/g, ' ').trim().slice(0, 200)) + '</div>' : '')
       : '<div class="hint">After you choose, you will see exactly what changes before anything is saved.</div>');
     window.confirmBox(sid ? (clash ? 'Clash found' : (always ? 'Check these changes' : 'Apply these changes?')) : 'Student needed', body, sid ? (clash ? 'Apply anyway' : 'Apply') : 'Continue').then(function (ok) {
-      if (!ok) return;
-      if (sid) { if (!bad) applyClasses(list, sid, text); else toast('Fix the time first.', true); return; }
-      if (!window._msSid) { toast('Choose the student.', true); setTimeout(function () { askClasses(kind, cls, '', text, always); }, 150); return; }
-      askClasses(kind, cls, window._msSid, text, always);
+      if (!ok) { done(); return; }
+      if (sid) { if (!bad) applyClasses(list, sid, text); else toast('Fix the time first.', true); done(); return; }
+      if (!window._msSid) { toast('Choose the student.', true); setTimeout(function () { askClasses(kind, cls, '', text, always, done); }, 150); return; }
+      askClasses(kind, cls, window._msSid, text, always, done);
     });
   }
   /* ---- add a replacement or extra class by hand, any time before the day ---- */
-  window.classForm = function (date) {
+  window.classForm = function (date, preset) {
+    if (!preset) window._cfQ = null;   // opened by hand: no message in progress
+    preset = preset || {};
     var act = (S.students || []).filter(function (x) { return typeof isActive !== 'function' || isActive(x); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     if (!act.length) { toast('Add a student first.', true); return; }
     var d0 = date || (window.ui && ui.pd) || todayISO();
-    openDrawer('Add a replacement or extra class',
+    var q = window._cfQ, ttl = 'Add a replacement or extra class' + (q && q.items.length > 1 ? ' (' + (q.i + 1) + ' of ' + q.items.length + ')' : '');
+    openDrawer(ttl,
       '<div><label>Type</label><select id="cfK" onchange="cfType()"><option value="add">Additional (extra) class</option><option value="replace">Replacement class</option></select></div>'
       + '<div><label>Student</label><select id="cfS" onchange="cfAuto()"><option value="">Choose…</option>' + act.map(function (x) { return '<option value="' + x.id + '">' + esc(x.name) + '</option>'; }).join('') + '</select></div>'
       + '<div class="row2"><div><label>Class date</label><input type="date" id="cfD" value="' + d0 + '" onchange="cfAuto()"></div><div id="cfOBox" style="display:none"><label>Replaces the class on</label><input type="date" id="cfO" value="' + d0 + '"></div></div>'
       + '<div class="row2"><div><label>Start time</label><input type="time" id="cfT" onchange="cfAuto(1)"></div><div><label>End time</label><input type="time" id="cfE"></div></div>'
+      + '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>Note</b><textarea id="cfN" style="min-height:80px" maxlength="200" placeholder="Anything to remember for this class (for example the message)"></textarea></div>'
       + '<div class="hint" id="cfH">The class is added to the planner and Attendance. If it overlaps something, you are told before anything changes.</div>',
-      '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="cfSave()">Add</button>');
+      '<span style="flex:1"></span><button class="btn" onclick="cfCancel()">' + (q && q.items.length > 1 ? 'Skip' : 'Cancel') + '</button><button class="btn pri" onclick="cfSave()">Add</button>');
+    if (preset.kind) { $('cfK').value = preset.kind; cfType(); }
+    if (preset.sid) $('cfS').value = preset.sid;
+    if (preset.orig) $('cfO').value = preset.orig;
+    if (preset.start) $('cfT').value = preset.start;
+    if (preset.end) $('cfE').value = preset.end;
+    if (preset.sid && !preset.start) cfAuto();
+    if (preset.note) $('cfN').value = preset.note;
   };
   window.cfType = function () { var r = $('cfK').value === 'replace'; $('cfOBox').style.display = r ? '' : 'none'; $('cfH').textContent = r ? 'The regular class on the “Replaces” date is removed from the planner, and this class is added. If only the time changes, use the same date for both.' : 'The class is added to the planner and Attendance. If it overlaps something, you are told before anything changes.'; };
   window.cfAuto = function (fromTime) {
@@ -598,9 +611,23 @@
     if (!sid) { toast('Choose the student.', true); return; }
     if (!d || !st || !en) { toast('Add the date, start time and end time.', true); return; }
     if (t2m(en) <= t2m(st)) { toast('The end time must be after the start time.', true); return; }
+    var note = ($('cfN').value || '').trim().slice(0, 200);
     closeDrawer();
-    setTimeout(function () { askClasses(kind, [{ orig: o, date: d, start: st, end: en }], sid, ''); }, 60);
+    setTimeout(function () { askClasses(kind, [{ orig: o, date: d, start: st, end: en }], sid, note, false, cfNext); }, 60);
   };
+  /* a message with several classes: they open one after another in the same form */
+  function cfNext() { if (window._cfQ) { window._cfQ.i++; setTimeout(openNextCf, 200); } }
+  window.cfCancel = function () { closeDrawer(); cfNext(); };
+  function openNextCf() {
+    var q = window._cfQ; if (!q) return;
+    if (q.i >= q.items.length) { window._cfQ = null; return; }
+    var c = q.items[q.i];
+    window.classForm(c.date, { kind: q.kind, sid: q.sid, orig: c.orig, start: c.start, end: c.end, note: q.note });
+  }
+  function classFlow(kind, cls, sid, text) {
+    window._cfQ = { kind: kind, items: cls, i: 0, sid: sid || '', note: String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200) };
+    openNextCf();
+  }
 
   /* any style of message: the saved free AI service reads it (when set up); otherwise the built-in reader looks for absence dates */
   /* ---- messages are saved on this device first, so nothing is lost when the connection is slow or down ---- */
@@ -622,7 +649,7 @@
     if (!sids.length) sids = nameHits(text);
     if ((kind === 'replace' || kind === 'add') && (x.classes || []).length) {
       var cls = x.classes.map(function (c) { return { orig: isD(c.orig_date) ? c.orig_date : '', date: isD(c.date) ? c.date : (isD(c.orig_date) ? c.orig_date : ''), start: hm(c.start), end: hm(c.end) }; }).filter(function (c) { return c.date; });
-      if (cls.length) { if (typeof go === 'function' && ui.page !== 'planner') go('planner'); askClasses(kind, cls, sids.length === 1 ? sids[0] : '', text, true); return; }
+      if (cls.length) { if (typeof go === 'function' && ui.page !== 'planner') go('planner'); classFlow(kind, cls, sids.length === 1 ? sids[0] : '', text); return; }
     }
     var from = isD(x.from) ? x.from : '', to = isD(x.to) ? x.to : from;
     if (!from) { if (local && !wordy) openHol(local); else toast('Could not find dates for a holiday, replacement or extra class in that message.', true); return; }
