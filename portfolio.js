@@ -278,33 +278,37 @@
   + '.pfbody{background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:26px 16px 14px;box-shadow:0 1px 6px rgba(15,76,92,.06)}.pfsec:not([open])>summary{margin-bottom:0}'
   + '.pfrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.pfrow .pfsec{margin:0 0 14px}'
   + '.pfnf{font-size:11.5px;color:var(--mut);background:var(--panel2);border-radius:999px;padding:2px 10px;margin-top:14px}'
+  + '.pftop{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start;justify-content:space-between}.pfbtns{display:flex;gap:8px;flex-wrap:wrap}.pfnamesel{field-sizing:content;font-size:24px;font-weight:700;color:var(--teal);border:0;background:transparent;padding:0;max-width:100%;cursor:pointer;font-family:inherit}.pfsched{margin:8px 0 2px;font-size:14px}.pft small{display:block;font-size:11.5px}'
   + '.pfbig{font-size:30px;font-weight:700;color:var(--teal);line-height:1.1}'
   + '.pfbars{display:flex;gap:5px;align-items:flex-end;height:64px;flex:1 1 160px;min-width:140px}.pfbar{flex:0 1 34px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center;font-size:9px;color:var(--mut)}.pfbar i{display:block;width:100%;max-width:26px;background:#2E9D5B;border-radius:3px 3px 0 0}'
   + '#pfroot .btn.pri{background:var(--teal);border-color:var(--teal)}';
   document.head.appendChild(st);
   /* ---- the page ---- */
-  function hero(sid, P, st) {
-    P.goals = P.goals || {};
-    var t = todayISO(), ls = lessonsOf(sid).filter(function (l) { return l.date <= t && (l.status === 'Present' || l.status === 'Cancelled'); }), pr = ls.filter(function (l) { return l.status === 'Present'; }).length;
+  function hero(sid, P, st, list) {
+    var t = todayISO(), p = P.profile, g = P.goals || {};
+    var past = lessonsOf(sid).filter(function (l) { return l.date <= t; }), total = past.filter(function (l) { return l.status === 'Present'; }).length, canc = past.filter(function (l) { return l.status === 'Cancelled' && l.note !== 'Replaced'; }).length;
     var latest = P.tests.map(function (x) { return { x: x, p: testPct(x) }; }).filter(function (q) { return q.p != null; }).sort(function (a, b) { return a.x.date < b.x.date ? -1 : 1; }).pop();
-    var tot = 0, got = 0; Object.keys(P.prog).forEach(function (k) { var c = progCount(P.prog[k]); got += c[0]; tot += c[1]; });
-    var up = upcomingExams(sid)[0], ini = st.name.split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase(), p = P.profile;
+    var up = upcomingExams(sid)[0];
+    var tm = typeof studentTimes === 'function' ? studentTimes(st) : {}, days = typeof schedDays === 'function' ? schedDays(st) : [];
+    var sched = days.map(function (d) { return d + (tm[d] ? ' ' + tm[d] : ''); }).join(' · ');
     function kv2(k, v) { return v ? '<div><span class="sub">' + k + '</span><div>' + eh(v) + '</div></div>' : ''; }
-    var info = kv2('Exam board', st.board) + kv2('School', p.school) + kv2('Parent / guardian', p.parent) + kv2('Contact', p.phone) + kv2('Tuition started', p.start ? ddmy(p.start) : '') + kv2('Notes', p.notes);
-    var inner = '<div class="pfid"><div class="pfname">' + eh(st.name) + '</div><div>' + (st.syllabus ? '<span class="pfsyl">' + eh(st.syllabus + (typeof sitLabel === 'function' ? ' ' + sitLabel(st) : '')) + '</span> ' : '') + '<span class="sub">' + eh([st.subject, st.level || p.form].filter(Boolean).join(' · ')) + '</span></div></div>'
+    var info = kv2('Exam board', st.board) + kv2('School', p.school) + kv2('Parent / guardian', p.parent) + kv2('Contact', p.phone) + kv2('Tuition started', p.start ? ddmy(p.start) : '') + kv2('Notes', p.notes) + kv2('Goals', g.notes);
+    var nameSel = '<select class="pfnamesel" onchange="ui.pf.sid=this.value;ui.pf.y=\'\';ui.pf.sit=\'\';ui.pf.sub=0;render()" aria-label="Student">' + list.map(function (x) { return '<option value="' + x.id + '"' + (x.id === sid ? ' selected' : '') + '>' + eh(x.name) + '</option>'; }).join('') + '</select>';
+    var inner = '<div class="pftop"><div class="pfid">' + nameSel + '<div>' + (st.syllabus ? '<span class="pfsyl">' + eh(st.syllabus + (typeof sitLabel === 'function' ? ' ' + sitLabel(st) : '')) + '</span> ' : '') + '<span class="sub">' + eh([st.subject, st.level || p.form].filter(Boolean).join(' · ')) + '</span></div></div><div class="pfbtns">' + btn('Download', 'pf.pdf()', 'pri') + btn('Student Report', 'pf.report()', 'pri') + '</div></div>'
+      + (sched ? '<div class="pfsched"><span class="sub">Weekly class</span> <b>' + eh(sched) + '</b></div>' : '')
       + (info ? '<div class="pfinfo">' + info + '</div>' : '<div class="sub" style="margin:6px 0">Press Edit to add the school, parent, contact number and notes.</div>')
-      + '<div class="pfkpi"><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) + ' <small>' + latest.p + '%</small>' : '–') + '</b></div><div class="pft"><span>Target</span><b>' + (P.goals.target ? eh(P.goals.target) : '–') + '</b></div><div class="pft"><span>Attendance</span><b>' + (ls.length ? Math.round(pr / ls.length * 100) + '%' : '–') + '</b></div><div class="pft"><span>Syllabus</span><b>' + (tot ? Math.round(got / tot * 100) + '%' : '–') + '</b></div><div class="pft"><span>Next exam</span><b>' + (up ? diffDays(t, up.date) + ' d' : '–') + '</b></div></div>';
+      + '<div class="pfkpi"><div class="pft"><span>Initial grade</span><b>' + (g.initial ? eh(g.initial) : '–') + '</b></div><div class="pft"><span>Target grade</span><b>' + (g.target ? eh(g.target) : '–') + '</b></div><div class="pft"><span>Next exam</span><b>' + (up ? diffDays(t, up.date) + ' d' : '–') + '</b>' + (up ? '<small>' + ddmy(up.date) + '</small>' : '') + '</div><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) + ' <small>' + latest.p + '%</small>' : '–') + '</b></div><div class="pft"><span>Total classes</span><b>' + total + '</b></div><div class="pft"><span>Cancelled classes</span><b>' + canc + '</b></div></div>';
     return card('Student information', inner, btn('Edit', 'pf.editProfile()')).replace('@@N@@', '01');
   }
   function ordered(sid, P, st) {
-    var secs = [['goals', secGoals(sid, P)], ['exams', secExams(sid, P)], ['grades', secGrades(sid, P)], ['tracker', secTracker(sid, P)], ['progress', secProgress(sid, P, st)], ['attendance', secAttendance(sid)], ['billing', secBilling(sid)], ['docs', secDocs(sid, P)]].map(function (x) { x[1].k = x[0]; return x[1]; });
+    var secs = [['exams', secExams(sid, P)], ['grades', secGrades(sid, P)], ['tracker', secTracker(sid, P)], ['progress', secProgress(sid, P, st)], ['attendance', secAttendance(sid)], ['billing', secBilling(sid)], ['docs', secDocs(sid, P)]].map(function (x) { x[1].k = x[0]; return x[1]; });
     return secs.filter(function (q) { return q.f; }).concat(secs.filter(function (q) { return !q.f; }));
   }
-  function body(sid) {
+  function body(sid, list) {
     var st = stuOf(sid); if (!st) return '';
     var P = get(sid);
     var secs = ordered(sid, P, st), n = 1;
-    return hero(sid, P, st) + secs.map(function (s) { return (s.f ? s.h : s.h.replace('</span><span class="pfact"', '</span><span class="pfnf">Not filled yet</span><span class="pfact"')).replace(/@@N@@/g, function () { return pad(++n); }); }).join('');
+    return hero(sid, P, st, list) + secs.map(function (s) { return (s.f ? s.h : s.h.replace('</span><span class="pfact"', '</span><span class="pfnf">Not filled yet</span><span class="pfact"')).replace(/@@N@@/g, function () { return pad(++n); }); }).join('');
   }
   function tabs() { var a = ui.stTab === 'pf'; return '<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn' + (a ? '' : ' pri') + '" onclick="ui.stTab=\'list\';render()">Students</button><button class="btn' + (a ? ' pri' : '') + '" onclick="ui.stTab=\'pf\';render()">Portfolio</button></div>'; }
   var prevStudents = PAGES.students;
@@ -312,8 +316,7 @@
     if (ui.stTab !== 'pf') return tabs() + prevStudents();
     var list = activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; });
     if (!ui.pf.sid || !stuOf(ui.pf.sid)) ui.pf.sid = list.length ? list[0].id : '';
-    return tabs() + '<div class="head"><h1>Student portfolio</h1><span>' + (list.length ? '<select onchange="ui.pf.sid=this.value;ui.pf.y=\'\';ui.pf.sit=\'\';ui.pf.sub=0;render()" aria-label="Student">' + list.map(function (s) { return '<option value="' + s.id + '"' + (s.id === ui.pf.sid ? ' selected' : '') + '>' + eh(s.name) + '</option>'; }).join('') + '</select>' : '') + (ui.pf.sid ? ' ' + btn('Download', 'pf.pdf()', 'pri') : '') + '</span></div>'
-      + (ui.pf.sid ? '<div id="pfroot">' + body(ui.pf.sid) + '</div>' : '<div class="card empty">Add a student first.</div>');
+    return tabs() + (ui.pf.sid ? '<div id="pfroot">' + body(ui.pf.sid, list) + '</div>' : '<div class="card empty">Add a student first.</div>');
   };
 
   /* ---- actions ---- */
@@ -324,10 +327,11 @@
   P_.attMonth = _attMonth; P_.billMonth = _billMonth;
   P_.editProfile = function () {
     var p = get(ui.pf.sid).profile;
-    openDrawer('Profile', field('pfS', 'School', p.school) + field('pfF', 'Form / year', p.form) + field('pfP', 'Parent / guardian', p.parent) + field('pfT', 'Contact number', p.phone, 'tel') + field('pfD', 'Tuition started', p.start, 'date') + '<div><label>Notes (strengths, things to watch)</label><textarea id="pfN" style="min-height:90px">' + eh(p.notes) + '</textarea></div>',
+    var gg = get(ui.pf.sid).goals;
+    openDrawer('Student information', '<div class="row2"><div><label>Initial grade (at the start of tuition)</label><input id="pfI" list="pfG" value="' + eh(gg.initial) + '" placeholder="e.g. D"></div><div><label>Target grade</label><input id="pfTg" list="pfG" value="' + eh(gg.target) + '" placeholder="e.g. A"></div></div><datalist id="pfG">' + SCALE.concat(['U']).map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist><div><label>Goals</label><textarea id="pfGn" style="min-height:60px">' + eh(gg.notes) + '</textarea></div>' + field('pfS', 'School', p.school) + field('pfF', 'Form / year', p.form) + field('pfP', 'Parent / guardian', p.parent) + field('pfT', 'Contact number', p.phone, 'tel') + field('pfD', 'Tuition started', p.start, 'date') + '<div><label>Notes (strengths, things to watch)</label><textarea id="pfN" style="min-height:90px">' + eh(p.notes) + '</textarea></div>',
       '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.saveProfile()">Save</button>');
   };
-  P_.saveProfile = function () { mut(function (P) { P.profile = { school: V('pfS'), form: V('pfF'), parent: V('pfP'), phone: V('pfT'), start: V('pfD'), notes: V('pfN') }; }); closeDrawer(); render(); };
+  P_.saveProfile = function () { mut(function (P) { P.profile = { school: V('pfS'), form: V('pfF'), parent: V('pfP'), phone: V('pfT'), start: V('pfD'), notes: V('pfN') }; P.goals = { initial: V('pfI'), target: V('pfTg'), notes: V('pfGn') }; }); closeDrawer(); render(); };
   P_.editGoals = function () {
     var g = get(ui.pf.sid).goals, dl = '<datalist id="pfG">' + SCALE.concat(['U']).map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist>';
     openDrawer('Goals', '<div class="row2"><div><label>Initial grade (at the start of tuition)</label><input id="pfI" list="pfG" value="' + eh(g.initial) + '" placeholder="e.g. D"></div><div><label>Target grade</label><input id="pfTg" list="pfG" value="' + eh(g.target) + '" placeholder="e.g. A"></div></div>' + dl + '<div><label>Goals and notes</label><textarea id="pfGn" style="min-height:90px">' + eh(g.notes) + '</textarea></div>',
@@ -522,7 +526,7 @@
       toast('Building the PDF…'); var P = get(sid), p = P.profile;
       var R = new L.Report({ title: 'Student Portfolio', subtitle: st.name, right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk · ' + st.name });
       R.heading('Student information', { size: 14 });
-      var rows = [['Student', st.name], ['Syllabus', st.syllabus ? st.syllabus + (typeof sitLabel === 'function' ? ' ' + sitLabel(st) : '') : ''], ['Subject(s)', st.subject], ['Exam board', st.board], ['Level / form', st.level || p.form], ['School', p.school], ['Parent / guardian', p.parent], ['Contact', p.phone], ['Tuition started', p.start ? ddmy(p.start) : ''], ['Notes', p.notes]].filter(function (x) { return x[1]; }).map(function (x) { return { k: x[0], v: x[1] }; });
+      var rows = [['Student', st.name], ['Syllabus', st.syllabus ? st.syllabus + (typeof sitLabel === 'function' ? ' ' + sitLabel(st) : '') : ''], ['Subject(s)', st.subject], ['Exam board', st.board], ['Weekly class', (typeof schedDays === 'function' ? schedDays(st) : []).map(function (d) { return d + ((typeof studentTimes === 'function' ? studentTimes(st) : {})[d] ? ' ' + studentTimes(st)[d] : ''); }).join(', ')], ['Level / form', st.level || p.form], ['Initial grade', P.goals.initial], ['Target grade', P.goals.target], ['Goals', P.goals.notes], ['School', p.school], ['Parent / guardian', p.parent], ['Contact', p.phone], ['Tuition started', p.start ? ddmy(p.start) : ''], ['Notes', p.notes]].filter(function (x) { return x[1]; }).map(function (x) { return { k: x[0], v: x[1] }; });
       R.table([{ key: 'k', label: 'Item', w: 1.6 }, { key: 'v', label: 'Details', w: 5 }], rows);
       ordered(sid, P, st).forEach(function (q) { R.newPage(false); pdfSection(R, q.k, sid, P, st); });
       await L.saveBlob(L.safeName('Portfolio ' + st.name + ' ' + todayISO()) + '.pdf', R.finish().blob()); toast('Portfolio PDF ready');
