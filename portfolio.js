@@ -102,7 +102,7 @@
   function progCount(pg) { var a = 0, b = 0; pg.blocks.forEach(function (bl) { bl.s.forEach(function (s) { b += 2; a += (s.c ? 1 : 0) + (s.w ? 1 : 0); }); }); return [a, b]; }
 
   /* ---- sections ---- */
-  var ICON = { 'Profile': '👤', 'Goals': '🎯', 'Shareable report': '📤', 'Exams': '📝', 'Grades and test results': '📊', 'Past year paper tracker': '🏆', 'Progress notes': '✅', 'Attendance summary': '📅', 'Billing summary': '💳', 'Documents': '📁' };
+  var ICON = { 'Student information': '👤', 'Profile': '👤', 'Goals': '🎯', 'Shareable report': '📤', 'Exams': '📝', 'Grades and test results': '📊', 'Past year paper tracker': '🏆', 'Progress notes': '✅', 'Attendance summary': '📅', 'Billing summary': '💳', 'Documents': '📁' };
   function card(title, body, act, noNum) {
     var col = ui.pf.col && ui.pf.col[title], k = String(title).replace(/'/g, '');
     return '<details class="pfsec"' + (col ? '' : ' open') + ' ontoggle="ui.pf.col=ui.pf.col||{};ui.pf.col[\'' + k + '\']=!this.open"><summary><span class="pfpill">' + (noNum ? '' : '<i>@@N@@</i>') + '<span aria-hidden="true">' + (ICON[title] || '') + '</span> ' + title + '</span><span class="pfact" onclick="event.stopPropagation()">' + (act || '') + '</span><span class="pfchev">⌄</span></summary><div class="pfbody">' + body + '</div></details>';
@@ -200,27 +200,65 @@
     return { f: any, h: card('Progress notes', h) };
   }
   function lessonsOf(sid) { return (S.lessons || []).filter(function (l) { return l.studentId === sid; }); }
+  var WDN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  function fd(iso) { return WDN[new Date(iso + 'T12:00:00').getDay()] + ' ' + ddmy(iso); }
+  function r2h(n) { return Math.round((+n || 0) * 100) / 100; }
+  function monthsOf(sid, pred) { var o = {}; lessonsOf(sid).forEach(function (l) { if (pred(l)) o[String(l.date).slice(0, 7)] = 1; }); return Object.keys(o).sort().reverse(); }
+  /* what happened in one month: conducted, cancelled, additional and replacement classes */
+  function attDetail(sid, m) {
+    var all = lessonsOf(sid), ls = all.filter(function (l) { return String(l.date).indexOf(m) === 0; }).sort(function (a, b) { return a.date + (a.time || '') < b.date + (b.time || '') ? -1 : 1; }), t = todayISO(), d = { conducted: [], cancelled: [], additional: [], replacement: [] };
+    ls.forEach(function (l) {
+      var rep = /^Replacement class for/.test(l.note || '');
+      if (l.status === 'Cancelled') {
+        if (l.note === 'Replaced') return;
+        var n = l.note || ''; d.cancelled.push(fd(l.date) + (l.extra ? ' (extra class)' : '') + (n ? ' (' + n + ')' : '')); return;
+      }
+      if (l.extra) {
+        var tm = l.time ? ' ' + l.time : '', up = l.date > t ? ' (upcoming)' : '';
+        if (rep) {
+          var dd = String(l.note).slice(-5), orig = all.filter(function (o) { return o.status === 'Cancelled' && o.note === 'Replaced' && dm(o.date) === dd; }).sort(function (a, b) { return Math.abs(new Date(a.date) - new Date(l.date)) - Math.abs(new Date(b.date) - new Date(l.date)); })[0];
+          d.replacement.push((orig ? fd(orig.date) : dd) + ' replaced on ' + fd(l.date) + tm + up);
+        } else d.additional.push(fd(l.date) + tm + up);
+        return;
+      }
+      if (l.status === 'Present') d.conducted.push(fd(l.date));
+    });
+    return d;
+  }
   function secAttendance(sid) {
     var t = todayISO(), ls = lessonsOf(sid).filter(function (l) { return l.date <= t && (l.status === 'Present' || l.status === 'Cancelled'); });
-    var pr = ls.filter(function (l) { return l.status === 'Present'; }), cx = ls.length - pr.length, hrs = pr.reduce(function (a, l) { return a + (+l.hours || 0); }, 0);
-    var byM = {}; pr.forEach(function (l) { var m = String(l.date).slice(0, 7); byM[m] = (byM[m] || 0) + (+l.hours || 0); });
-    var ms = Object.keys(byM).sort().slice(-6).reverse();
-    var up = lessonsOf(sid).filter(function (l) { return l.date > t && l.status === 'Scheduled'; }).length;
-    var pct = ls.length ? Math.round(pr.length / ls.length * 100) : 0, mx = Math.max.apply(null, [1].concat(ms.map(function (m) { return byM[m]; })));
-    var bars = ms.slice().reverse().map(function (m) { return '<div class="pfbar" title="' + monthLabel(m) + ': ' + (Math.round(byM[m] * 100) / 100) + ' h"><i style="height:' + Math.max(4, Math.round(byM[m] / mx * 100)) + '%"></i><span>' + MONTHS[+m.slice(5) - 1].slice(0, 3) + '</span></div>'; }).join('');
-    var h = '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end"><div><div class="pfbig">' + pct + '%</div><div class="sub">Present (' + pr.length + ' / ' + ls.length + ' classes)</div></div>' + (bars ? '<div class="pfbars">' + bars + '</div>' : '') + '</div>'
-      + '<div class="pftiles" style="margin-top:10px"><div class="pft"><span>Hours</span><b>' + (Math.round(hrs * 100) / 100) + '</b></div><div class="pft"><span>Cancelled</span><b>' + cx + '</b></div><div class="pft"><span>Extra / replacement ahead</span><b>' + up + '</b></div></div>'
-      + (ms.length ? '<div class="tw" style="margin-top:8px"><table><thead><tr><th>Month</th><th class="num">Hours</th></tr></thead><tbody>' + ms.map(function (m) { return '<tr><td>' + monthLabel(m) + '</td><td class="num mono">' + (Math.round(byM[m] * 100) / 100) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '');
+    var ms = monthsOf(sid, function (l) { return l.date <= t || l.extra; }).slice(0, 12), byM = {};
+    lessonsOf(sid).forEach(function (l) { if (l.status === 'Present') { var m = String(l.date).slice(0, 7); byM[m] = (byM[m] || 0) + (+l.hours || 0); } });
+    var h = ms.length ? '<div class="tw"><table><thead><tr><th>Month</th><th class="num">Hours</th></tr></thead><tbody>' + ms.map(function (m) { return '<tr style="cursor:pointer" onclick="pf.attMonth(\'' + m + '\')"><td>' + monthLabel(m) + ' <span class="sub">›</span></td><td class="num mono">' + r2h(byM[m]) + '</td></tr>'; }).join('') + '</tbody></table></div><div class="sub" style="margin-top:6px">Press a month to see its dates.</div>' : '<div class="sub">No classes yet.</div>';
     return { f: ls.length > 0, h: card('Attendance summary', h, btn('Open Attendance', "go('attendance')")) };
   }
-  function secBilling(sid) {
-    var ls = lessonsOf(sid).filter(function (l) { return billable(l); }), byM = {};
-    ls.forEach(function (l) { var m = String(l.date).slice(0, 7), r = rateFor(sid, l.date); byM[m] = byM[m] || { h: 0, a: 0 }; byM[m].h += +l.hours || 0; byM[m].a += (+l.hours || 0) * (r || 0); });
-    var ms = Object.keys(byM).sort().reverse().slice(0, 6), unpaid = Object.keys(byM).filter(function (m) { return !isPaid(sid, m); }).length;
-    var owed = Object.keys(byM).filter(function (m) { return !isPaid(sid, m); }).reduce(function (a, m) { return a + byM[m].a; }, 0);
-    var h = ms.length ? '<div style="margin-bottom:8px"><div class="sub">Outstanding balance</div><div class="pfbig">' + rm(owed) + '</div></div><div class="tw"><table><thead><tr><th>Month</th><th class="num">Hours</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' + ms.map(function (m) { return '<tr><td>' + monthLabel(m) + '</td><td class="num mono">' + (Math.round(byM[m].h * 100) / 100) + '</td><td class="num mono">' + rm(byM[m].a) + '</td><td>' + (isPaid(sid, m) ? '<span class="badge b-p">Paid</span>' : '<span class="badge b-a">Unpaid</span>') + '</td></tr>'; }).join('') + '</tbody></table></div><div class="sub" style="margin-top:6px">' + unpaid + ' month' + (unpaid === 1 ? '' : 's') + ' not yet marked paid.</div>' : '<div class="sub">No billable classes yet.</div>';
-    return { f: ls.length > 0, h: card('Billing summary', h, btn('Open Accounts', "go('accounts')")) };
+  function attList(title, a) { return '<div class="sec"><h4>' + title + ' (' + a.length + ')</h4>' + (a.length ? a.map(function (x) { return '<div style="padding:2px 0">' + eh(x) + '</div>'; }).join('') : '<div class="sub">None</div>') + '</div>'; }
+  var _attMonth = function (m) {
+    var d = attDetail(ui.pf.sid, m);
+    openDrawer(monthLabel(m), attList('Classes conducted', d.conducted) + attList('Classes cancelled', d.cancelled) + attList('Additional classes', d.additional) + attList('Replacement classes', d.replacement), '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Close</button>');
+  };
+  /* billing: lessons billed in a month, grouped by week for weekly-paying students */
+  function billMonth(sid, m) {
+    var st = stuOf(sid), wk = st && typeof isWeekly === 'function' && isWeekly(st), ls = lessonsOf(sid).filter(function (l) { return billable(l) && String(l.date).indexOf(m) === 0; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }), bm = {}, rates = {}, h = 0, amt = 0;
+    ls.forEach(function (l) { var k = wk ? weekStart(l.date, m) : m, r = rateFor(sid, l.date) || 0, a = r2h((+l.hours || 0) * r); (bm[k] = bm[k] || []).push({ date: l.date, hours: +l.hours || 0, rate: r, amt: a }); rates[r] = 1; h += +l.hours || 0; amt += (+l.hours || 0) * r; });
+    var bs = Object.keys(bm).sort().map(function (k) { return { key: k, lines: bm[k], paid: isPaid(sid, k), amt: bm[k].reduce(function (a, x) { return a + x.hours * x.rate; }, 0) }; }), pn = bs.filter(function (b) { return b.paid; }).length;
+    return { weekly: wk, hours: h, amt: amt, rates: Object.keys(rates).map(Number).sort(function (a, b) { return a - b; }), buckets: bs, status: !bs.length ? '' : pn === bs.length ? 'Paid' : pn === 0 ? 'Unpaid' : 'Partly paid', owed: bs.filter(function (b) { return !b.paid; }).reduce(function (a, b) { return a + b.amt; }, 0) };
   }
+  function rateTxt(rs) { return rs.length ? rs.map(function (r) { return rm(r); }).join(' / ') : '–'; }
+  function secBilling(sid) {
+    var ms = monthsOf(sid, billable), info = ms.map(function (m) { return { m: m, b: billMonth(sid, m) }; }), owed = info.reduce(function (a, x) { return a + x.b.owed; }, 0), unpaid = info.filter(function (x) { return x.b.status !== 'Paid'; }).length;
+    var h = info.length ? '<div style="margin-bottom:8px"><div class="sub">Outstanding balance</div><div class="pfbig">' + rm(owed) + '</div></div><div class="tw"><table><thead><tr><th>Month</th><th class="num">Hours</th><th class="num">Hourly rate</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' + info.slice(0, 12).map(function (x) { return '<tr style="cursor:pointer" onclick="pf.billMonth(\'' + x.m + '\')"><td>' + monthLabel(x.m) + ' <span class="sub">›</span>' + (x.b.weekly ? ' <span class="sub">weekly</span>' : '') + '</td><td class="num mono">' + r2h(x.b.hours) + '</td><td class="num mono">' + rateTxt(x.b.rates) + '</td><td class="num mono">' + rm(x.b.amt) + '</td><td>' + (x.b.status === 'Paid' ? '<span class="badge b-p">Paid</span>' : '<span class="badge b-a">' + x.b.status + '</span>') + '</td></tr>'; }).join('') + '</tbody></table></div><div class="sub" style="margin-top:6px">' + unpaid + ' month' + (unpaid === 1 ? '' : 's') + ' not fully paid. Press a month to see every class billed.</div>' : '<div class="sub">No billable classes yet.</div>';
+    return { f: info.length > 0, h: card('Billing summary', h, btn('Open billings', "go('billing')")) };
+  }
+  var _billMonth = function (m) {
+    var b = billMonth(ui.pf.sid, m), h = '';
+    b.buckets.forEach(function (k) {
+      h += '<div class="sec"><h4>' + (b.weekly ? 'Week of ' + ddmy(k.key) : monthLabel(m)) + ' ' + (k.paid ? '<span class="badge b-p">Paid</span>' : '<span class="badge b-a">Unpaid</span>') + '</h4><div class="tw"><table><thead><tr><th>Class date</th><th class="num">Hours</th><th class="num">Hourly rate</th><th class="num">Amount</th></tr></thead><tbody>'
+        + k.lines.map(function (x) { return '<tr><td>' + fd(x.date) + '</td><td class="num mono">' + r2h(x.hours) + '</td><td class="num mono">' + rm(x.rate) + '</td><td class="num mono">' + rm(x.amt) + '</td></tr>'; }).join('') + '<tr><td colspan="3"><b>Total</b></td><td class="num mono"><b>' + rm(k.amt) + '</b></td></tr></tbody></table></div></div>';
+    });
+    h += '<div class="sec"><b>Month total: ' + rm(b.amt) + '</b></div>';
+    openDrawer(monthLabel(m) + (b.weekly ? ' (billed weekly)' : ''), h, '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Close</button>');
+  };
   function secDocs(sid, P) {
     var h = P.docs.length ? P.docs.map(function (d) { return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--bd)"><a href="' + eh(d.url) + '" target="_blank" rel="noopener" style="flex:1;word-break:break-all">' + eh(d.name || d.url) + '</a><button class="btn" style="padding:1px 7px" onclick="pf.delDoc(\'' + d.id + '\')" aria-label="Remove">✕</button></div>'; }).join('') : '<div class="sub">No documents yet. Add a link to a file in Google Drive (reports, scripts, marked papers).</div>';
     return { f: P.docs.length > 0, h: card('Documents', h, btn('Add link', 'pf.addDoc()')) };
@@ -231,7 +269,7 @@
   st.textContent = '.pfhero{display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 6px rgba(15,76,92,.06)}'
   + '.pfav{width:64px;height:64px;border-radius:50%;background:var(--sun,#F7E9A0);color:var(--teal);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;flex:none}'
   + '.pfname{font-size:24px;font-weight:700;color:var(--teal)}.pfsyl{display:inline-block;background:#E9E6FB;color:#4F46C8;border-radius:8px;padding:1px 10px;font-size:12px;font-weight:600}'
-  + '.pfid{flex:1 1 200px}.pfinfo{flex:1 1 200px;border-left:1px solid var(--bd);padding-left:16px;font-size:13px;line-height:1.7}'
+  + '.pfid{flex:1 1 200px}.pfinfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;margin:10px 0;font-size:13.5px}'
   + '.pfkpi{display:flex;gap:8px;flex-wrap:wrap;width:100%}.pft{flex:1 1 90px;background:var(--panel2);border-radius:12px;padding:8px 12px;min-width:90px}.pft span{display:block;font-size:11.5px;color:var(--mut)}.pft b{font-size:20px;color:var(--teal)}.pft small{font-size:12px;font-weight:400;color:var(--mut)}'
   + '.pftiles{display:flex;gap:8px;flex-wrap:wrap}'
   + '.pfsec{margin:0 0 14px}.pfsec>summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:-14px;position:relative;z-index:1;padding-right:4px}.pfsec>summary::-webkit-details-marker{display:none}'
@@ -239,26 +277,34 @@
   + '.pfact{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}.pfchev{color:var(--mut);font-size:20px;margin-top:14px;transition:transform .15s}.pfsec:not([open]) .pfchev{transform:rotate(-90deg)}'
   + '.pfbody{background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:26px 16px 14px;box-shadow:0 1px 6px rgba(15,76,92,.06)}.pfsec:not([open])>summary{margin-bottom:0}'
   + '.pfrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.pfrow .pfsec{margin:0 0 14px}'
+  + '.pfnf{font-size:11.5px;color:var(--mut);background:var(--panel2);border-radius:999px;padding:2px 10px;margin-top:14px}'
   + '.pfbig{font-size:30px;font-weight:700;color:var(--teal);line-height:1.1}'
   + '.pfbars{display:flex;gap:5px;align-items:flex-end;height:64px;flex:1 1 160px;min-width:140px}.pfbar{flex:0 1 34px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center;font-size:9px;color:var(--mut)}.pfbar i{display:block;width:100%;max-width:26px;background:#2E9D5B;border-radius:3px 3px 0 0}'
   + '#pfroot .btn.pri{background:var(--teal);border-color:var(--teal)}';
   document.head.appendChild(st);
   /* ---- the page ---- */
   function hero(sid, P, st) {
+    P.goals = P.goals || {};
     var t = todayISO(), ls = lessonsOf(sid).filter(function (l) { return l.date <= t && (l.status === 'Present' || l.status === 'Cancelled'); }), pr = ls.filter(function (l) { return l.status === 'Present'; }).length;
     var latest = P.tests.map(function (x) { return { x: x, p: testPct(x) }; }).filter(function (q) { return q.p != null; }).sort(function (a, b) { return a.x.date < b.x.date ? -1 : 1; }).pop();
     var tot = 0, got = 0; Object.keys(P.prog).forEach(function (k) { var c = progCount(P.prog[k]); got += c[0]; tot += c[1]; });
     var up = upcomingExams(sid)[0], ini = st.name.split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase(), p = P.profile;
-    var info = [p.phone && '📞 ' + eh(p.phone), p.school && '🏫 ' + eh(p.school), p.parent && '👪 ' + eh(p.parent), p.start && '🗓 Since ' + ddmy(p.start)].filter(Boolean).join('</div><div>');
-    return '<div class="pfhero"><div class="pfid"><div class="pfname">' + eh(st.name) + '</div><div>' + (st.syllabus ? '<span class="pfsyl">' + eh(st.syllabus) + '</span> ' : '') + '<span class="sub">' + eh([st.subject, st.level || p.form].filter(Boolean).join(' · ')) + '</span></div></div>' + (info ? '<div class="pfinfo"><div>' + info + '</div></div>' : '')
-      + '<div class="pfkpi"><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) + ' <small>' + latest.p + '%</small>' : '–') + '</b></div><div class="pft"><span>Target</span><b>' + (P.goals.target ? eh(P.goals.target) : '–') + '</b></div><div class="pft"><span>Attendance</span><b>' + (ls.length ? Math.round(pr / ls.length * 100) + '%' : '–') + '</b></div><div class="pft"><span>Syllabus</span><b>' + (tot ? Math.round(got / tot * 100) + '%' : '–') + '</b></div><div class="pft"><span>Next exam</span><b>' + (up ? diffDays(t, up.date) + ' d' : '–') + '</b></div></div></div>';
+    function kv2(k, v) { return v ? '<div><span class="sub">' + k + '</span><div>' + eh(v) + '</div></div>' : ''; }
+    var info = kv2('Exam board', st.board) + kv2('School', p.school) + kv2('Parent / guardian', p.parent) + kv2('Contact', p.phone) + kv2('Tuition started', p.start ? ddmy(p.start) : '') + kv2('Notes', p.notes);
+    var inner = '<div class="pfid"><div class="pfname">' + eh(st.name) + '</div><div>' + (st.syllabus ? '<span class="pfsyl">' + eh(st.syllabus + (typeof sitLabel === 'function' ? ' ' + sitLabel(st) : '')) + '</span> ' : '') + '<span class="sub">' + eh([st.subject, st.level || p.form].filter(Boolean).join(' · ')) + '</span></div></div>'
+      + (info ? '<div class="pfinfo">' + info + '</div>' : '<div class="sub" style="margin:6px 0">Press Edit to add the school, parent, contact number and notes.</div>')
+      + '<div class="pfkpi"><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) + ' <small>' + latest.p + '%</small>' : '–') + '</b></div><div class="pft"><span>Target</span><b>' + (P.goals.target ? eh(P.goals.target) : '–') + '</b></div><div class="pft"><span>Attendance</span><b>' + (ls.length ? Math.round(pr / ls.length * 100) + '%' : '–') + '</b></div><div class="pft"><span>Syllabus</span><b>' + (tot ? Math.round(got / tot * 100) + '%' : '–') + '</b></div><div class="pft"><span>Next exam</span><b>' + (up ? diffDays(t, up.date) + ' d' : '–') + '</b></div></div>';
+    return card('Student information', inner, btn('Edit', 'pf.editProfile()')).replace('@@N@@', '01');
+  }
+  function ordered(sid, P, st) {
+    var secs = [['goals', secGoals(sid, P)], ['exams', secExams(sid, P)], ['grades', secGrades(sid, P)], ['tracker', secTracker(sid, P)], ['progress', secProgress(sid, P, st)], ['attendance', secAttendance(sid)], ['billing', secBilling(sid)], ['docs', secDocs(sid, P)]].map(function (x) { x[1].k = x[0]; return x[1]; });
+    return secs.filter(function (q) { return q.f; }).concat(secs.filter(function (q) { return !q.f; }));
   }
   function body(sid) {
     var st = stuOf(sid); if (!st) return '';
     var P = get(sid);
-    var secs = [secProfile(sid, P, st), secGoals(sid, P), secExams(sid, P), secGrades(sid, P), secTracker(sid, P), secProgress(sid, P, st), secAttendance(sid), secBilling(sid), secDocs(sid, P)];
-    var n = 0;
-    return hero(sid, P, st) + secs.filter(function (s) { return s.f; }).concat(secs.filter(function (s) { return !s.f; })).map(function (s) { return s.h.replace(/@@N@@/g, function () { return pad(++n); }); }).join('');
+    var secs = ordered(sid, P, st), n = 1;
+    return hero(sid, P, st) + secs.map(function (s) { return (s.f ? s.h : s.h.replace('</span><span class="pfact"', '</span><span class="pfnf">Not filled yet</span><span class="pfact"')).replace(/@@N@@/g, function () { return pad(++n); }); }).join('');
   }
   function tabs() { var a = ui.stTab === 'pf'; return '<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn' + (a ? '' : ' pri') + '" onclick="ui.stTab=\'list\';render()">Students</button><button class="btn' + (a ? ' pri' : '') + '" onclick="ui.stTab=\'pf\';render()">Portfolio</button></div>'; }
   var prevStudents = PAGES.students;
@@ -266,7 +312,7 @@
     if (ui.stTab !== 'pf') return tabs() + prevStudents();
     var list = activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; });
     if (!ui.pf.sid || !stuOf(ui.pf.sid)) ui.pf.sid = list.length ? list[0].id : '';
-    return tabs() + '<div class="head"><h1>Student portfolio</h1><span>' + (list.length ? '<select onchange="ui.pf.sid=this.value;ui.pf.y=\'\';ui.pf.sit=\'\';ui.pf.sub=0;render()" aria-label="Student">' + list.map(function (s) { return '<option value="' + s.id + '"' + (s.id === ui.pf.sid ? ' selected' : '') + '>' + eh(s.name) + '</option>'; }).join('') + '</select>' : '') + '</span></div>'
+    return tabs() + '<div class="head"><h1>Student portfolio</h1><span>' + (list.length ? '<select onchange="ui.pf.sid=this.value;ui.pf.y=\'\';ui.pf.sit=\'\';ui.pf.sub=0;render()" aria-label="Student">' + list.map(function (s) { return '<option value="' + s.id + '"' + (s.id === ui.pf.sid ? ' selected' : '') + '>' + eh(s.name) + '</option>'; }).join('') + '</select>' : '') + (ui.pf.sid ? ' ' + btn('Download', 'pf.pdf()', 'pri') : '') + '</span></div>'
       + (ui.pf.sid ? '<div id="pfroot">' + body(ui.pf.sid) + '</div>' : '<div class="card empty">Add a student first.</div>');
   };
 
@@ -275,6 +321,7 @@
   function V(id) { return ($(id).value || '').trim(); }
   function mut(fn) { var sid = ui.pf.sid, P = get(sid); fn(P); save(sid, P); }
   var P_ = window.pf = {};
+  P_.attMonth = _attMonth; P_.billMonth = _billMonth;
   P_.editProfile = function () {
     var p = get(ui.pf.sid).profile;
     openDrawer('Profile', field('pfS', 'School', p.school) + field('pfF', 'Form / year', p.form) + field('pfP', 'Parent / guardian', p.parent) + field('pfT', 'Contact number', p.phone, 'tel') + field('pfD', 'Tuition started', p.start, 'date') + '<div><label>Notes (strengths, things to watch)</label><textarea id="pfN" style="min-height:90px">' + eh(p.notes) + '</textarea></div>',
@@ -405,6 +452,80 @@
       var d = reportData(ui.pf.sid, picks()), R = new L.Report({ title: 'Progress report', subtitle: d.name, right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk' });
       d.sec.forEach(function (s) { R.space(6); R.heading(s.h, { size: 12 }); s.l.forEach(function (x) { R.para(x, { size: 10 }); }); });
       await L.saveBlob(L.safeName('Progress report ' + d.name + ' ' + todayISO()) + '.pdf', R.finish().blob()); toast('Report ready');
+    } catch (x) { toast(x.message || String(x), true); }
+  };
+
+  /* ---- full portfolio as a PDF: every section starts on a new page ---- */
+  function pdfChart(R, pts, tier, color, title) {
+    var M = R.M, W = L.A4W - 2 * M, H = 150, gx = M + 26, gw = W - 34, gy, n = pts.length;
+    R.ensure(H + 40); R.para(title, { size: 10, bold: true, color: '#12343B' });
+    var top = R.y + 6, pg = R.page; gy = top;
+    function X(i) { return gx + (n < 2 ? gw / 2 : i * gw / (n - 1)); } function Y(v) { return top + (100 - v) / 100 * H; }
+    [0, 25, 50, 75, 100].forEach(function (g) { pg.line(gx, Y(g), gx + gw, Y(g), { color: '#D5DCDC', w: 0.4 }); pg.text(gx - 4, Y(g) + 3, String(g), { size: 7, color: '#5F7276', align: 'right' }); });
+    var b = cfg()[tier === 'C' ? 'C' : 'E']; Object.keys(b).forEach(function (g) { pg.text(gx + gw - 1, Y(b[g]) - 2, g, { size: 6, color: '#9AA9AB', align: 'right' }); });
+    for (var i = 1; i < n; i++) pg.line(X(i - 1), Y(pts[i - 1].v), X(i), Y(pts[i].v), { color: color, w: 1.4 });
+    pts.forEach(function (p, i) { pg.rect(X(i) - 2, Y(p.v) - 2, 4, 4, { fill: color }); pg.text(X(i), Y(p.v) - 5, String(Math.round(p.v)), { size: 7, color: '#12343B', align: 'center' }); if (n <= 12 || i % Math.ceil(n / 12) === 0) pg.text(X(i), top + H + 11, p.l, { size: 6, color: '#5F7276', align: 'center' }); });
+    R.y = top + H + 22;
+  }
+  function pdfSection(R, key, sid, P, st) {
+    var t = P.trk, today = todayISO();
+    function tbl(cols, rows) { if (rows.length) R.table(cols, rows); }
+    if (key === 'goals') {
+      R.heading('Goals', { size: 14 });
+      R.table([{ key: 'a', label: 'Initial grade', w: 1 }, { key: 'b', label: 'Target grade', w: 1 }, { key: 'c', label: 'Latest test', w: 1 }], [{ a: P.goals.initial || '-', b: P.goals.target || '-', c: (function () { var q = P.tests.map(function (x) { return testPct(x); }); var l = P.tests.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).filter(function (x) { return testPct(x) != null; }).pop(); return l ? gradeOf(testPct(l), t.tier) + ' (' + testPct(l) + '%)' : '-'; })() }]);
+      if (P.goals.notes) { R.space(6); R.para(P.goals.notes, { size: 10 }); }
+    } else if (key === 'exams') {
+      R.heading('Exams', { size: 14 }); var up = upcomingExams(sid);
+      if (up.length) tbl([{ key: 'd', label: 'Date', w: 1.3 }, { key: 'e', label: 'Exam', w: 3 }, { key: 'v', label: 'Venue', w: 1.6 }, { key: 'c', label: 'Countdown', w: 1.2, align: 'right' }], up.map(function (e) { return { d: ddmy(e.date) + (e.time ? ' ' + e.time : ''), e: [e.board, e.level, e.subject].filter(Boolean).join(' ') + (e.paper ? ' (' + e.paper + ')' : ''), v: e.venue || '', c: diffDays(today, e.date) + ' days' }; })); else R.para('No upcoming exams.');
+    } else if (key === 'grades') {
+      R.heading('Grades and test results', { size: 14 }); var ts = P.tests.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      R.para((t.tier === 'C' ? 'Core (C to G)' : 'Extended (A* to G)') + ' boundaries. Test percentages are rounded.', { size: 9 });
+      if (ts.length) { tbl([{ key: 'd', label: 'Date', w: 1.2 }, { key: 'n', label: 'Test', w: 3 }, { key: 'm', label: 'Mark', w: 1.2, align: 'right' }, { key: 'p', label: '%', w: 0.8, align: 'right' }, { key: 'g', label: 'Grade', w: 0.8 }], ts.map(function (x) { var p = testPct(x); return { d: ddmy(x.date), n: x.name, m: x.mark + ' / ' + x.total, p: p == null ? '-' : p + '%', g: p == null ? '' : gradeOf(p, t.tier) }; }));
+        var pts = ts.map(function (x) { var p = testPct(x); return p == null ? null : { v: p, l: ddmy(x.date).slice(0, 5) }; }).filter(Boolean); if (pts.length > 1) { R.space(10); pdfChart(R, pts, t.tier, '#4F46C8', 'Test results trend (%)'); } } else R.para('No tests yet.');
+    } else if (key === 'tracker') {
+      R.heading('Past year paper tracker', { size: 14 });
+      if (!t.setup) { R.para('The tracker has not been set up yet.'); return; }
+      R.para(t.subj + ' · ' + (t.tier === 'C' ? 'Core' : 'Extended') + ' · Papers ' + t.papers.slice().sort().join(', '), { size: 9 });
+      var cl = ['', '#E8622C', '#4F46C8', '#C2377D', '#2E9D5B', '#0E7C86', '#8A6D00'];
+      t.papers.slice().sort().forEach(function (n) { var pts = trendPoints(t, n); if (pts.length) { R.space(6); pdfChart(R, pts, t.tier, cl[n], 'Paper ' + n + ' (' + PN[n] + '), in the order done (%)'); } });
+      var rows = []; (t.years || []).forEach(function (y) { SITS.forEach(function (sv) {
+        var rs = rowsFor(t, y, sv[0]).filter(function (c) { return filled(item(t, y, sv[0], c)); }), r = sitResult(t, y, sv[0]); if (!rs.length) return;
+        rows.push({ __type: 'group', label: y + ' ' + sv[1], right: r ? (Math.round(r.pct * 10) / 10) + '% · grade ' + r.grade : '' });
+        rs.forEach(function (c) { var it = item(t, y, sv[0], c), n = paperNo(c), p = Math.round(+it.m / PM[n][0] * 100); rows.push({ c: c + ' (Paper ' + n + ')', m: it.m + ' / ' + PM[n][0], p: p + '%', g: gradeOf(p, t.tier), d: it.d ? ddmy(it.d) : '' }); });
+      }); });
+      if (rows.length) { R.space(8); R.table([{ key: 'c', label: 'Paper', w: 2 }, { key: 'm', label: 'Mark', w: 1.2, align: 'right' }, { key: 'p', label: '%', w: 0.9, align: 'right' }, { key: 'g', label: 'Grade', w: 0.9 }, { key: 'd', label: 'Date done', w: 1.3 }], rows); }
+    } else if (key === 'progress') {
+      R.heading('Progress notes', { size: 14 });
+      subjectsOf(st).forEach(function (sj) { var pg = P.prog[sj]; if (!pg || !pg.blocks.length) return; var c = progCount(pg); R.space(4); R.para(sj + ': ' + c[0] + ' of ' + c[1] + ' ticks done (' + (c[1] ? Math.round(c[0] / c[1] * 100) : 0) + '%)', { bold: true, size: 10 });
+        var rows = []; pg.blocks.forEach(function (b) { rows.push({ __type: 'group', label: b.t }); b.s.forEach(function (x) { rows.push({ t: x.t, c: x.c ? 'Done' : '-', w: x.w ? 'Done' : '-' }); }); });
+        R.table([{ key: 't', label: 'Topic', w: 4 }, { key: 'c', label: 'Class', w: 1 }, { key: 'w', label: 'Worksheets', w: 1.2 }], rows); R.space(6); });
+      if (!Object.keys(P.prog).some(function (k) { return P.prog[k].blocks.length; })) R.para('No topics added yet.');
+    } else if (key === 'attendance') {
+      R.heading('Attendance summary', { size: 14 }); var tt = today, byM = {};
+      lessonsOf(sid).forEach(function (l) { if (l.status === 'Present') { var m = String(l.date).slice(0, 7); byM[m] = (byM[m] || 0) + (+l.hours || 0); } });
+      var ms = monthsOf(sid, function (l) { return l.date <= tt || l.extra; }), rows = [];
+      ms.forEach(function (m) { var d = attDetail(sid, m); rows.push({ __type: 'group', label: monthLabel(m), right: r2h(byM[m]) + ' hours' });
+        [['Conducted', d.conducted], ['Cancelled', d.cancelled], ['Additional', d.additional], ['Replacement', d.replacement]].forEach(function (g) { rows.push({ k: g[0] + ' (' + g[1].length + ')', v: g[1].join('\n') || '-' }); }); });
+      if (rows.length) R.table([{ key: 'k', label: 'Type', w: 1.4 }, { key: 'v', label: 'Dates', w: 5 }], rows); else R.para('No classes yet.');
+    } else if (key === 'billing') {
+      R.heading('Billing summary', { size: 14 }); var ms2 = monthsOf(sid, billable), rows = [], owed = 0;
+      ms2.forEach(function (m) { var b = billMonth(sid, m); owed += b.owed; rows.push({ __type: 'group', label: monthLabel(m) + (b.weekly ? ' (billed weekly)' : ''), right: rm(b.amt) + ' · ' + b.status });
+        b.buckets.forEach(function (k) { if (b.weekly) rows.push({ d: 'Week of ' + ddmy(k.key) + ' · ' + (k.paid ? 'Paid' : 'Unpaid'), h: '', r: '', a: rm(k.amt) }); k.lines.forEach(function (x) { rows.push({ d: fd(x.date), h: String(r2h(x.hours)), r: rm(x.rate), a: rm(x.amt) }); }); }); });
+      if (rows.length) { R.para('Outstanding balance: ' + rm(owed), { bold: true, size: 11 }); R.table([{ key: 'd', label: 'Class date', w: 3 }, { key: 'h', label: 'Hours', w: 1, align: 'right' }, { key: 'r', label: 'Hourly rate', w: 1.4, align: 'right' }, { key: 'a', label: 'Amount', w: 1.4, align: 'right' }], rows); } else R.para('No billable classes yet.');
+    } else if (key === 'docs') {
+      R.heading('Documents', { size: 14 }); if (P.docs.length) R.table([{ key: 'n', label: 'Name', w: 2 }, { key: 'u', label: 'Link', w: 4 }], P.docs.map(function (d) { return { n: d.name, u: d.url }; })); else R.para('No documents added.');
+    }
+  }
+  P_.pdf = async function () {
+    var sid = ui.pf.sid, st = stuOf(sid); if (!st) return;
+    try {
+      toast('Building the PDF…'); var P = get(sid), p = P.profile;
+      var R = new L.Report({ title: 'Student Portfolio', subtitle: st.name, right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk · ' + st.name });
+      R.heading('Student information', { size: 14 });
+      var rows = [['Student', st.name], ['Syllabus', st.syllabus ? st.syllabus + (typeof sitLabel === 'function' ? ' ' + sitLabel(st) : '') : ''], ['Subject(s)', st.subject], ['Exam board', st.board], ['Level / form', st.level || p.form], ['School', p.school], ['Parent / guardian', p.parent], ['Contact', p.phone], ['Tuition started', p.start ? ddmy(p.start) : ''], ['Notes', p.notes]].filter(function (x) { return x[1]; }).map(function (x) { return { k: x[0], v: x[1] }; });
+      R.table([{ key: 'k', label: 'Item', w: 1.6 }, { key: 'v', label: 'Details', w: 5 }], rows);
+      ordered(sid, P, st).forEach(function (q) { R.newPage(false); pdfSection(R, q.k, sid, P, st); });
+      await L.saveBlob(L.safeName('Portfolio ' + st.name + ' ' + todayISO()) + '.pdf', R.finish().blob()); toast('Portfolio PDF ready');
     } catch (x) { toast(x.message || String(x), true); }
   };
 })();
