@@ -102,7 +102,11 @@
   function progCount(pg) { var a = 0, b = 0; pg.blocks.forEach(function (bl) { bl.s.forEach(function (s) { b += 2; a += (s.c ? 1 : 0) + (s.w ? 1 : 0); }); }); return [a, b]; }
 
   /* ---- sections ---- */
-  function card(title, body, act) { return '<div class="card" style="margin-bottom:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:15px;flex:1">' + title + '</b>' + (act || '') + '</div>' + body + '</div>'; }
+  var ICON = { 'Profile': '👤', 'Goals': '🎯', 'Shareable report': '📤', 'Exams': '📝', 'Grades and test results': '📊', 'Past year paper tracker': '🏆', 'Progress notes': '✅', 'Attendance summary': '📅', 'Billing summary': '💳', 'Documents': '📁' };
+  function card(title, body, act, noNum) {
+    var col = ui.pf.col && ui.pf.col[title], k = String(title).replace(/'/g, '');
+    return '<details class="pfsec"' + (col ? '' : ' open') + ' ontoggle="ui.pf.col=ui.pf.col||{};ui.pf.col[\'' + k + '\']=!this.open"><summary><span class="pfpill">' + (noNum ? '' : '<i>@@N@@</i>') + '<span aria-hidden="true">' + (ICON[title] || '') + '</span> ' + title + '</span><span class="pfact" onclick="event.stopPropagation()">' + (act || '') + '</span><span class="pfchev">⌄</span></summary><div class="pfbody">' + body + '</div></details>';
+  }
   function btn(t, js, cls) { return '<button class="btn' + (cls ? ' ' + cls : '') + '" style="padding:4px 10px;font-size:13px" onclick="' + js + '">' + t + '</button>'; }
   function kv(k, v) { return v ? '<div style="margin:2px 0"><span class="sub">' + k + ':</span> ' + eh(v) + '</div>' : ''; }
   function upcomingExams(sid) { var t = todayISO(); return (window.examsAll ? examsAll() : []).filter(function (e) { return e.studentId === sid && e.date >= t; }); }
@@ -115,9 +119,9 @@
   function secGoals(sid, P) {
     var g = P.goals, any = !!(g.initial || g.target || g.notes);
     var latest = P.tests.map(function (t) { return { t: t, p: testPct(t) }; }).filter(function (x) { return x.p != null; }).sort(function (a, b) { return a.t.date < b.t.date ? -1 : 1; }).pop();
-    var h = '<div style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:4px"><div><div class="sub">Initial grade</div><div style="font-size:22px;font-weight:600">' + (g.initial ? eh(g.initial) : '–') + '</div></div><div><div class="sub">Latest test</div><div style="font-size:22px;font-weight:600">' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) : '–') + '</div></div><div><div class="sub">Target grade</div><div style="font-size:22px;font-weight:600">' + (g.target ? eh(g.target) : '–') + '</div></div></div>' + kv('Goals', g.notes);
+    var h = '<div class="pftiles"><div class="pft"><span>Initial grade</span><b>' + (g.initial ? eh(g.initial) : '–') + '</b></div><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) : '–') + '</b></div><div class="pft"><span>Target grade</span><b>' + (g.target ? eh(g.target) : '–') + '</b></div></div>' + kv('Goals', g.notes);
     var rep = '<div style="display:flex;flex-direction:column;gap:8px"><div class="sub">Make a summary for the parent: choose what goes in, then copy it as a message or download a PDF.</div><div>' + btn('Shareable report', 'pf.report()', 'pri') + '</div></div>';
-    return { f: any, h: '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin-bottom:0">' + card('Goals', h, btn('Edit', 'pf.editGoals()')).replace('margin-bottom:12px', 'margin-bottom:0') + card('Shareable report', rep).replace('margin-bottom:12px', 'margin-bottom:0') + '</div><div style="height:12px"></div>' };
+    return { f: any, h: '<div class="pfrow">' + card('Goals', h, btn('Edit', 'pf.editGoals()')) + card('Shareable report', rep, '', 1) + '</div>' };
   }
   function secExams(sid, P) {
     var t = todayISO(), up = upcomingExams(sid), near = up.some(function (e) { return diffDays(t, e.date) <= 60; });
@@ -202,7 +206,10 @@
     var byM = {}; pr.forEach(function (l) { var m = String(l.date).slice(0, 7); byM[m] = (byM[m] || 0) + (+l.hours || 0); });
     var ms = Object.keys(byM).sort().slice(-6).reverse();
     var up = lessonsOf(sid).filter(function (l) { return l.date > t && l.status === 'Scheduled'; }).length;
-    var h = '<div style="display:flex;gap:18px;flex-wrap:wrap"><div><div class="sub">Classes attended</div><b style="font-size:20px">' + pr.length + '</b></div><div><div class="sub">Hours</div><b style="font-size:20px">' + (Math.round(hrs * 100) / 100) + '</b></div><div><div class="sub">Cancelled</div><b style="font-size:20px">' + cx + '</b></div><div><div class="sub">Extra / replacement ahead</div><b style="font-size:20px">' + up + '</b></div></div>'
+    var pct = ls.length ? Math.round(pr.length / ls.length * 100) : 0, mx = Math.max.apply(null, [1].concat(ms.map(function (m) { return byM[m]; })));
+    var bars = ms.slice().reverse().map(function (m) { return '<div class="pfbar" title="' + monthLabel(m) + ': ' + (Math.round(byM[m] * 100) / 100) + ' h"><i style="height:' + Math.max(4, Math.round(byM[m] / mx * 100)) + '%"></i><span>' + MONTHS[+m.slice(5) - 1].slice(0, 3) + '</span></div>'; }).join('');
+    var h = '<div style="display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end"><div><div class="pfbig">' + pct + '%</div><div class="sub">Present (' + pr.length + ' / ' + ls.length + ' classes)</div></div>' + (bars ? '<div class="pfbars">' + bars + '</div>' : '') + '</div>'
+      + '<div class="pftiles" style="margin-top:10px"><div class="pft"><span>Hours</span><b>' + (Math.round(hrs * 100) / 100) + '</b></div><div class="pft"><span>Cancelled</span><b>' + cx + '</b></div><div class="pft"><span>Extra / replacement ahead</span><b>' + up + '</b></div></div>'
       + (ms.length ? '<div class="tw" style="margin-top:8px"><table><thead><tr><th>Month</th><th class="num">Hours</th></tr></thead><tbody>' + ms.map(function (m) { return '<tr><td>' + monthLabel(m) + '</td><td class="num mono">' + (Math.round(byM[m] * 100) / 100) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '');
     return { f: ls.length > 0, h: card('Attendance summary', h, btn('Open Attendance', "go('attendance')")) };
   }
@@ -210,7 +217,8 @@
     var ls = lessonsOf(sid).filter(function (l) { return billable(l); }), byM = {};
     ls.forEach(function (l) { var m = String(l.date).slice(0, 7), r = rateFor(sid, l.date); byM[m] = byM[m] || { h: 0, a: 0 }; byM[m].h += +l.hours || 0; byM[m].a += (+l.hours || 0) * (r || 0); });
     var ms = Object.keys(byM).sort().reverse().slice(0, 6), unpaid = Object.keys(byM).filter(function (m) { return !isPaid(sid, m); }).length;
-    var h = ms.length ? '<div class="tw"><table><thead><tr><th>Month</th><th class="num">Hours</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' + ms.map(function (m) { return '<tr><td>' + monthLabel(m) + '</td><td class="num mono">' + (Math.round(byM[m].h * 100) / 100) + '</td><td class="num mono">' + rm(byM[m].a) + '</td><td>' + (isPaid(sid, m) ? '<span class="badge b-p">Paid</span>' : '<span class="badge b-a">Unpaid</span>') + '</td></tr>'; }).join('') + '</tbody></table></div><div class="sub" style="margin-top:6px">' + unpaid + ' month' + (unpaid === 1 ? '' : 's') + ' not yet marked paid.</div>' : '<div class="sub">No billable classes yet.</div>';
+    var owed = Object.keys(byM).filter(function (m) { return !isPaid(sid, m); }).reduce(function (a, m) { return a + byM[m].a; }, 0);
+    var h = ms.length ? '<div style="margin-bottom:8px"><div class="sub">Outstanding balance</div><div class="pfbig">' + rm(owed) + '</div></div><div class="tw"><table><thead><tr><th>Month</th><th class="num">Hours</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' + ms.map(function (m) { return '<tr><td>' + monthLabel(m) + '</td><td class="num mono">' + (Math.round(byM[m].h * 100) / 100) + '</td><td class="num mono">' + rm(byM[m].a) + '</td><td>' + (isPaid(sid, m) ? '<span class="badge b-p">Paid</span>' : '<span class="badge b-a">Unpaid</span>') + '</td></tr>'; }).join('') + '</tbody></table></div><div class="sub" style="margin-top:6px">' + unpaid + ' month' + (unpaid === 1 ? '' : 's') + ' not yet marked paid.</div>' : '<div class="sub">No billable classes yet.</div>';
     return { f: ls.length > 0, h: card('Billing summary', h, btn('Open Accounts', "go('accounts')")) };
   }
   function secDocs(sid, P) {
@@ -218,12 +226,39 @@
     return { f: P.docs.length > 0, h: card('Documents', h, btn('Add link', 'pf.addDoc()')) };
   }
 
+
+  var st = document.createElement('style');
+  st.textContent = '.pfhero{display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 6px rgba(15,76,92,.06)}'
+  + '.pfav{width:64px;height:64px;border-radius:50%;background:var(--sun,#F7E9A0);color:var(--teal);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;flex:none}'
+  + '.pfname{font-size:24px;font-weight:700;color:var(--teal)}.pfsyl{display:inline-block;background:#E9E6FB;color:#4F46C8;border-radius:8px;padding:1px 10px;font-size:12px;font-weight:600}'
+  + '.pfid{flex:1 1 200px}.pfinfo{flex:1 1 200px;border-left:1px solid var(--bd);padding-left:16px;font-size:13px;line-height:1.7}'
+  + '.pfkpi{display:flex;gap:8px;flex-wrap:wrap;width:100%}.pft{flex:1 1 90px;background:var(--panel2);border-radius:12px;padding:8px 12px;min-width:90px}.pft span{display:block;font-size:11.5px;color:var(--mut)}.pft b{font-size:20px;color:var(--teal)}.pft small{font-size:12px;font-weight:400;color:var(--mut)}'
+  + '.pftiles{display:flex;gap:8px;flex-wrap:wrap}'
+  + '.pfsec{margin:0 0 14px}.pfsec>summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer;margin-bottom:-14px;position:relative;z-index:1;padding-right:4px}.pfsec>summary::-webkit-details-marker{display:none}'
+  + '.pfpill{background:var(--teal);color:#fff;border-radius:14px 14px 14px 4px;padding:7px 18px 7px 12px;font-weight:700;font-size:15px;display:inline-flex;gap:8px;align-items:center;box-shadow:0 2px 6px rgba(15,76,92,.25)}.pfpill i{font-style:normal;opacity:.85}'
+  + '.pfact{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}.pfchev{color:var(--mut);font-size:20px;margin-top:14px;transition:transform .15s}.pfsec:not([open]) .pfchev{transform:rotate(-90deg)}'
+  + '.pfbody{background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:26px 16px 14px;box-shadow:0 1px 6px rgba(15,76,92,.06)}.pfsec:not([open])>summary{margin-bottom:0}'
+  + '.pfrow{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.pfrow .pfsec{margin:0 0 14px}'
+  + '.pfbig{font-size:30px;font-weight:700;color:var(--teal);line-height:1.1}'
+  + '.pfbars{display:flex;gap:5px;align-items:flex-end;height:64px;flex:1 1 160px;min-width:140px}.pfbar{flex:0 1 34px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center;font-size:9px;color:var(--mut)}.pfbar i{display:block;width:100%;max-width:26px;background:#2E9D5B;border-radius:3px 3px 0 0}'
+  + '#pfroot .btn.pri{background:var(--teal);border-color:var(--teal)}';
+  document.head.appendChild(st);
   /* ---- the page ---- */
+  function hero(sid, P, st) {
+    var t = todayISO(), ls = lessonsOf(sid).filter(function (l) { return l.date <= t && (l.status === 'Present' || l.status === 'Cancelled'); }), pr = ls.filter(function (l) { return l.status === 'Present'; }).length;
+    var latest = P.tests.map(function (x) { return { x: x, p: testPct(x) }; }).filter(function (q) { return q.p != null; }).sort(function (a, b) { return a.x.date < b.x.date ? -1 : 1; }).pop();
+    var tot = 0, got = 0; Object.keys(P.prog).forEach(function (k) { var c = progCount(P.prog[k]); got += c[0]; tot += c[1]; });
+    var up = upcomingExams(sid)[0], ini = st.name.split(/\s+/).map(function (w) { return w.charAt(0); }).slice(0, 2).join('').toUpperCase(), p = P.profile;
+    var info = [p.phone && '📞 ' + eh(p.phone), p.school && '🏫 ' + eh(p.school), p.parent && '👪 ' + eh(p.parent), p.start && '🗓 Since ' + ddmy(p.start)].filter(Boolean).join('</div><div>');
+    return '<div class="pfhero"><div class="pfid"><div class="pfname">' + eh(st.name) + '</div><div>' + (st.syllabus ? '<span class="pfsyl">' + eh(st.syllabus) + '</span> ' : '') + '<span class="sub">' + eh([st.subject, st.level || p.form].filter(Boolean).join(' · ')) + '</span></div></div>' + (info ? '<div class="pfinfo"><div>' + info + '</div></div>' : '')
+      + '<div class="pfkpi"><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) + ' <small>' + latest.p + '%</small>' : '–') + '</b></div><div class="pft"><span>Target</span><b>' + (P.goals.target ? eh(P.goals.target) : '–') + '</b></div><div class="pft"><span>Attendance</span><b>' + (ls.length ? Math.round(pr / ls.length * 100) + '%' : '–') + '</b></div><div class="pft"><span>Syllabus</span><b>' + (tot ? Math.round(got / tot * 100) + '%' : '–') + '</b></div><div class="pft"><span>Next exam</span><b>' + (up ? diffDays(t, up.date) + ' d' : '–') + '</b></div></div></div>';
+  }
   function body(sid) {
     var st = stuOf(sid); if (!st) return '';
     var P = get(sid);
     var secs = [secProfile(sid, P, st), secGoals(sid, P), secExams(sid, P), secGrades(sid, P), secTracker(sid, P), secProgress(sid, P, st), secAttendance(sid), secBilling(sid), secDocs(sid, P)];
-    return secs.filter(function (s) { return s.f; }).concat(secs.filter(function (s) { return !s.f; })).map(function (s) { return s.h; }).join('');
+    var n = 0;
+    return hero(sid, P, st) + secs.filter(function (s) { return s.f; }).concat(secs.filter(function (s) { return !s.f; })).map(function (s) { return s.h.replace(/@@N@@/g, function () { return pad(++n); }); }).join('');
   }
   function tabs() { var a = ui.stTab === 'pf'; return '<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn' + (a ? '' : ' pri') + '" onclick="ui.stTab=\'list\';render()">Students</button><button class="btn' + (a ? ' pri' : '') + '" onclick="ui.stTab=\'pf\';render()">Portfolio</button></div>'; }
   var prevStudents = PAGES.students;
@@ -232,7 +267,7 @@
     var list = activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; });
     if (!ui.pf.sid || !stuOf(ui.pf.sid)) ui.pf.sid = list.length ? list[0].id : '';
     return tabs() + '<div class="head"><h1>Student portfolio</h1><span>' + (list.length ? '<select onchange="ui.pf.sid=this.value;ui.pf.y=\'\';ui.pf.sit=\'\';ui.pf.sub=0;render()" aria-label="Student">' + list.map(function (s) { return '<option value="' + s.id + '"' + (s.id === ui.pf.sid ? ' selected' : '') + '>' + eh(s.name) + '</option>'; }).join('') + '</select>' : '') + '</span></div>'
-      + (ui.pf.sid ? body(ui.pf.sid) : '<div class="card empty">Add a student first.</div>');
+      + (ui.pf.sid ? '<div id="pfroot">' + body(ui.pf.sid) + '</div>' : '<div class="card empty">Add a student first.</div>');
   };
 
   /* ---- actions ---- */
