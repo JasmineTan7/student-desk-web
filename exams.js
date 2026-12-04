@@ -2,7 +2,8 @@
    Exams are saved in the Exams sheet and removed 14 days after their date. */
 (function () {
   'use strict';
-  var LEVELS = ['A2', 'AS', 'IGCSE'];   // alphabetical
+  var LEVELS = ['A2', 'AS', 'IGCSE', 'School'];   // alphabetical
+  var BOARDS = ['AQA', 'CIE', 'Edexcel', 'IB', 'OCR', 'Oxford AQA', 'School'];
   var KEEP_DAYS = 14;
   var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WDF = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   ui.ex = ui.ex || { lvl: '', sid: '', q: '', qOpen: false, view: 'list', cal: '' };
@@ -15,7 +16,10 @@
   function diffDays(a, b) { return Math.round((dOf(b) - dOf(a)) / 86400000); }
   function ddmy(iso) { return iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4); }
   function stuOf(id) { return (S.students || []).filter(function (x) { return x.id === id; })[0]; }
-  function stuName(id) { var s = stuOf(id); return s ? s.name : '(deleted student)'; }
+  function stuName(id) { if (!id) return ''; var s = stuOf(id); return s ? s.name : '(deleted student)'; }
+  function examName(e) { return [e.board, e.level, e.subject].filter(Boolean).join(' '); }
+  function session(t) { if (!t) return ''; var h = +String(t).slice(0, 2); return h < 12 ? 'AM' : h < 18 ? 'PM' : 'EV'; }
+  function joinDot(a) { return a.filter(Boolean).join(' · '); }
   function lvlColor(l) { var y = (window.SYL || []).filter(function (x) { return x.k === l; })[0]; return y ? y.c : '#6B7B7E'; }
   function endHM(t, h) { if (!t) return ''; var a = t.split(':'), m = (+a[0]) * 60 + (+a[1]) + Math.round((+h || 0) * 60); return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); }
 
@@ -30,7 +34,7 @@
     return examsAll().filter(function (e) {
       if (f.lvl && e.level !== f.lvl) return false;
       if (f.sid && e.studentId !== f.sid) return false;
-      if (q && (e.subject + ' ' + e.paper + ' ' + stuName(e.studentId) + ' ' + e.level + ' ' + (e.venue || '') + ' ' + (e.note || '')).toLowerCase().indexOf(q) < 0) return false;
+      if (q && (e.subject + ' ' + e.paper + ' ' + stuName(e.studentId) + ' ' + e.level + ' ' + (e.board || '') + ' ' + (e.venue || '') + ' ' + (e.note || '')).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
   }
@@ -69,7 +73,7 @@
     var t = e.time ? e.time + (e.hours ? '–' + endHM(e.time, e.hours) : '') : 'time not set';
     return '<div class="trow" style="cursor:pointer;' + (past ? 'opacity:.6' : '') + '" onclick="examForm(\'' + e.id + '\')">'
       + '<div style="min-width:78px"><b>' + WD[dOf(e.date).getDay()] + ' ' + e.date.slice(8) + '/' + e.date.slice(5, 7) + '</b><div class="sub">' + t + '</div></div>'
-      + '<div style="flex:1;min-width:0"><div style="font-weight:600;word-break:break-word">' + esc(e.subject) + (e.paper ? ' · ' + esc(e.paper) : '') + '</div><div class="sub">' + esc(stuName(e.studentId)) + (e.venue ? ' · ' + esc(e.venue) : '') + (e.note ? ' · ' + esc(e.note) : '') + '</div></div>'
+      + '<div style="flex:1;min-width:0"><div style="font-weight:600;word-break:break-word">' + esc(e.subject) + (e.paper ? ' · ' + esc(e.paper) : '') + '</div><div class="sub">' + esc(joinDot([e.board, stuName(e.studentId), e.venue, e.note])) + '</div></div>'
       + '<div style="text-align:right"><span class="badge" style="background:' + lvlColor(e.level) + ';color:#fff">' + esc(e.level) + '</span><div class="sub">' + whenLabel(e) + '</div></div></div>';
   }
   function listView() {
@@ -123,7 +127,7 @@
     if (!l.length) return '<div class="card" style="margin-top:10px"><div class="sub">No upcoming exams' + (ui.ex.lvl || ui.ex.sid || ui.ex.q ? ' for these filters' : '') + '.</div></div>';
     var n = l[0];
     return '<div class="card" style="margin-top:10px;text-align:center;padding:22px 14px"><div class="sub">Next exam</div><div style="font-size:20px;font-weight:700;margin:4px 0">' + esc(n.subject) + (n.paper ? ' · ' + esc(n.paper) : '') + '</div>'
-      + '<div class="sub" style="margin-bottom:14px">' + esc(stuName(n.studentId)) + ' · ' + esc(n.level) + ' · ' + ddmy(n.date) + (n.time ? ' ' + n.time : '') + '</div><div id="exCd" data-at="' + startMs(n) + '">' + cdBox(parts(startMs(n) - Date.now()), true) + '</div></div>'
+      + '<div class="sub" style="margin-bottom:14px">' + esc(joinDot([n.board, stuName(n.studentId), n.level, ddmy(n.date) + (n.time ? ' ' + n.time : '')])) + '</div><div id="exCd" data-at="' + startMs(n) + '">' + cdBox(parts(startMs(n) - Date.now()), true) + '</div></div>'
       + (l.length > 1 ? '<div class="card" style="margin-top:10px;padding-top:4px">' + l.slice(1).map(function (e) { return row(e); }).join('') + '</div>' : '');
   }
   function tick() {
@@ -143,11 +147,13 @@
     var e = id ? (S.exams || []).filter(function (x) { return x.id === id; })[0] : null; e = e || {};
     var sts = (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) === 'active' || s.id === e.studentId; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     var sel = e.studentId || ui.ex.sid || '';
-    var html = '<div class="row2"><div><label>Student</label><select id="xS" onchange="examAuto()"><option value="">Choose…</option>' + sts.map(function (s) { return '<option value="' + s.id + '"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>'
-      + '<div><label>Level</label><select id="xL">' + LEVELS.map(function (l) { return '<option' + ((e.level || 'IGCSE') === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></div></div>'
-      + '<div class="row2"><div><label>Subject</label><input id="xJ" list="xJl" value="' + esc(e.subject || '') + '" placeholder="e.g. Mathematics"><datalist id="xJl"></datalist></div><div><label>Paper</label><input id="xP" value="' + esc(e.paper || '') + '" placeholder="e.g. Paper 21"></div></div>'
-      + '<div class="row2"><div><label>Date</label><input id="xD" type="date" value="' + esc(e.date || ui.ex.day || '') + '"></div><div><label>Start time</label><input id="xT" type="time" value="' + esc(e.time || '') + '"></div></div>'
-      + '<div class="row2"><div><label>Length (hours)</label><input id="xH" type="number" step="0.25" min="0" value="' + esc(e.hours || '') + '" placeholder="e.g. 1.5"></div><div><label>Venue</label><input id="xV" value="' + esc(e.venue || '') + '"></div></div>'
+    var html = '<div class="row2"><div><label>Student (optional)</label><select id="xS" onchange="examAuto()"><option value="">No student</option>' + sts.map(function (s) { return '<option value="' + s.id + '"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>'
+      + '<div><label>Exam board</label><input id="xB" list="xBl" value="' + esc(e.board || '') + '" placeholder="e.g. CIE"><datalist id="xBl">' + BOARDS.map(function (b) { return '<option value="' + b + '">'; }).join('') + '</datalist></div></div>'
+      + '<div class="row2"><div><label>Level</label><select id="xL">' + LEVELS.map(function (l) { return '<option' + ((e.level || 'IGCSE') === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></div>'
+      + '<div><label>Subject</label><input id="xJ" list="xJl" value="' + esc(e.subject || '') + '" placeholder="e.g. Mathematics"><datalist id="xJl"></datalist></div></div>'
+      + '<div class="row2"><div><label>Paper</label><input id="xP" value="' + esc(e.paper || '') + '" placeholder="e.g. Paper 21"></div><div><label>Venue</label><input id="xV" value="' + esc(e.venue || '') + '"></div></div>'
+      + '<div class="row2"><div><label>Date</label><input id="xD" type="date" value="' + esc(e.date || ui.ex.day || '') + '"></div><div><label>Start time (optional)</label><input id="xT" type="time" value="' + esc(e.time || '') + '"></div></div>'
+      + '<div class="row2"><div><label>Length in hours (optional)</label><input id="xH" type="number" step="0.25" min="0" value="' + esc(e.hours || '') + '" placeholder="e.g. 1.5"></div><div></div></div>'
       + '<label>Note</label><textarea id="xN" maxlength="300" style="min-height:60px">' + esc(e.note || '') + '</textarea>';
     openDrawer(id ? 'Edit exam' : 'Add exam', html, (id ? '<button class="btn dng" onclick="examDel(\'' + id + '\')">Delete</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="examSave(\'' + (id || '') + '\')">Save</button>');
     examAuto(true);
@@ -157,11 +163,11 @@
     var subs = s && typeof subjects === 'function' ? subjects(s) : [];
     dl.innerHTML = subs.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
     if (s && !keep && LEVELS.indexOf(s.syllabus) >= 0) $('xL').value = s.syllabus;
+    if (s && !keep && !$('xB').value && /igcse|as|a2/i.test(s.syllabus || '')) $('xB').value = 'CIE';
     if (s && !keep && !$('xJ').value && subs.length === 1) $('xJ').value = subs[0];
   };
   window.examSave = function (id) {
-    var o = { id: id || uid(), studentId: $('xS').value, level: $('xL').value, subject: $('xJ').value.trim(), paper: $('xP').value.trim(), date: $('xD').value, time: $('xT').value, hours: +$('xH').value || '', venue: $('xV').value.trim(), note: $('xN').value.trim() };
-    if (!o.studentId) { toast('Choose the student.', true); return; }
+    var o = { id: id || uid(), studentId: $('xS').value, level: $('xL').value, subject: $('xJ').value.trim(), paper: $('xP').value.trim(), date: $('xD').value, time: $('xT').value, hours: +$('xH').value || '', venue: $('xV').value.trim(), note: $('xN').value.trim(), board: $('xB').value.trim() };
     if (!o.subject) { toast('Enter the subject.', true); return; }
     if (!o.date) { toast('Choose the date.', true); return; }
     S.exams = S.exams || [];
@@ -194,7 +200,7 @@
   };
   /* settings for each widget: background, opacity, colours, text size, size, and (planner lists) which parts of a line to show */
   var DEF = { title: '', bg: 1, op: 100, col: 'auto', fs: 1, w: 0, h: 0, end: 1, sub: 1, syl: 1 };
-  function wgCfg(k) { var o = {}; try { o = (JSON.parse(localStorage.getItem('sd_wgs') || '{}') || {})[k] || {}; } catch (e) {} var r = {}; Object.keys(DEF).forEach(function (x) { r[x] = o[x] === undefined ? DEF[x] : o[x]; }); return r; }
+  function wgCfg(k) { var o = {}; try { o = (JSON.parse(localStorage.getItem('sd_wgs') || '{}') || {})[k] || {}; } catch (e) {} var r = {}; Object.keys(DEF).forEach(function (x) { r[x] = o[x] === undefined ? DEF[x] : o[x]; }); if (k === 'excount' && o.bg === undefined) r.bg = 0; return r; }
   function wgCfgSet(k, part) { var all = {}; try { all = JSON.parse(localStorage.getItem('sd_wgs') || '{}') || {}; } catch (e) {} all[k] = Object.assign({}, all[k] || {}, part); try { localStorage.setItem('sd_wgs', JSON.stringify(all)); } catch (e) {} }
   function wgStyle(c) {
     var base = c.col === 'dark' ? '23,23,23' : '255,255,255', a = (c.op / 100).toFixed(2), st = '';
@@ -267,13 +273,29 @@
   function evLine(p, c) { return '<div style="padding:2px 0;word-break:break-word">' + esc(lineText(lineInfo(p), c)) + '</div>'; }
   function wgBody(k) {
     var l = upcoming(examsAll());
-    if (k === 'exlist') return l.length ? l.slice(0, 6).map(compactRow).join('') : '<div class="sub">No upcoming exams.</div>';
+    if (k === 'exlist') {   // {Date} {AM/PM/EV} {Exam board} {Level} {Subject}, with an empty line after each date
+      if (!l.length) return '<div class="sub">No upcoming exams.</div>';
+      var out0 = '';
+      l.slice(0, 25).forEach(function (e, i, a) {
+        out0 += '<div style="padding:1px 0;cursor:pointer;word-break:break-word" onclick="go(\'exams\')">' + esc([ddmy(e.date), session(e.time), examName(e)].filter(Boolean).join(' ')) + '</div>';
+        if (i === a.length - 1 || a[i + 1].date !== e.date) out0 += '<div style="height:1em"></div>';
+      });
+      return out0;
+    }
     if (k === 'excal') { var ym = todayISO().slice(0, 7); return '<div style="max-width:300px"><div class="sub" style="margin-bottom:4px">' + MONTHS[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4) + '</div>' + monthGrid(ym, examsAll(), '') + '</div>'; }
-    if (k === 'excount') { if (!l.length) return '<div class="sub">No upcoming exams.</div>'; var n = l[0]; return '<div style="text-align:center"><div style="font-weight:700">' + esc(n.subject) + (n.paper ? ' · ' + esc(n.paper) : '') + '</div><div class="sub" style="margin-bottom:8px">' + esc(stuName(n.studentId)) + ' · ' + ddmy(n.date) + '</div><div style="font-size:40px;font-weight:800;line-height:1.1">' + daysLeft(n) + '</div><div class="sub">' + (daysLeftN(n) === 1 ? 'day' : 'days') + '</div></div>'; }
+    if (k === 'excount') {   // a white circle with the days and a blue ring that fills as the exam gets closer
+      if (!l.length) return '<div class="sub">No upcoming exams.</div>';
+      var n = l[0], dl = daysLeftN(n), fr = Math.min(1, Math.max(0.02, dl / 30)), R = 52, C = 2 * Math.PI * R;
+      return '<div style="text-align:center;cursor:pointer" onclick="go(\'exams\')"><svg viewBox="0 0 120 120" width="150" height="150"><circle cx="60" cy="60" r="' + R + '" fill="#fff" stroke="#c8c8c8" stroke-width="1.2"/>'
+        + '<circle cx="60" cy="60" r="' + R + '" fill="none" stroke="#1B9AD6" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + (C * fr).toFixed(1) + ' ' + C.toFixed(1) + '" transform="rotate(-90 60 60)"/>'
+        + (dl === 0 ? '<text x="60" y="68" text-anchor="middle" font-size="24" font-weight="700" fill="#111">Today</text>'
+          : '<text x="60" y="68" text-anchor="middle" font-size="' + (String(dl).length >= 3 ? 34 : 44) + '" fill="#111">' + dl + '</text><text x="60" y="88" text-anchor="middle" font-size="12" fill="#111">' + (dl === 1 ? 'Day' : 'Days') + '</text>')
+        + '</svg><div style="font-weight:600;margin-top:2px;word-break:break-word">' + esc(examName(n)) + '</div></div>';
+    }
     if (k === 'pday') { var t = todayISO(), it = dayItems(t), c0 = wgCfg(k); return '<div style="font-weight:700;margin-bottom:2px">' + dayHead(t) + '</div>' + (it.length ? it.map(function (p) { return evLine(p, c0); }).join('') : '<div class="sub">Nothing planned today.</div>'); }
     if (k === 'pweek') {
       var t0 = todayISO(), dow = (dOf(t0).getDay() + 6) % 7, ws = addDays(t0, -dow), out = '';
-      var c1 = wgCfg(k); for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayItems(iso); out += '<div style="margin-top:10px"><b' + (iso === t0 ? ' style="color:#F26B2B"' : '') + '>' + dayHead(iso) + '</b>' + (it2.length ? it2.map(function (p) { return evLine(p, c1); }).join('') : '<div class="sub">Free</div>') + '</div>'; }
+      var c1 = wgCfg(k); for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayItems(iso); out += '<div><b' + (iso === t0 ? ' style="color:#F26B2B"' : '') + '>' + dayHead(iso) + '</b>' + (it2.length ? it2.map(function (p) { return evLine(p, c1); }).join('') : '<div class="sub">Free</div>') + '</div><div style="height:1em"></div>'; }
       return out;
     }
     return '';
@@ -319,7 +341,7 @@
     try {
       var t0 = todayISO(), days = {}, i;
       for (i = 0; i < 35; i++) { var iso = addDays(t0, i - ((dOf(t0).getDay() + 6) % 7)); days[iso] = dayItems(iso).map(lineInfo); }
-      var ex = examsAll().map(function (e) { return { d: e.date, t: e.time || '', s: e.subject + (e.paper ? ' · ' + e.paper : ''), w: stuName(e.studentId), l: e.level, h: +e.hours || 0 }; });
+      var ex = examsAll().map(function (e) { return { d: e.date, t: e.time || '', s: e.subject, b: e.board || '', p: e.paper || '', w: stuName(e.studentId), l: e.level, h: +e.hours || 0 }; });
       var js = JSON.stringify({ at: t0, ex: ex, days: days });
       if (js === lastW) return; lastW = js; AndroidAlarm.setWidgetData(js);
     } catch (e) {}
