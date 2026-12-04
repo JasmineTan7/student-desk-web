@@ -192,9 +192,56 @@
       + keys.map(function (k) { var on = a.indexOf(k) >= 0; return '<div class="trow"><div style="flex:1"><b>' + WG[k].name + '</b><div class="sub">' + WG[k].sub + '</div></div><button class="btn sm' + (on ? ' pri' : '') + '" onclick="wgToggle(\'' + k + '\')">' + (on ? 'Added' : 'Add') + '</button></div>'; }).join('');
     openDrawer('Widgets', html, '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Done</button>');
   };
-  function wgCard(k, body, goto) {
-    return '<div class="card" style="min-width:250px;flex:1 1 290px;max-width:420px"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><b style="flex:1;cursor:pointer" onclick="go(\'' + goto + '\')">' + WG[k].name + '</b><button class="btn sm" aria-label="Remove widget" title="Remove" onclick="wgToggle(\'' + k + '\')">×</button></div>' + body + '</div>';
+  /* settings for each widget: background, opacity, colours, text size, size, and (planner lists) which parts of a line to show */
+  var DEF = { title: '', bg: 1, op: 100, col: 'auto', fs: 1, w: 0, h: 0, end: 1, sub: 1, syl: 1 };
+  function wgCfg(k) { var o = {}; try { o = (JSON.parse(localStorage.getItem('sd_wgs') || '{}') || {})[k] || {}; } catch (e) {} var r = {}; Object.keys(DEF).forEach(function (x) { r[x] = o[x] === undefined ? DEF[x] : o[x]; }); return r; }
+  function wgCfgSet(k, part) { var all = {}; try { all = JSON.parse(localStorage.getItem('sd_wgs') || '{}') || {}; } catch (e) {} all[k] = Object.assign({}, all[k] || {}, part); try { localStorage.setItem('sd_wgs', JSON.stringify(all)); } catch (e) {} }
+  function wgStyle(c) {
+    var base = c.col === 'dark' ? '23,23,23' : '255,255,255', a = (c.op / 100).toFixed(2), st = '';
+    st += c.bg ? 'background:rgba(' + base + ',' + a + ');' : 'background:transparent;box-shadow:none;border-color:transparent;';
+    if (c.col === 'dark') st += 'color:#f3f3f3;'; else if (c.col === 'light') st += 'color:#12343B;';
+    st += 'font-size:' + [12, 14, 17][c.fs] + 'px;';
+    st += c.w ? 'width:' + c.w + 'px;' : 'min-width:250px;flex:1 1 290px;max-width:420px;';
+    if (c.h) st += 'height:' + c.h + 'px;';
+    return st + 'resize:both;overflow:auto;';
   }
+  function wgCard(k, body, goto) {
+    var c = wgCfg(k);
+    return '<div class="card wgc" data-wk="' + k + '" style="' + wgStyle(c) + '"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><b style="flex:1;cursor:pointer" onclick="go(\'' + goto + '\')">' + esc(c.title || WG[k].name) + '</b><button class="btn sm" aria-label="Settings" title="Settings" onclick="wgSettings(\'' + k + '\')">⚙</button><button class="btn sm" aria-label="Remove widget" title="Remove" onclick="wgToggle(\'' + k + '\')">×</button></div>' + body + '</div>';
+  }
+  /* a card dragged to a new size by its corner keeps that size */
+  function saveSizes() {
+    document.querySelectorAll('.wgc[data-touched]').forEach(function (el) {
+      var w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight), moved = Math.abs(w - +el.dataset.w0) > 4 || Math.abs(h - +el.dataset.h0) > 4;
+      delete el.dataset.touched; if (moved) wgCfgSet(el.dataset.wk, { w: w, h: h });
+    });
+  }
+  document.addEventListener('pointerdown', function (e) {
+    var el = e.target.closest && e.target.closest('.wgc'); if (!el) return;
+    var r = el.getBoundingClientRect();
+    if (e.clientX > r.right - 24 && e.clientY > r.bottom - 24) { el.dataset.touched = '1'; el.dataset.w0 = el.offsetWidth; el.dataset.h0 = el.offsetHeight; }
+  });
+  document.addEventListener('pointerup', function () { setTimeout(saveSizes, 80); });
+  window.wgSettings = function (k) {
+    var c = wgCfg(k), planner = WG[k].page === 'planner', opt = function (v, cur, t) { return '<option value="' + v + '"' + (String(cur) === String(v) ? ' selected' : '') + '>' + t + '</option>'; };
+    var html = '<label>Title</label><input id="wT" value="' + esc(c.title) + '" placeholder="' + esc(WG[k].name) + '" oninput="wgApply(\'' + k + '\')"><div class="row2"><div><label>Background</label><select id="wB" onchange="wgApply(\'' + k + '\')">' + opt(1, c.bg, 'On') + opt(0, c.bg, 'Off') + '</select></div>'
+      + '<div><label>Colours</label><select id="wC" onchange="wgApply(\'' + k + '\')">' + opt('auto', c.col, 'Match the app') + opt('light', c.col, 'Light') + opt('dark', c.col, 'Dark') + '</select></div></div>'
+      + '<label>Opacity: <span id="wOv">' + c.op + '%</span></label><input id="wO" type="range" min="0" max="100" step="5" value="' + c.op + '" oninput="wgApply(\'' + k + '\')">'
+      + '<div class="row2"><div><label>Text size</label><select id="wF" onchange="wgApply(\'' + k + '\')">' + opt(0, c.fs, 'Small') + opt(1, c.fs, 'Medium') + opt(2, c.fs, 'Large') + '</select></div>'
+      + '<div><label>Size</label><select id="wZ" onchange="wgApply(\'' + k + '\')">' + opt('0|0', (c.w || 0) + '|' + (c.h || 0), 'Automatic') + opt('260|0', (c.w || 0) + '|' + (c.h || 0), 'Narrow') + opt('420|0', (c.w || 0) + '|' + (c.h || 0), 'Wide') + opt('620|0', (c.w || 0) + '|' + (c.h || 0), 'Extra wide') + '</select></div></div>'
+      + '<div class="hint">You can also drag the bottom-right corner of a widget to resize it.</div>'
+      + (planner ? '<div style="margin-top:8px"><b>Show in each line</b></div><label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;margin-top:6px"><input type="checkbox" style="width:auto;min-height:0;flex:none;margin:0" id="wE"' + (c.end ? ' checked' : '') + ' onchange="wgApply(\'' + k + '\')">Ending time</label>'
+        + '<label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;margin-top:6px"><input type="checkbox" style="width:auto;min-height:0;flex:none;margin:0" id="wS"' + (c.sub ? ' checked' : '') + ' onchange="wgApply(\'' + k + '\')">Subject</label>'
+        + '<label style="display:flex;gap:8px;align-items:center;justify-content:flex-start;margin-top:6px"><input type="checkbox" style="width:auto;min-height:0;flex:none;margin:0" id="wY"' + (c.syl ? ' checked' : '') + ' onchange="wgApply(\'' + k + '\')">Syllabus</label>' : '');
+    openDrawer(WG[k].name + ': settings', html, '<button class="btn" onclick="wgReset(\'' + k + '\')">Reset</button><span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Done</button>');
+  };
+  window.wgApply = function (k) {
+    var z = ($('wZ').value || '0|0').split('|');
+    var part = { title: $('wT').value.trim().slice(0, 60), bg: +$('wB').value, col: $('wC').value, op: +$('wO').value, fs: +$('wF').value, w: +z[0], h: +z[1] };
+    if ($('wE')) { part.end = $('wE').checked ? 1 : 0; part.sub = $('wS').checked ? 1 : 0; part.syl = $('wY').checked ? 1 : 0; }
+    $('wOv').textContent = part.op + '%'; wgCfgSet(k, part); wgPush(); if (ui.page === 'dashboard') render();
+  };
+  window.wgReset = function (k) { var all = {}; try { all = JSON.parse(localStorage.getItem('sd_wgs') || '{}') || {}; } catch (e) {} delete all[k]; try { localStorage.setItem('sd_wgs', JSON.stringify(all)); } catch (e) {} closeDrawer(); wgPush(); if (ui.page === 'dashboard') render(); };
   function compactRow(e) {
     return '<div style="display:flex;gap:8px;padding:4px 0;cursor:pointer" onclick="go(\'exams\')"><b style="min-width:66px">' + WD[dOf(e.date).getDay()] + ' ' + e.date.slice(8) + '/' + e.date.slice(5, 7) + '</b><span style="flex:1;min-width:0;word-break:break-word">' + esc(e.subject) + (e.paper ? ' · ' + esc(e.paper) : '') + '<span class="sub"> · ' + esc(stuName(e.studentId)) + ' · ' + esc(e.level) + '</span></span><span class="sub">' + whenLabel(e) + '</span></div>';
   }
@@ -205,16 +252,28 @@
       ui.pc = f; return l;
     } catch (e) { return []; }
   }
-  function evLine(p) { return '<div style="display:flex;gap:8px;padding:2px 0"><span class="mono" style="min-width:48px">' + esc(p.time || '') + '</span><span style="flex:1;word-break:break-word">' + esc(p.who && p.category === 'extra' ? p.title : (p.title || '')) + '</span></div>'; }
+  /* a planner line follows the timetable template:  {Starting time to Ending time} {Subject} {Student name} (Syllabus) */
+  function lineInfo(p) {
+    var st = stuOf(p.sid || p.studentId), o = { t: p.time || '', e: p.endTime || '', n: (p.title || '').slice(0, 80) };
+    if (st) { o.c = 1; o.w = st.name; o.s = st.subject || ''; o.y = st.syllabus || ''; }
+    return o;
+  }
+  function lineText(o, c) {
+    var time = o.t ? (o.e && c.end ? o.t + ' to ' + o.e : o.t) : '';
+    var txt = o.c ? [c.sub ? o.s : '', o.w, c.syl && o.y ? '(' + o.y + ')' : ''].filter(Boolean).join(' ') : o.n;
+    return (time ? time + '  ' : '') + txt;
+  }
+  function dayHead(iso) { return WDF[dOf(iso).getDay()] + ' ' + (+iso.slice(8)) + '/' + (+iso.slice(5, 7)); }
+  function evLine(p, c) { return '<div style="padding:2px 0;word-break:break-word">' + esc(lineText(lineInfo(p), c)) + '</div>'; }
   function wgBody(k) {
     var l = upcoming(examsAll());
     if (k === 'exlist') return l.length ? l.slice(0, 6).map(compactRow).join('') : '<div class="sub">No upcoming exams.</div>';
     if (k === 'excal') { var ym = todayISO().slice(0, 7); return '<div style="max-width:300px"><div class="sub" style="margin-bottom:4px">' + MONTHS[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4) + '</div>' + monthGrid(ym, examsAll(), '') + '</div>'; }
     if (k === 'excount') { if (!l.length) return '<div class="sub">No upcoming exams.</div>'; var n = l[0]; return '<div style="text-align:center"><div style="font-weight:700">' + esc(n.subject) + (n.paper ? ' · ' + esc(n.paper) : '') + '</div><div class="sub" style="margin-bottom:8px">' + esc(stuName(n.studentId)) + ' · ' + ddmy(n.date) + '</div><div style="font-size:40px;font-weight:800;line-height:1.1">' + daysLeft(n) + '</div><div class="sub">' + (daysLeftN(n) === 1 ? 'day' : 'days') + '</div></div>'; }
-    if (k === 'pday') { var t = todayISO(), it = dayItems(t); return '<div class="sub" style="margin-bottom:4px">' + WDF[dOf(t).getDay()] + ' ' + ddmy(t) + '</div>' + (it.length ? it.map(evLine).join('') : '<div class="sub">Nothing planned today.</div>'); }
+    if (k === 'pday') { var t = todayISO(), it = dayItems(t), c0 = wgCfg(k); return '<div style="font-weight:700;margin-bottom:2px">' + dayHead(t) + '</div>' + (it.length ? it.map(function (p) { return evLine(p, c0); }).join('') : '<div class="sub">Nothing planned today.</div>'); }
     if (k === 'pweek') {
       var t0 = todayISO(), dow = (dOf(t0).getDay() + 6) % 7, ws = addDays(t0, -dow), out = '';
-      for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayItems(iso); out += '<div style="margin-top:6px"><b' + (iso === t0 ? ' style="color:#F26B2B"' : '') + '>' + WD[dOf(iso).getDay()] + ' ' + iso.slice(8) + '/' + iso.slice(5, 7) + '</b>' + (it2.length ? it2.map(evLine).join('') : '<div class="sub">Free</div>') + '</div>'; }
+      var c1 = wgCfg(k); for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayItems(iso); out += '<div style="margin-top:10px"><b' + (iso === t0 ? ' style="color:#F26B2B"' : '') + '>' + dayHead(iso) + '</b>' + (it2.length ? it2.map(function (p) { return evLine(p, c1); }).join('') : '<div class="sub">Free</div>') + '</div>'; }
       return out;
     }
     return '';
@@ -228,6 +287,18 @@
   var dashPrev = PAGES.dashboard;
   PAGES.dashboard = function () { return dashPrev() + '<div class="wgrow" style="clear:both;position:relative">' + wgHtml() + '</div>'; };
 
+  /* the Dashboard blocks can be moved around, so keep the widgets below the lowest block */
+  function fixWg() {
+    var d = document.querySelector('.dash'), w = document.querySelector('.wgrow'); if (!d || !w) return;
+    w.style.marginTop = '0';
+    var maxB = 0; d.querySelectorAll('[data-d], .head').forEach(function (el) { var r = el.getBoundingClientRect(); if (r.height && r.bottom > maxB) maxB = r.bottom; });
+    var dB = d.getBoundingClientRect().bottom;
+    if (maxB > dB) w.style.marginTop = Math.ceil(maxB - dB + 16) + 'px';
+  }
+  var render0 = window.render;
+  window.render = function () { var r = render0.apply(this, arguments); setTimeout(fixWg, 0); setTimeout(fixWg, 400); try { if (window.wgPush) window.wgPush(); } catch (e) {} return r; };
+  window.addEventListener('resize', function () { setTimeout(fixWg, 100); });
+
   /* ---- sidebar tab ---- */
   (function addNav() {
     var pl = document.querySelector('.nav[data-p="planner"]'); if (!pl || document.querySelector('.nav[data-p="exams"]')) return;
@@ -239,16 +310,20 @@
 
   /* ---- Android home-screen widgets: send the data they show ---- */
   var lastW = '';
-  window.wgPush = function () {
+  var pushT = 0;
+  window.wgPush = function () {   // runs right after any change, online or not (a short wait lets a burst of taps count once)
     if (!window.AndroidAlarm || !AndroidAlarm.setWidgetData) return;
+    clearTimeout(pushT); pushT = setTimeout(doPush, 250);
+  };
+  function doPush() {
     try {
       var t0 = todayISO(), days = {}, i;
-      for (i = 0; i < 14; i++) { var iso = addDays(t0, i - ((dOf(t0).getDay() + 6) % 7)); days[iso] = dayItems(iso).map(function (p) { return { t: p.time || '', n: (p.title || '').slice(0, 60) }; }); }
+      for (i = 0; i < 35; i++) { var iso = addDays(t0, i - ((dOf(t0).getDay() + 6) % 7)); days[iso] = dayItems(iso).map(lineInfo); }
       var ex = examsAll().map(function (e) { return { d: e.date, t: e.time || '', s: e.subject + (e.paper ? ' · ' + e.paper : ''), w: stuName(e.studentId), l: e.level, h: +e.hours || 0 }; });
       var js = JSON.stringify({ at: t0, ex: ex, days: days });
       if (js === lastW) return; lastW = js; AndroidAlarm.setWidgetData(js);
     } catch (e) {}
-  };
+  }
   var ns0 = window.nativeSync;
   window.nativeSync = function () { try { if (ns0) ns0(); } catch (e) {} window.wgPush(); };
   setInterval(function () { if (window.S && S.students) window.wgPush(); }, 600000);
