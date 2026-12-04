@@ -1,0 +1,255 @@
+/* Exams tab + widgets (exam list / calendar / countdown, planner day / week).
+   Exams are saved in the Exams sheet and removed 14 days after their date. */
+(function () {
+  'use strict';
+  var LEVELS = ['A2', 'AS', 'IGCSE'];   // alphabetical
+  var KEEP_DAYS = 14;
+  var WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], WDF = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  ui.ex = ui.ex || { lvl: '', sid: '', q: '', qOpen: false, view: 'list', cal: '' };
+  CRUMB.exams = 'Exams';
+
+  function pad(n) { return ('0' + n).slice(-2); }
+  function isoOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function dOf(iso) { return new Date(iso + 'T12:00:00'); }
+  function addDays(iso, n) { var d = dOf(iso); d.setDate(d.getDate() + n); return isoOf(d); }
+  function diffDays(a, b) { return Math.round((dOf(b) - dOf(a)) / 86400000); }
+  function ddmy(iso) { return iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4); }
+  function stuOf(id) { return (S.students || []).filter(function (x) { return x.id === id; })[0]; }
+  function stuName(id) { var s = stuOf(id); return s ? s.name : '(deleted student)'; }
+  function lvlColor(l) { var y = (window.SYL || []).filter(function (x) { return x.k === l; })[0]; return y ? y.c : '#6B7B7E'; }
+  function endHM(t, h) { if (!t) return ''; var a = t.split(':'), m = (+a[0]) * 60 + (+a[1]) + Math.round((+h || 0) * 60); return pad(Math.floor(m / 60) % 24) + ':' + pad(m % 60); }
+
+  /* ---- data ---- */
+  window.examsAll = function () {
+    var cut = addDays(todayISO(), -KEEP_DAYS);
+    return (S.exams || []).filter(function (e) { return e.date && String(e.date) >= cut; })
+      .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : String(a.time || '') < String(b.time || '') ? -1 : 1; });
+  };
+  function filtered(opts) {
+    var f = ui.ex, q = (f.q || '').trim().toLowerCase();
+    return examsAll().filter(function (e) {
+      if (f.lvl && e.level !== f.lvl) return false;
+      if (f.sid && e.studentId !== f.sid) return false;
+      if (q && (e.subject + ' ' + e.paper + ' ' + stuName(e.studentId) + ' ' + e.level + ' ' + (e.venue || '') + ' ' + (e.note || '')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+  }
+  function whenLabel(e) {
+    var n = diffDays(todayISO(), e.date);
+    if (n === 0) return 'Today';
+    if (n === 1) return 'Tomorrow';
+    if (n > 1) return 'in ' + n + ' days';
+    return Math.abs(n) + (n === -1 ? ' day ago' : ' days ago');
+  }
+  function startMs(e) { return new Date(e.date + 'T' + (e.time || '09:00') + ':00').getTime(); }
+
+  /* ---- page ---- */
+  function filterBar() {
+    var f = ui.ex;
+    var lv = '<select onchange="exSet(\'lvl\',this.value)" aria-label="Level"><option value="">All levels</option>' + LEVELS.map(function (l) { return '<option' + (f.lvl === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select>';
+    var st = '<select onchange="exSet(\'sid\',this.value)" aria-label="Students"><option value="">All students</option>' + (S.students || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { return '<option value="' + s.id + '"' + (f.sid === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>';
+    return fIcon(lv, !!f.lvl, 'Level', 'Level') + fIcon(st, !!f.sid, 'Students', 'Students');
+  }
+  var SEARCH_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
+
+  PAGES.exams = function () {
+    var f = ui.ex, v = f.view;
+    var head = '<div class="head"><h1>Exams</h1><div class="seg">'
+      + [['list', 'List'], ['cal', 'Calendar'], ['count', 'Countdown']].map(function (x) { return '<button class="' + (v === x[0] ? 'on' : '') + '" onclick="exSet(\'view\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('')
+      + '</div><button class="btn" aria-label="Search" title="Search" onclick="exSearch()">' + SEARCH_SVG + '</button>' + filterBar()
+      + '<button class="btn" onclick="wgPicker(\'exams\')">Add as widget</button><button class="btn pri" onclick="examForm()">+ Add exam</button></div>';
+    var search = f.qOpen ? '<div style="margin:8px 0"><input id="exQ" type="search" placeholder="Search subject, paper, student, level…" value="' + esc(f.q) + '" oninput="exQ(this.value)" style="width:100%"></div>' : '';
+    var body = v === 'cal' ? calView() : v === 'count' ? countView() : listView();
+    return head + search + '<div id="exBody">' + body + '</div><div class="hint" style="margin-top:10px">Exams are removed automatically 2 weeks after their date.</div>';
+  };
+
+  function row(e, opts) {
+    opts = opts || {};
+    var n = diffDays(todayISO(), e.date), past = n < 0;
+    var t = e.time ? e.time + (e.hours ? '–' + endHM(e.time, e.hours) : '') : 'time not set';
+    return '<div class="trow" style="cursor:pointer;' + (past ? 'opacity:.6' : '') + '" onclick="examForm(\'' + e.id + '\')">'
+      + '<div style="min-width:78px"><b>' + WD[dOf(e.date).getDay()] + ' ' + e.date.slice(8) + '/' + e.date.slice(5, 7) + '</b><div class="sub">' + t + '</div></div>'
+      + '<div style="flex:1;min-width:0"><div style="font-weight:600;word-break:break-word">' + esc(e.subject) + (e.paper ? ' · ' + esc(e.paper) : '') + '</div><div class="sub">' + esc(stuName(e.studentId)) + (e.venue ? ' · ' + esc(e.venue) : '') + (e.note ? ' · ' + esc(e.note) : '') + '</div></div>'
+      + '<div style="text-align:right"><span class="badge" style="background:' + lvlColor(e.level) + ';color:#fff">' + esc(e.level) + '</span><div class="sub">' + whenLabel(e) + '</div></div></div>';
+  }
+  function listView() {
+    var l = filtered();
+    if (!l.length) return '<div class="card" style="margin-top:10px"><div class="sub">' + ((S.exams || []).length ? 'No exams match the filters or search.' : 'No exams yet. Tap “+ Add exam”.') + '</div></div>';
+    var out = '', last = '';
+    l.forEach(function (e) {
+      var m = e.date.slice(0, 7);
+      if (m !== last) { last = m; out += '<div style="margin:14px 0 4px;font-weight:700;color:var(--tx)">' + MONTHS[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '</div>'; }
+      out += row(e);
+    });
+    return '<div class="card" style="margin-top:10px;padding-top:4px">' + out + '</div>';
+  }
+
+  /* month grid shared by the page and the widget */
+  function monthGrid(ym, list, onDay) {
+    var first = dOf(ym + '-01'), lead = (first.getDay() + 6) % 7, days = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate(), by = {};
+    list.forEach(function (e) { (by[e.date] = by[e.date] || []).push(e); });
+    var h = '<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center">' + ['M', 'T', 'W', 'T', 'F', 'S', 'S'].map(function (x) { return '<div class="sub">' + x + '</div>'; }).join('');
+    for (var i = 0; i < lead; i++) h += '<div></div>';
+    for (var d = 1; d <= days; d++) {
+      var iso = ym + '-' + pad(d), n = (by[iso] || []).length, today = iso === todayISO();
+      h += '<div ' + (onDay && n ? 'style="cursor:pointer;' : 'style="') + 'padding:6px 0;border-radius:8px;' + (n ? 'background:#F26B2B;color:#fff;font-weight:700;' : '') + (today && !n ? 'outline:2px solid #0F4C5C;' : '') + '"' + (onDay && n ? ' onclick="' + onDay + '(\'' + iso + '\')"' : '') + '>' + d + (n > 1 ? '<sup style="font-size:9px">' + n + '</sup>' : '') + '</div>';
+    }
+    return h + '</div>';
+  }
+  function calView() {
+    var f = ui.ex, ym = f.cal || todayISO().slice(0, 7), l = filtered(), sel = f.day;
+    var prev = isoOf(new Date(+ym.slice(0, 4), +ym.slice(5) - 2, 1)).slice(0, 7), next = isoOf(new Date(+ym.slice(0, 4), +ym.slice(5), 1)).slice(0, 7);
+    var inMonth = l.filter(function (e) { return e.date.slice(0, 7) === ym; });
+    return '<div class="card" style="margin-top:10px;max-width:520px"><div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px"><button class="btn sm" onclick="exSet(\'cal\',\'' + prev + '\')">‹</button><b>' + MONTHS[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4) + '</b><button class="btn sm" onclick="exSet(\'cal\',\'' + next + '\')">›</button></div>'
+      + monthGrid(ym, l, 'exDay') + '</div>'
+      + '<div class="card" style="margin-top:10px;padding-top:4px">' + (inMonth.length ? inMonth.filter(function (e) { return !sel || e.date === sel; }).map(function (e) { return row(e); }).join('') + (sel ? '<div style="padding:8px 0"><button class="btn sm" onclick="exDay(\'\')">Show the whole month</button></div>' : '') : '<div class="sub" style="padding:10px 0">No exams in this month.</div>') + '</div>';
+  }
+  window.exDay = function (iso) { ui.ex.day = iso; render(); };
+
+  /* countdown: big live timer to the next exam, then days left for the others */
+  function parts(ms) {
+    if (ms < 0) ms = 0; var s = Math.floor(ms / 1000);
+    return { d: Math.floor(s / 86400), h: Math.floor(s % 86400 / 3600), m: Math.floor(s % 3600 / 60), s: s % 60 };
+  }
+  function cdBox(p, big) {
+    var c = function (v, l) { return '<div style="text-align:center;min-width:' + (big ? 70 : 46) + 'px"><div style="font-size:' + (big ? 40 : 24) + 'px;font-weight:800;line-height:1.1" data-cd="' + l + '">' + (l === 'd' ? v : pad(v)) + '</div><div class="sub">' + { d: 'days', h: 'hours', m: 'mins', s: 'secs' }[l] + '</div></div>'; };
+    return '<div style="display:flex;gap:' + (big ? 14 : 8) + 'px;justify-content:center;flex-wrap:wrap">' + c(p.d, 'd') + c(p.h, 'h') + c(p.m, 'm') + c(p.s, 's') + '</div>';
+  }
+  function daysLeftN(e) { return Math.max(0, diffDays(todayISO(), e.date)); }
+  function daysLeft(e) { return daysLeftN(e) === 0 ? 'Today' : daysLeftN(e); }
+  function upcoming(list) { var now = Date.now(); return list.filter(function (e) { return startMs(e) + (e.hours ? e.hours * 3600000 : 3600000) > now; }); }
+  function countView() {
+    var l = upcoming(filtered());
+    if (!l.length) return '<div class="card" style="margin-top:10px"><div class="sub">No upcoming exams' + (ui.ex.lvl || ui.ex.sid || ui.ex.q ? ' for these filters' : '') + '.</div></div>';
+    var n = l[0];
+    return '<div class="card" style="margin-top:10px;text-align:center;padding:22px 14px"><div class="sub">Next exam</div><div style="font-size:20px;font-weight:700;margin:4px 0">' + esc(n.subject) + (n.paper ? ' · ' + esc(n.paper) : '') + '</div>'
+      + '<div class="sub" style="margin-bottom:14px">' + esc(stuName(n.studentId)) + ' · ' + esc(n.level) + ' · ' + ddmy(n.date) + (n.time ? ' ' + n.time : '') + '</div><div id="exCd" data-at="' + startMs(n) + '">' + cdBox(parts(startMs(n) - Date.now()), true) + '</div></div>'
+      + (l.length > 1 ? '<div class="card" style="margin-top:10px;padding-top:4px">' + l.slice(1).map(function (e) { return row(e); }).join('') + '</div>' : '');
+  }
+  function tick() {
+    document.querySelectorAll('[data-at]').forEach(function (box) {
+      var p = parts(+box.dataset.at - Date.now());
+      ['d', 'h', 'm', 's'].forEach(function (k) { var el = box.querySelector('[data-cd="' + k + '"]'); if (el) el.textContent = k === 'd' ? p.d : pad(p[k]); });
+    });
+  }
+  setInterval(tick, 1000);
+
+  window.exSet = function (k, v) { ui.ex[k] = v; if (k !== 'day') ui.ex.day = ''; render(); };
+  window.exSearch = function () { ui.ex.qOpen = !ui.ex.qOpen; if (!ui.ex.qOpen) ui.ex.q = ''; render(); if (ui.ex.qOpen) setTimeout(function () { var q = $('exQ'); if (q) q.focus(); }, 50); };
+  window.exQ = function (v) { ui.ex.q = v; var b = $('exBody'); if (b) { var vw = ui.ex.view; b.innerHTML = vw === 'cal' ? calView() : vw === 'count' ? countView() : listView(); } };
+
+  /* ---- add / edit ---- */
+  window.examForm = function (id) {
+    var e = id ? (S.exams || []).filter(function (x) { return x.id === id; })[0] : null; e = e || {};
+    var sts = (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) === 'active' || s.id === e.studentId; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var sel = e.studentId || ui.ex.sid || '';
+    var html = '<div class="row2"><div><label>Student</label><select id="xS" onchange="examAuto()"><option value="">Choose…</option>' + sts.map(function (s) { return '<option value="' + s.id + '"' + (s.id === sel ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>'
+      + '<div><label>Level</label><select id="xL">' + LEVELS.map(function (l) { return '<option' + ((e.level || 'IGCSE') === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></div></div>'
+      + '<div class="row2"><div><label>Subject</label><input id="xJ" list="xJl" value="' + esc(e.subject || '') + '" placeholder="e.g. Mathematics"><datalist id="xJl"></datalist></div><div><label>Paper</label><input id="xP" value="' + esc(e.paper || '') + '" placeholder="e.g. Paper 21"></div></div>'
+      + '<div class="row2"><div><label>Date</label><input id="xD" type="date" value="' + esc(e.date || ui.ex.day || '') + '"></div><div><label>Start time</label><input id="xT" type="time" value="' + esc(e.time || '') + '"></div></div>'
+      + '<div class="row2"><div><label>Length (hours)</label><input id="xH" type="number" step="0.25" min="0" value="' + esc(e.hours || '') + '" placeholder="e.g. 1.5"></div><div><label>Venue</label><input id="xV" value="' + esc(e.venue || '') + '"></div></div>'
+      + '<label>Note</label><textarea id="xN" maxlength="300" style="min-height:60px">' + esc(e.note || '') + '</textarea>';
+    openDrawer(id ? 'Edit exam' : 'Add exam', html, (id ? '<button class="btn dng" onclick="examDel(\'' + id + '\')">Delete</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="examSave(\'' + (id || '') + '\')">Save</button>');
+    examAuto(true);
+  };
+  window.examAuto = function (keep) {
+    var s = stuOf($('xS').value), dl = $('xJl'); if (!dl) return;
+    var subs = s && typeof subjects === 'function' ? subjects(s) : [];
+    dl.innerHTML = subs.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+    if (s && !keep && LEVELS.indexOf(s.syllabus) >= 0) $('xL').value = s.syllabus;
+    if (s && !keep && !$('xJ').value && subs.length === 1) $('xJ').value = subs[0];
+  };
+  window.examSave = function (id) {
+    var o = { id: id || uid(), studentId: $('xS').value, level: $('xL').value, subject: $('xJ').value.trim(), paper: $('xP').value.trim(), date: $('xD').value, time: $('xT').value, hours: +$('xH').value || '', venue: $('xV').value.trim(), note: $('xN').value.trim() };
+    if (!o.studentId) { toast('Choose the student.', true); return; }
+    if (!o.subject) { toast('Enter the subject.', true); return; }
+    if (!o.date) { toast('Choose the date.', true); return; }
+    S.exams = S.exams || [];
+    var i = S.exams.findIndex(function (x) { return x.id === o.id; }); if (i < 0) S.exams.push(o); else S.exams[i] = o;
+    op('saveExam', o); stash(); closeDrawer(); toast('Exam saved'); render();
+  };
+  window.examDel = function (id) {
+    confirmBox('Delete this exam?', '<div class="sub">It is removed from the list and the widgets.</div>', 'Delete').then(function (ok) {
+      if (!ok) return; S.exams = (S.exams || []).filter(function (x) { return x.id !== id; }); op('deleteExam', { id: id }); stash(); closeDrawer(); render();
+    });
+  };
+
+  /* ================= widgets ================= */
+  var WG = {
+    exlist: { name: 'Exams: list', sub: 'The next exams', page: 'exams' },
+    excal: { name: 'Exams: calendar', sub: 'A month with the exam days marked', page: 'exams' },
+    excount: { name: 'Exams: countdown', sub: 'Time left to the next exam', page: 'exams' },
+    pday: { name: 'Planner: daily list', sub: 'Today’s events', page: 'planner' },
+    pweek: { name: 'Planner: weekly list', sub: 'This week, day by day', page: 'planner' }
+  };
+  function wgGet() { try { return (JSON.parse(localStorage.getItem('sd_wg') || '[]') || []).filter(function (k) { return WG[k]; }); } catch (e) { return []; } }
+  function wgSet(a) { try { localStorage.setItem('sd_wg', JSON.stringify(a)); } catch (e) {} }
+  window.wgToggle = function (k) { var a = wgGet(), i = a.indexOf(k); if (i < 0) a.push(k); else a.splice(i, 1); wgSet(a); wgPicker(); if (ui.page === 'dashboard') render(); };
+  window.wgPicker = function (from) {
+    var a = wgGet(), ex = from === 'exams';
+    var keys = Object.keys(WG).filter(function (k) { return !ex || WG[k].page === 'exams'; });
+    var html = '<div class="hint">Widgets show on your Dashboard' + (window.AndroidAlarm ? ' and can also be put on the Android home screen: touch and hold an empty spot on the home screen, choose Widgets, then Student Desk.' : '. On the Android app they can also go on the phone’s home screen.') + '</div>'
+      + keys.map(function (k) { var on = a.indexOf(k) >= 0; return '<div class="trow"><div style="flex:1"><b>' + WG[k].name + '</b><div class="sub">' + WG[k].sub + '</div></div><button class="btn sm' + (on ? ' pri' : '') + '" onclick="wgToggle(\'' + k + '\')">' + (on ? 'Added' : 'Add') + '</button></div>'; }).join('');
+    openDrawer('Widgets', html, '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Done</button>');
+  };
+  function wgCard(k, body, goto) {
+    return '<div class="card" style="min-width:250px;flex:1 1 290px;max-width:420px"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><b style="flex:1;cursor:pointer" onclick="go(\'' + goto + '\')">' + WG[k].name + '</b><button class="btn sm" aria-label="Remove widget" title="Remove" onclick="wgToggle(\'' + k + '\')">×</button></div>' + body + '</div>';
+  }
+  function compactRow(e) {
+    return '<div style="display:flex;gap:8px;padding:4px 0;cursor:pointer" onclick="go(\'exams\')"><b style="min-width:66px">' + WD[dOf(e.date).getDay()] + ' ' + e.date.slice(8) + '/' + e.date.slice(5, 7) + '</b><span style="flex:1;min-width:0;word-break:break-word">' + esc(e.subject) + (e.paper ? ' · ' + esc(e.paper) : '') + '<span class="sub"> · ' + esc(stuName(e.studentId)) + ' · ' + esc(e.level) + '</span></span><span class="sub">' + whenLabel(e) + '</span></div>';
+  }
+  function dayItems(iso) {
+    try {
+      var f = ui.pc; ui.pc = '';
+      var l = dayEvents(iso).filter(function (p) { return p.category !== 'commute' && p.category !== 'wake' && !p.cancelled && !p.holiday; });
+      ui.pc = f; return l;
+    } catch (e) { return []; }
+  }
+  function evLine(p) { return '<div style="display:flex;gap:8px;padding:2px 0"><span class="mono" style="min-width:48px">' + esc(p.time || '') + '</span><span style="flex:1;word-break:break-word">' + esc(p.who && p.category === 'extra' ? p.title : (p.title || '')) + '</span></div>'; }
+  function wgBody(k) {
+    var l = upcoming(examsAll());
+    if (k === 'exlist') return l.length ? l.slice(0, 6).map(compactRow).join('') : '<div class="sub">No upcoming exams.</div>';
+    if (k === 'excal') { var ym = todayISO().slice(0, 7); return '<div style="max-width:300px"><div class="sub" style="margin-bottom:4px">' + MONTHS[+ym.slice(5) - 1] + ' ' + ym.slice(0, 4) + '</div>' + monthGrid(ym, examsAll(), '') + '</div>'; }
+    if (k === 'excount') { if (!l.length) return '<div class="sub">No upcoming exams.</div>'; var n = l[0]; return '<div style="text-align:center"><div style="font-weight:700">' + esc(n.subject) + (n.paper ? ' · ' + esc(n.paper) : '') + '</div><div class="sub" style="margin-bottom:8px">' + esc(stuName(n.studentId)) + ' · ' + ddmy(n.date) + '</div><div style="font-size:40px;font-weight:800;line-height:1.1">' + daysLeft(n) + '</div><div class="sub">' + (daysLeftN(n) === 1 ? 'day' : 'days') + '</div></div>'; }
+    if (k === 'pday') { var t = todayISO(), it = dayItems(t); return '<div class="sub" style="margin-bottom:4px">' + WDF[dOf(t).getDay()] + ' ' + ddmy(t) + '</div>' + (it.length ? it.map(evLine).join('') : '<div class="sub">Nothing planned today.</div>'); }
+    if (k === 'pweek') {
+      var t0 = todayISO(), dow = (dOf(t0).getDay() + 6) % 7, ws = addDays(t0, -dow), out = '';
+      for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayItems(iso); out += '<div style="margin-top:6px"><b' + (iso === t0 ? ' style="color:#F26B2B"' : '') + '>' + WD[dOf(iso).getDay()] + ' ' + iso.slice(8) + '/' + iso.slice(5, 7) + '</b>' + (it2.length ? it2.map(evLine).join('') : '<div class="sub">Free</div>') + '</div>'; }
+      return out;
+    }
+    return '';
+  }
+  function wgHtml() {
+    var a = wgGet();
+    var head = '<div style="display:flex;align-items:center;gap:8px;margin:18px 0 8px"><h2 style="margin:0;font-size:16px;flex:1">Widgets</h2><button class="btn sm" onclick="wgPicker()">+ Add widget</button></div>';
+    if (!a.length) return head + '<div class="sub">Add exam and planner widgets here.</div>';
+    return head + '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">' + a.map(function (k) { return wgCard(k, wgBody(k), WG[k].page); }).join('') + '</div>';
+  }
+  var dashPrev = PAGES.dashboard;
+  PAGES.dashboard = function () { return dashPrev() + '<div class="wgrow" style="clear:both;position:relative">' + wgHtml() + '</div>'; };
+
+  /* ---- sidebar tab ---- */
+  (function addNav() {
+    var pl = document.querySelector('.nav[data-p="planner"]'); if (!pl || document.querySelector('.nav[data-p="exams"]')) return;
+    var b = document.createElement('button'); b.className = 'nav'; b.dataset.p = 'exams';
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg><span>Exams</span>';
+    b.onclick = function () { go('exams'); };
+    pl.parentNode.insertBefore(b, pl.nextSibling);
+  })();
+
+  /* ---- Android home-screen widgets: send the data they show ---- */
+  var lastW = '';
+  window.wgPush = function () {
+    if (!window.AndroidAlarm || !AndroidAlarm.setWidgetData) return;
+    try {
+      var t0 = todayISO(), days = {}, i;
+      for (i = 0; i < 14; i++) { var iso = addDays(t0, i - ((dOf(t0).getDay() + 6) % 7)); days[iso] = dayItems(iso).map(function (p) { return { t: p.time || '', n: (p.title || '').slice(0, 60) }; }); }
+      var ex = examsAll().map(function (e) { return { d: e.date, t: e.time || '', s: e.subject + (e.paper ? ' · ' + e.paper : ''), w: stuName(e.studentId), l: e.level, h: +e.hours || 0 }; });
+      var js = JSON.stringify({ at: t0, ex: ex, days: days });
+      if (js === lastW) return; lastW = js; AndroidAlarm.setWidgetData(js);
+    } catch (e) {}
+  };
+  var ns0 = window.nativeSync;
+  window.nativeSync = function () { try { if (ns0) ns0(); } catch (e) {} window.wgPush(); };
+  setInterval(function () { if (window.S && S.students) window.wgPush(); }, 600000);
+})();

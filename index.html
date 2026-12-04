@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=83" defer></script>
-<script src="accounts.js?v=83" defer></script>
-<script src="layout.js?v=83" defer></script>
-<script src="planner2.js?v=83" defer></script>
-<script src="v38.js?v=83" defer></script>
-<script src="pay.js?v=83" defer></script>
+<script src="lib.js?v=85" defer></script>
+<script src="accounts.js?v=85" defer></script>
+<script src="layout.js?v=85" defer></script>
+<script src="planner2.js?v=85" defer></script>
+<script src="v38.js?v=85" defer></script>
+<script src="pay.js?v=85" defer></script>
+<script src="exams.js?v=85" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -465,7 +466,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 83</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 85</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -488,7 +489,7 @@ var STATUSES=['Present','Cancelled','Scheduled'];
 var BILLABLE=['Present'];
 /* the old statuses Absent and Absent – charged no longer exist: they are now Cancelled */
 function fixSt(d){try{(d&&d.lessons||[]).forEach(function(l){if(l.status==='Absent'||l.status==='Absent – charged')l.status='Cancelled'})}catch(e){}return d}
-var S={students:[],rates:[],lessons:[],payments:[],expenses:[],plans:[],settings:{}};
+var S={students:[],rates:[],lessons:[],payments:[],expenses:[],plans:[],exams:[],settings:{}};
 var ui={page:'dashboard',month:'',day:'',pv:'week',pd:'',pc:'',tab:'daily',combine:true,fStudent:'',fStatus:'',sf:'active'};
 /* every filter is the same icon button; the list opens when it is tapped (the select sits invisibly on top of the icon) */
 var FSVG='<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M5 3v18M12 3v18M19 3v18"/><path d="M2 15h6M9 8h6M16 14h6"/></svg>';

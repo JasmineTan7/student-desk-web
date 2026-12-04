@@ -338,7 +338,7 @@
     var noTime = (S.students || []).filter(function (s) { return isActive(s) && schedDays(s).length && !schedDays(s).some(function (d) { return studentTimes(s)[d]; }); });
     var tip = noTime.length ? '<div class="card" style="margin-bottom:12px;border-color:var(--amb)">' + noTime.length + ' student' + (noTime.length === 1 ? ' has' : 's have') + ' class days but no class time, so ' + (noTime.length === 1 ? 'it is' : 'they are') + ' not on the planner yet: <b>' + noTime.map(function (s) { return esc(s.name); }).join(', ') + '</b>. Open Students and set the time for each class day.</div>' : '';
     return '<div class="head"><h1>Planner</h1><div class="seg">' + ['month', 'week', 'day'].map(function (x) { return '<button class="' + (v === x ? 'on' : '') + '" onclick="pView(\'' + x + '\')">' + x[0].toUpperCase() + x.slice(1) + '</button>'; }).join('') + '</div>'
-      + '<button class="btn" onclick="classForm(\'' + (v === 'day' ? ui.pd : t) + '\')">Add class</button><button class="btn" onclick="msgHol()">From message</button><button class="btn pri" onclick="planForm(null,\'' + (v === 'day' ? ui.pd : t) + '\')">+ New item</button></div>' + banner + tip
+      + '<button class="btn" onclick="classForm(\'' + (v === 'day' ? ui.pd : t) + '\')">Add class</button><button class="btn" onclick="msgHol()">From message' + (typeof mqCount === 'function' && mqCount() ? ' (' + mqCount() + ')' : '') + '</button><button class="btn pri" onclick="planForm(null,\'' + (v === 'day' ? ui.pd : t) + '\')">+ New item</button></div>' + banner + tip
       + '<div class="tb" style="margin-bottom:14px"><button class="btn" onclick="pNav(-1)" aria-label="Previous">‹</button><button class="btn" onclick="ui.pd=todayISO();render()">Today</button><button class="btn" onclick="pNav(1)" aria-label="Next">›</button><b style="margin:0 8px">' + label + '</b>'
       + fIcon('<select onchange="ui.pc=this.value;render()" aria-label="Filter"><option value="">All</option><option value="personal"' + (ui.pc === 'personal' ? ' selected' : '') + '>Personal</option><option value="work"' + (ui.pc === 'work' ? ' selected' : '') + '>Work</option></select>', !!ui.pc, 'Filter: all, work or personal')
       + '<span class="legend"><span><i style="background:var(--red)"></i>Work</span><span><i style="background:#F0A99B"></i>Commute</span><span><i style="background:var(--blue)"></i>Personal</span><span><i style="background:#FFD400"></i>Wake-up</span><span><i style="background:#B6A48D"></i>Personal holiday</span><span><i style="background:#9AA0A6"></i>Student holiday</span><span><i style="background:#F4A261"></i>Replacement / extra</span></span></div>' + body;
@@ -436,8 +436,9 @@
     var l = (S.lessons || []).filter(function (x) { return x.date === iso && x.studentId === sid && !x.extra; })[0];
     if (on) {
       if (l && billable(l)) { toast('This class is already marked as attended. Untick it in Attendance first.', true); return; }
-      if (l) { l.status = 'Cancelled'; l.note = l.note || 'Cancelled'; }
-      else { l = { id: uid(), date: iso, studentId: sid, hours: +s0.defaultHours || 1, status: 'Cancelled', note: 'Cancelled', extra: '' }; S.lessons.push(l); }
+      var nt = ((document.getElementById('evNote') || {}).value || '').trim().slice(0, 300);   // the note typed on this screen goes with the cancelled lesson
+      if (l) { l.status = 'Cancelled'; l.note = nt || (HOLN.indexOf(l.note) < 0 && l.note) || 'Cancelled'; }
+      else { l = { id: uid(), date: iso, studentId: sid, hours: +s0.defaultHours || 1, status: 'Cancelled', note: nt || 'Cancelled', extra: '' }; S.lessons.push(l); }
       op('saveLesson', l); toast('Class cancelled. It is now a cancelled lesson in Attendance.');
     } else if (l && l.status === 'Cancelled' && HOLN.indexOf(l.note) < 0) {
       S.lessons = S.lessons.filter(function (x) { return x.id !== l.id; }); op('deleteLesson', { id: l.id }); toast('Class restored');
@@ -455,7 +456,8 @@
   };
   window.extraCancel = function (lid) {
     var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
-    l.status = 'Cancelled'; op('saveLesson', l); stash(); closeDrawer(); toast('Class cancelled. Change it back in Attendance → Records.'); render();
+    var nt = ((document.getElementById('evNote') || {}).value || '').trim().slice(0, 200);
+    l.status = 'Cancelled'; if (nt) l.note = ((l.note || '') + ' · ' + nt).replace(/^ · /, ''); op('saveLesson', l); stash(); closeDrawer(); toast('Class cancelled. Change it back in Attendance → Records.'); render();
   };
 
   /* ---- Settings: holiday message wording ---- */
