@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=101" defer></script>
-<script src="accounts.js?v=101" defer></script>
-<script src="layout.js?v=101" defer></script>
-<script src="planner2.js?v=101" defer></script>
-<script src="v38.js?v=101" defer></script>
-<script src="pay.js?v=101" defer></script>
-<script src="exams.js?v=101" defer></script>
-<script src="portfolio.js?v=101" defer></script>
-<script src="resources.js?v=101" defer></script>
+<script src="lib.js?v=102" defer></script>
+<script src="accounts.js?v=102" defer></script>
+<script src="layout.js?v=102" defer></script>
+<script src="planner2.js?v=102" defer></script>
+<script src="v38.js?v=102" defer></script>
+<script src="pay.js?v=102" defer></script>
+<script src="exams.js?v=102" defer></script>
+<script src="portfolio.js?v=102" defer></script>
+<script src="resources.js?v=102" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -469,7 +469,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 101</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 102</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -883,8 +883,9 @@ PAGES.students=function(){
    :'<div class="card empty">'+(S.students.length?'No '+(sf==='all'?'':sf+' ')+'students to show. Use the filter beside + New student to change the list.':'No students yet. Add one with a starting hourly rate.')+'</div>');
 };
 
+function syl2Of(s){var o={};try{o=JSON.parse(s&&s.syl2||'{}')||{}}catch(e){}return o}
 function studentForm(id){
-  var s=id?S.students.find(function(x){return x.id===id}):{name:'',billTo:'',defaultHours:1,active:true,notes:''};
+  var s=id?S.students.find(function(x){return x.id===id}):{name:'',billTo:'',defaultHours:1,active:true,notes:''}, s2=syl2Of(s);
   var h='<div><label>Student name</label><input id="sName" value="'+esc(s.name)+'"></div>'
    +'<div><label>Bill to (addressee in the message)</label><input id="sBill" value="'+esc(s.billTo)+'" placeholder="e.g. Mrs Tan"><div class="hint">Students with the same Bill to are combined into one message.</div></div>'
    +'<div class="row2"><div><label>Default hours per lesson</label><input id="sHrs" type="number" step="0.25" min="0.25" value="'+s.defaultHours+'"></div>'
@@ -899,6 +900,7 @@ function studentForm(id){
    +'<div class="sec"><h4>Alarm</h4><div id="sAlBox"></div></div>'
    +'<div class="sec"><h4>Syllabus and subject</h4><div class="row2"><div><label>Syllabus</label><select id="sSyl" onchange="sylChange()"><option value="">Not set</option>'+SYL.map(function(y){return '<option value="'+y.k+'"'+(s.syllabus===y.k?' selected':'')+'>'+y.k+'</option>'}).join('')+'</select></div>'
    +'<div id="sSitBox"><label>Exam sitting</label><div class="row2"><select id="sSit"><option value="MJ"'+(s.sitting==='MJ'?' selected':'')+'>MJ (May/Jun)</option><option value="ON"'+(s.sitting==='ON'?' selected':'')+'>ON (Oct/Nov)</option></select><input id="sYr" maxlength="2" inputmode="numeric" maxlength="8" placeholder="YY" value="'+esc(s.sitYear||'')+'"></div></div></div>'
+   +'<div id="sSyl2Box" style="display:none;margin-top:10px"><div class="row2"><div><label>Syllabus (added automatically with AS)</label><input value="A2" disabled></div><div><label>Exam sitting</label><div class="row2"><select id="sSit2"><option value="">Select</option><option value="MJ"'+(s2.sitting==='MJ'?' selected':'')+'>MJ (May/Jun)</option><option value="ON"'+(s2.sitting==='ON'?' selected':'')+'>ON (Oct/Nov)</option></select><input id="sYr2" maxlength="2" inputmode="numeric" placeholder="YY" value="'+esc(s2.sitYear||'')+'"></div></div></div></div>'
    +'<div style="margin-top:10px"><label>Subject(s)</label><input id="sSub" oninput="subCols()" list="subList" value="'+esc(s.subject||'')+'" placeholder="e.g. Maths, Physics"><datalist id="subList">'+allSubjects().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div id="sSubCols" class="subcols"></div><div class="hint">Separate several subjects with commas. Each subject has its own colour, set with the colour boxes above (also in Settings). For Checkpoint, enter only the year.</div></div></div>'
    +'<div><label>Exam board (optional)</label><input id="sBoard" list="boardList" value="'+esc(s.board||'')+'" placeholder="e.g. CIE, Edexcel"><datalist id="boardList">'+['AQA','CIE','Edexcel','IB','OCR','Oxford AQA','School'].map(function(b){return '<option value="'+b+'">'}).join('')+'</datalist></div>'
    +'<div><label>Level / form (optional)</label><input id="sLevel" value="'+esc(s.level||'')+'" placeholder="e.g. Form 2, Y6"></div>'
@@ -933,10 +935,11 @@ function subCols(){
   var names=String($('sSub').value||'').split(',').map(function(x){return x.trim()}).filter(Boolean);
   el.innerHTML=names.map(function(n){return '<label class="chk" style="color:var(--tx)"><input type="color" value="'+subjColor(n)+'" onchange="setSubjColor(\''+esc(n).replace(/'/g,"\\'")+'\',this.value)"> '+esc(n)+'</label>'}).join('');
 }
-function sylChange(){var cp=$('sSyl').value==='Checkpoint';$('sSit').style.display=cp?'none':'';$('sSitBox').querySelector('label').textContent=cp?'Year (YY)':'Exam sitting'}
+function sylChange(){var cp=$('sSyl').value==='Checkpoint';if($('sSyl2Box'))$('sSyl2Box').style.display=$('sSyl').value==='AS'?'':'none';$('sSit').style.display=cp?'none':'';$('sSitBox').querySelector('label').textContent=cp?'Year (YY)':'Exam sitting'}
 function saveStudent(id){
   if($('sYr').value.trim()&&!/^\d{2}$/.test($('sYr').value.trim())){toast('Enter the year as two digits, for example 26.',true);return}
-  var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,board:$('sBoard').value.trim(),subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
+  if($('sYr2').value.trim()&&!/^\d{2}$/.test($('sYr2').value.trim())){toast('Enter the A2 year as two digits, for example 27.',true);return}
+  var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,board:$('sBoard').value.trim(),subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),syl2:$('sSyl').value==='AS'?JSON.stringify({syllabus:'A2',sitting:$('sSit2').value,sitYear:$('sYr2').value.trim()}):'',days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
   (function(){var t={};document.querySelectorAll('.dayt').forEach(function(i){if(i.value)t[i.dataset.d]=i.value});p.times=JSON.stringify(t);p.commute=+$('sCom').value||0;p.location=$('sLoc').value.trim();p.address=$('sAddr').value.trim();p.alarmCfg=window.stAlRead?stAlRead():''})();
   if(!p.location){toast('Enter the class location.',true);return}
   var fromIso='';if($('sFrom').value.trim()){fromIso=parseDMY($('sFrom').value);if(!fromIso){toast('Enter the date as DD/MM/YY, for example 04/01/27.',true);return}if(fromIso<=todayISO()){toast('Choose a date after today, or leave it empty.',true);return}}
@@ -947,7 +950,7 @@ function saveStudent(id){
     p.rate=$('sRate').value;p.effectiveFrom=iso;
   }
   // show the change straight away; the Google Sheet is updated in the background
-  var nid=id||window._stId||uid(), loc={id:nid,alarmCfg:p.alarmCfg,name:p.name.trim(),billTo:(p.billTo||'').trim()||p.name.trim(),defaultHours:+p.defaultHours||1,active:p.active,notes:p.notes,days:p.days,times:p.times,commute:p.commute,location:p.location,address:p.address,level:p.level,subject:p.subject,syllabus:p.syllabus,sitting:p.sitting,sitYear:p.sitYear};
+  var nid=id||window._stId||uid(), loc={id:nid,alarmCfg:p.alarmCfg,name:p.name.trim(),billTo:(p.billTo||'').trim()||p.name.trim(),defaultHours:+p.defaultHours||1,active:p.active,notes:p.notes,days:p.days,times:p.times,commute:p.commute,location:p.location,address:p.address,level:p.level,subject:p.subject,syllabus:p.syllabus,sitting:p.sitting,sitYear:p.sitYear,syl2:p.syl2};
   if(!loc.name){toast('Student name is required.',true);return}
   var ix=S.students.findIndex(function(x){return x.id===nid});
   if(ix>=0)S.students[ix]=Object.assign({},S.students[ix],loc);else{S.students.push(loc);S.rates.push({studentId:nid,effectiveFrom:p.effectiveFrom,rate:+p.rate})}

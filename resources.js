@@ -13,8 +13,8 @@
     var o = {}; try { o = JSON.parse(row() && row().data || '{}') || {}; } catch (e) { } o.groups = o.groups || [];
     var out = [], changed = false;   // old AS / A2 subjects become A Level; duplicates are merged and nothing is lost
     o.groups.forEach(function (g) {
-      var nl = resLevel(g.level); if (nl !== g.level) { g.level = nl; changed = true; }
-      var m = out.filter(function (x) { return x.board === g.board && x.level === g.level && x.subject === g.subject; })[0];
+      var nl = resLevel(g.level), moved = nl !== g.level; if (moved) { g.level = nl; changed = true; }
+      var m = moved ? out.filter(function (x) { return x.board === g.board && x.level === g.level && x.subject === g.subject; })[0] : null;   // only the old AS / A2 entries are merged; two syllabuses for different years stay separate
       if (!m) { out.push(g); return; }
       changed = true; m.items = (m.items || []).concat(g.items || []);
       if (g.syllabus && g.syllabus.file) { if (m.syllabus && m.syllabus.file) m.items.push({ id: uid(), name: (g.syllabus.name || 'Syllabus') + ' (syllabus)', file: g.syllabus.file }); else m.syllabus = g.syllabus; }
@@ -109,7 +109,7 @@
   R.saveG = function (id) {
     var b = V('rsB'), l = $('rsL').value, s = V('rsS');
     if (!b || !s) { toast('Add the exam board and the subject.', true); return; }
-    var o = load(); if (o.groups.some(function (g) { return g.id !== id && g.board.toLowerCase() === b.toLowerCase() && g.level === l && g.subject.toLowerCase() === s.toLowerCase(); })) { toast('That subject is already listed.', true); return; }
+    var o = load(); 
     mut(function (o) { var g = id ? gOf(o, id) : null; if (g) { g.board = b; g.level = l; g.subject = s; } else o.groups.push({ id: uid(), board: b, level: l, subject: s, syllabus: { name: '', url: '' }, items: [] }); });
     closeDrawer(); render();
   };
@@ -167,9 +167,17 @@
   /* clicking a name opens the file (a download for types the browser cannot show) */
   R.open = async function (gid, i) { var g = gOf(load(), gid); return R.openFile(fileOf(i < 0 ? g.syllabus && g.syllabus.file : g.items[i] && g.items[i].file)); };
   R.upload = upload; R.discard = discard;
-  R.find = function (board, level, subject) {   // the syllabus file uploaded for this board, level and subject
-    var l = resLevel(level), sj = String(subject || '').toLowerCase().trim(), g = load().groups.filter(function (x) { return String(x.board || '').toLowerCase() === String(board || '').toLowerCase() && x.level === l && x.subject.toLowerCase() === sj && fileOf(x.syllabus && x.syllabus.file); })[0];
-    return g ? g.syllabus.file : null;
+  function sylSpan(g) {   // '2025-27' or '2024-2026' in the syllabus name or the file name
+    var txt = [g.syllabus && g.syllabus.name, g.syllabus && g.syllabus.file && g.syllabus.file.name].join(' '), m = txt.match(/(20\d\d)\s*[-–—to]+\s*(20\d\d|\d\d)\b/);
+    if (!m) { m = txt.match(/\b(20\d\d)\b/); return m ? [+m[1], +m[1]] : null; }
+    var a = +m[1], b = m[2].length === 2 ? Math.floor(a / 100) * 100 + +m[2] : +m[2]; return [a, b];
+  }
+  R.find = function (board, level, subject, year) {   // the syllabus file for this board, level and subject; with several, the one whose years cover the exam year
+    var l = resLevel(level), sj = String(subject || '').toLowerCase().trim(), gs = load().groups.filter(function (x) { return String(x.board || '').toLowerCase() === String(board || '').toLowerCase() && x.level === l && x.subject.toLowerCase() === sj && fileOf(x.syllabus && x.syllabus.file); });
+    if (!gs.length) return null;
+    var g = gs[0];
+    if (gs.length > 1 && year) { var hit = gs.filter(function (x) { var r = sylSpan(x); return r && year >= r[0] && year <= r[1]; })[0]; if (!hit) { hit = gs.filter(function (x) { var r = sylSpan(x); return r && r[0] <= year; }).sort(function (p, q) { return sylSpan(q)[0] - sylSpan(p)[0]; })[0]; } if (hit) g = hit; }
+    return g.syllabus.file;
   };
   R.openFile = async function (f) {
     if (!f) return;
