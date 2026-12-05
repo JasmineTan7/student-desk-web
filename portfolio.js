@@ -30,15 +30,17 @@
   function eh(s) { return esc(s == null ? '' : s); }
   function activeStudents() { return (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) !== 'removed'; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
   function rowOf(id) { return (S.portfolio || []).filter(function (r) { return r.studentId === id; })[0]; }
-  function defP() { return { profile: { school: '', form: '', parent: '', phone: '', start: '', notes: '' }, goals: { initial: '', target: '', notes: '' }, tests: [], trk: { setup: 0, papers: [], tier: 'E', subj: 'Physics', years: [], items: {}, del: {} }, prog: {}, docs: [] }; }
+  function defP() { return { tier: '', profile: { school: '', form: '', parent: '', phone: '', start: '', notes: '' }, goals: { initial: '', target: '', notes: '' }, tests: [], trk: { setup: 0, papers: [], tier: 'E', subj: 'Physics', years: [], items: {}, del: {} }, prog: {}, docs: [] }; }
   function get(sid) {
     var r = rowOf(sid), o = {}; try { o = JSON.parse(r && r.data || '{}') || {}; } catch (e) { }
     var d = defP(); Object.keys(d).forEach(function (k) { if (o[k] == null) o[k] = d[k]; });
     ['profile', 'goals'].forEach(function (k) { Object.keys(d[k]).forEach(function (f) { if (o[k][f] == null) o[k][f] = ''; }); });
     Object.keys(d.trk).forEach(function (k) { if (o.trk[k] == null) o.trk[k] = d.trk[k]; });
+    if (o.tier) o.trk.tier = o.tier;   // the student's tier decides the boundaries and the tracker
     return o;
   }
   function save(sid, o) {
+    if (o.tier) o.trk.tier = o.tier;
     var js = JSON.stringify(o); S.portfolio = S.portfolio || [];
     var r = rowOf(sid); if (r) { r.data = js; r.updated = new Date().toISOString(); } else S.portfolio.push({ studentId: sid, data: js, updated: new Date().toISOString() });
     try { window.pending = window.pending.filter(function (q) { return !(q.action === 'savePortfolio' && q.p && q.p.studentId === sid); }); } catch (e) { }
@@ -102,7 +104,7 @@
   function progCount(pg) { var a = 0, b = 0; pg.blocks.forEach(function (bl) { bl.s.forEach(function (s) { b += 2; a += (s.c ? 1 : 0) + (s.w ? 1 : 0); }); }); return [a, b]; }
 
   /* ---- sections ---- */
-  var ICON = { 'Student information': '👤', 'Profile': '👤', 'Goals': '🎯', 'Shareable report': '📤', 'Exams': '📝', 'Grades and test results': '📊', 'Past year paper tracker': '🏆', 'Progress notes': '✅', 'Attendance summary': '📅', 'Billing summary': '💳', 'Documents': '📁' };
+  var ICON = { 'Student information': '👤', 'Profile': '👤', 'Goals': '🎯', 'Shareable report': '📤', 'Exam': '📝', 'Grades and Test results': '📊', 'Past Year Paper Tracker': '🏆', 'Progress notes': '✅', 'Attendance summary': '📅', 'Billing summary': '💳', 'Documents': '📁' };
   function card(title, body, act, noNum) {
     var col = ui.pf.col && ui.pf.col[title], k = String(title).replace(/'/g, '');
     return '<details class="pfsec"' + (col ? '' : ' open') + ' ontoggle="ui.pf.col=ui.pf.col||{};ui.pf.col[\'' + k + '\']=!this.open"><summary><span class="pfpill">' + (noNum ? '' : '<i>@@N@@</i>') + '<span aria-hidden="true">' + (ICON[title] || '') + '</span> ' + title + '</span><span class="pfact" onclick="event.stopPropagation()">' + (act || '') + '</span><span class="pfchev">⌄</span></summary><div class="pfbody">' + body + '</div></details>';
@@ -127,22 +129,22 @@
     var t = todayISO(), up = upcomingExams(sid), near = up.some(function (e) { return diffDays(t, e.date) <= 60; });
     var rows = up.map(function (e) { var d = diffDays(t, e.date); return '<tr><td class="mono">' + ddmy(e.date) + (e.time ? ' ' + eh(e.time) : '') + '</td><td>' + eh([e.board, e.level, e.subject].filter(Boolean).join(' ')) + (e.paper ? ' <span class="sub">' + eh(e.paper) + '</span>' : '') + '</td><td class="num">' + (d === 0 ? 'Today' : d + ' day' + (d === 1 ? '' : 's')) + '</td></tr>'; }).join('');
     var h = up.length ? '<div class="tw"><table><thead><tr><th>Date</th><th>Exam</th><th class="num">Countdown</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + (near ? '' : '<div class="sub" style="margin-top:6px">The next exam is more than 60 days away, so this section sits lower until it gets closer.</div>') : '<div class="sub">No upcoming exams for this student.</div>';
-    return { f: near, h: card('Exams', h, btn('Add exam', "window.examForm&&examForm('')") + btn('Open Exams tab', "go('exams')")) };
+    return { f: near, h: card('Exam', h, btn('Add Exam', "window.examForm&&examForm('')") + btn('Open Exams tab', "go('exams')")) };
   }
   function secGrades(sid, P) {
     var tier = P.trk.tier, ts = P.tests.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
     var rows = ts.map(function (x) { var p = testPct(x); return '<tr style="cursor:pointer" onclick="pf.editTest(\'' + x.id + '\')"><td class="mono">' + ddmy(x.date) + '</td><td>' + eh(x.name) + '</td><td class="num mono">' + eh(x.mark) + ' / ' + eh(x.total) + '</td><td class="num">' + (p == null ? '–' : p + '%') + '</td><td>' + (p == null ? '' : gbadge(gradeOf(p, tier))) + '</td></tr>'; }).join('');
     var pts = ts.map(function (x) { var p = testPct(x); return p == null ? null : { v: p, l: ddmy(x.date).slice(0, 5), full: x.name }; }).filter(Boolean);
-    var h = '<div class="sub" style="margin-bottom:6px">Grades use the ' + (tier === 'C' ? 'Core (C to G)' : 'Extended (A* to G)') + ' boundaries. Test percentages are rounded to a whole number. ' + btn('Boundaries', 'pf.bounds()') + '</div>'
+    var bd = cfg()[tier === 'C' ? 'C' : 'E'], h = '<div class="sub" style="margin-bottom:6px">Grades use the ' + (tier === 'C' ? 'Core (C to G)' : 'Extended (A* to G)') + ' boundaries' + (P.tier ? '' : ' (tier not confirmed yet)') + '. Test percentages are rounded to a whole number. ' + btn('Boundaries', 'pf.bounds()') + '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + Object.keys(bd).map(function (g) { return '<span class="badge">' + g + ' from ' + bd[g] + '%</span>'; }).join('') + '</div>'
       + (ts.length ? '<div class="tw"><table><thead><tr><th>Date</th><th>Test</th><th class="num">Mark</th><th class="num">%</th><th>Grade</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="sub">No tests yet.</div>')
       + (pts.length > 1 ? '<div style="margin-top:8px">' + chart(pts, tier, '#4F46C8') + '</div>' : '');
-    return { f: ts.length > 0, h: card('Grades and test results', h, btn('Add test', 'pf.editTest()')) };
+    return { f: ts.length > 0, h: card('Grades and Test results', h, btn('Add Test', 'pf.editTest()')) };
   }
   function secTracker(sid, P) {
     var t = P.trk, any = false, h = '';
     if (!t.setup) {
       h = '<div class="sub" style="margin-bottom:8px">Tick the papers this student sits. The app then makes a place to fill in the last five years plus this year.</div>' + btn('Set up tracker', 'pf.trkSetup()', 'pri');
-      return { f: false, h: card('Past year paper tracker', h) };
+      return { f: false, h: card('Past Year Paper Tracker', h) };
     }
     Object.keys(t.items).forEach(function (k) { if (filled(t.items[k])) any = true; });
     var y = ui.pf.y, sit = ui.pf.sit, nav = '';
@@ -175,7 +177,7 @@
       return '<div style="flex:1 1 300px"><div style="font-weight:600;margin-bottom:2px">Paper ' + n + ' <span class="sub">' + PN[n] + ' · in the order done</span></div>' + chart(pts, t.tier, ['', '#E8622C', '#4F46C8', '#C2377D', '#2E9D5B', '#0E7C86', '#8A6D00'][n]) + '</div>';
     }).join('');
     var meta = '<div class="sub" style="margin-bottom:8px">' + eh(t.subj) + ' · ' + (t.tier === 'C' ? 'Core' : 'Extended') + ' · Papers ' + t.papers.slice().sort().join(', ') + ' ' + btn('Change', 'pf.trkSetup()') + '</div>';
-    return { f: any, h: card('Past year paper tracker', meta + nav + (charts ? '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)"><b>Trend by paper</b><div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">' + charts + '</div></div>' : '')) };
+    return { f: any, h: card('Past Year Paper Tracker', meta + nav + (charts ? '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)"><b>Trend by paper</b><div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">' + charts + '</div></div>' : '')) };
   }
   function sitLine(t, y, sit) {
     var r = sitResult(t, y, sit); if (r) return 'Whole-qualification result for this sitting: <b>' + (Math.round(r.pct * 10) / 10) + '%</b> ' + gbadge(r.grade) + (t.tier === 'C' ? ' <span class="sub">(Core: C at most)</span>' : '');
@@ -206,15 +208,15 @@
   function monthsOf(sid, pred) { var o = {}; lessonsOf(sid).forEach(function (l) { if (pred(l)) o[String(l.date).slice(0, 7)] = 1; }); return Object.keys(o).sort().reverse(); }
   /* what happened in one month: conducted, cancelled, additional and replacement classes */
   function attDetail(sid, m) {
-    var all = lessonsOf(sid), ls = all.filter(function (l) { return String(l.date).indexOf(m) === 0; }).sort(function (a, b) { return a.date + (a.time || '') < b.date + (b.time || '') ? -1 : 1; }), t = todayISO(), d = { conducted: [], cancelled: [], additional: [], replacement: [] };
+    var all = lessonsOf(sid), ls = all.filter(function (l) { return String(l.date).indexOf(m) === 0; }).sort(function (a, b) { return a.date + (a.time || '') < b.date + (b.time || '') ? -1 : 1; }), t = todayISO(), d = { conducted: [], cancelled: [], additional: [], replacement: [], raw: [] };
     ls.forEach(function (l) {
       var rep = /^Replacement class for/.test(l.note || '');
       if (l.status === 'Cancelled') {
         if (l.note === 'Replaced') return;
-        var n = l.note || ''; d.cancelled.push(fd(l.date) + (l.extra ? ' (extra class)' : '') + (n ? ' (' + n + ')' : '')); return;
+        var n = l.note || ''; d.cancelled.push(fd(l.date) + (l.extra ? ' (extra class)' : '') + (n ? ' - ' + n : '')); d.raw.push({ d: fd(l.date) + (l.extra ? ' (extra class)' : ''), r: n }); return;
       }
       if (l.extra) {
-        var tm = l.time ? ' ' + l.time : '', up = l.date > t ? ' (upcoming)' : '';
+        var tm = l.time ? ', ' + l.time + ' - ' + endHM(l.time, l.hours) : '', up = '';
         if (rep) {
           var dd = String(l.note).slice(-5), orig = all.filter(function (o) { return o.status === 'Cancelled' && o.note === 'Replaced' && dm(o.date) === dd; }).sort(function (a, b) { return Math.abs(new Date(a.date) - new Date(l.date)) - Math.abs(new Date(b.date) - new Date(l.date)); })[0];
           d.replacement.push((orig ? fd(orig.date) : dd) + ' replaced on ' + fd(l.date) + tm + up);
@@ -229,7 +231,11 @@
     var t = todayISO(), ls = lessonsOf(sid).filter(function (l) { return l.date <= t && (l.status === 'Present' || l.status === 'Cancelled'); });
     var ms = monthsOf(sid, function (l) { return l.date <= t || l.extra; }).slice(0, 12), byM = {};
     lessonsOf(sid).forEach(function (l) { if (l.status === 'Present') { var m = String(l.date).slice(0, 7); byM[m] = (byM[m] || 0) + (+l.hours || 0); } });
-    var h = ms.length ? '<div class="tw"><table><thead><tr><th>Month</th><th class="num">Hours</th></tr></thead><tbody>' + ms.map(function (m) { return '<tr style="cursor:pointer" onclick="pf.attMonth(\'' + m + '\')"><td>' + monthLabel(m) + ' <span class="sub">›</span></td><td class="num mono">' + r2h(byM[m]) + '</td></tr>'; }).join('') + '</tbody></table></div><div class="sub" style="margin-top:6px">Press a month to see its dates.</div>' : '<div class="sub">No classes yet.</div>';
+var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
+    function lg(title, arr) { return arr.length ? '<div style="margin-bottom:14px"><b>' + title + '</b>' + arr.map(function (x) { return '<div>' + x + '</div>'; }).join('') + '</div>' : ''; }
+    lists = lg('Replacement class', cd.replacement.map(eh)) + lg('Additional class', cd.additional.map(eh)) + lg('Cancelled class', cd.raw.map(function (x) { return '<s>' + eh(x.d) + '</s>' + (x.r ? ' - ' + eh(x.r) : ''); }));
+    if (lists) lists = '<div class="sub" style="margin-bottom:6px">' + monthLabel(cm) + '</div>' + lists;
+    var h = lists + (ms.length ? '<div class="tw"><table><thead><tr><th>Month</th><th class="num">Hours</th></tr></thead><tbody>' + ms.map(function (m) { return '<tr style="cursor:pointer" onclick="pf.attMonth(\'' + m + '\')"><td>' + monthLabel(m) + ' <span class="sub">›</span></td><td class="num mono">' + r2h(byM[m]) + '</td></tr>'; }).join('') + '</tbody></table></div><div class="sub" style="margin-top:6px">Press a month to see its dates.</div>' : '<div class="sub">No classes yet.</div>');
     return { f: ls.length > 0, h: card('Attendance summary', h, btn('Open Attendance', "go('attendance')")) };
   }
   function attList(title, a) { return '<div class="sec"><h4>' + title + ' (' + a.length + ')</h4>' + (a.length ? a.map(function (x) { return '<div style="padding:2px 0">' + eh(x) + '</div>'; }).join('') : '<div class="sub">None</div>') + '</div>'; }
@@ -248,7 +254,7 @@
   function secBilling(sid) {
     var ms = monthsOf(sid, billable), info = ms.map(function (m) { return { m: m, b: billMonth(sid, m) }; }), owed = info.reduce(function (a, x) { return a + x.b.owed; }, 0), unpaid = info.filter(function (x) { return x.b.status !== 'Paid'; }).length;
     var h = info.length ? '<div style="margin-bottom:8px"><div class="sub">Outstanding balance</div><div class="pfbig">' + rm(owed) + '</div></div><div class="tw"><table><thead><tr><th>Month</th><th class="num">Hours</th><th class="num">Hourly rate</th><th class="num">Amount</th><th>Status</th></tr></thead><tbody>' + info.slice(0, 12).map(function (x) { return '<tr style="cursor:pointer" onclick="pf.billMonth(\'' + x.m + '\')"><td>' + monthLabel(x.m) + ' <span class="sub">›</span>' + (x.b.weekly ? ' <span class="sub">weekly</span>' : '') + '</td><td class="num mono">' + r2h(x.b.hours) + '</td><td class="num mono">' + rateTxt(x.b.rates) + '</td><td class="num mono">' + rm(x.b.amt) + '</td><td>' + (x.b.status === 'Paid' ? '<span class="badge b-p">Paid</span>' : '<span class="badge b-a">' + x.b.status + '</span>') + '</td></tr>'; }).join('') + '</tbody></table></div><div class="sub" style="margin-top:6px">' + unpaid + ' month' + (unpaid === 1 ? '' : 's') + ' not fully paid. Press a month to see every class billed.</div>' : '<div class="sub">No billable classes yet.</div>';
-    return { f: info.length > 0, h: card('Billing summary', h, btn('Open billings', "go('billing')")) };
+    return { f: info.length > 0, h: card('Billing summary', h, btn('Open Billings', "go('billing')")) };
   }
   var _billMonth = function (m) {
     var b = billMonth(ui.pf.sid, m), h = '';
@@ -292,9 +298,10 @@
     var tm = typeof studentTimes === 'function' ? studentTimes(st) : {}, days = typeof schedDays === 'function' ? schedDays(st) : [];
     var sched = days.map(function (d) { return d + (tm[d] ? ' ' + tm[d] : ''); }).join(' · ');
     function kv2(k, v) { return v ? '<div><span class="sub">' + k + '</span><div>' + eh(v) + '</div></div>' : ''; }
-    var info = kv2('Exam board', st.board) + kv2('School', p.school) + kv2('Parent / guardian', p.parent) + kv2('Contact', p.phone) + kv2('Tuition started', p.start ? ddmy(p.start) : '') + kv2('Notes', p.notes) + kv2('Goals', g.notes);
+    var tierCell = '<div><span class="sub">Tier</span><div>' + (P.tier ? (P.tier === 'C' ? 'Core' : 'Extended') : '<div style="display:flex;gap:14px;flex-wrap:wrap"><label class="chk"><input type="checkbox" onchange="pf.setTier(\'C\')"> Core</label><label class="chk"><input type="checkbox" onchange="pf.setTier(\'E\')"> Extended</label></div>') + '</div></div>';
+    var info = kv2('Exam board', st.board || '–') + tierCell + kv2('School', p.school) + kv2('Parent / guardian', p.parent) + kv2('Contact', p.phone) + kv2('Tuition started', p.start ? ddmy(p.start) : '') + kv2('Notes', p.notes) + kv2('Goals', g.notes);
     var nameSel = '<select class="pfnamesel" onchange="ui.pf.sid=this.value;ui.pf.y=\'\';ui.pf.sit=\'\';ui.pf.sub=0;render()" aria-label="Student">' + list.map(function (x) { return '<option value="' + x.id + '"' + (x.id === sid ? ' selected' : '') + '>' + eh(x.name) + '</option>'; }).join('') + '</select>';
-    var inner = '<div class="pftop"><div class="pfid">' + nameSel + '<div>' + (st.syllabus ? '<span class="pfsyl">' + eh(st.syllabus + (typeof sitLabel === 'function' ? ' ' + sitLabel(st) : '')) + '</span> ' : '') + '<span class="sub">' + eh([st.subject, st.level || p.form].filter(Boolean).join(' · ')) + '</span></div></div><div class="pfbtns">' + btn('Download', 'pf.pdf()', 'pri') + btn('Student Report', 'pf.report()', 'pri') + '</div></div>'
+    var inner = '<div class="pftop"><div class="pfid">' + nameSel + '<div>' + (st.syllabus || st.board ? '<span class="pfsyl">' + eh([st.board, st.syllabus ? st.syllabus + (typeof sitLabel === 'function' ? ' ' + sitLabel(st) : '') : ''].filter(Boolean).join(' ')) + '</span> ' : '') + '<span class="sub">' + eh([st.subject, st.level || p.form].filter(Boolean).join(' · ')) + '</span></div></div><div class="pfbtns">' + btn('Download', 'pf.pdf()', 'pri') + btn('Student Report', 'pf.report()', 'pri') + '</div></div>'
       + (sched ? '<div class="pfsched"><span class="sub">Weekly class</span> <b>' + eh(sched) + '</b></div>' : '')
       + (info ? '<div class="pfinfo">' + info + '</div>' : '<div class="sub" style="margin:6px 0">Press Edit to add the school, parent, contact number and notes.</div>')
       + '<div class="pfkpi"><div class="pft"><span>Initial grade</span><b>' + (g.initial ? eh(g.initial) : '–') + '</b></div><div class="pft"><span>Target grade</span><b>' + (g.target ? eh(g.target) : '–') + '</b></div><div class="pft"><span>Next exam</span><b>' + (up ? diffDays(t, up.date) + ' d' : '–') + '</b>' + (up ? '<small>' + ddmy(up.date) + '</small>' : '') + '</div><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) + ' <small>' + latest.p + '%</small>' : '–') + '</b></div><div class="pft"><span>Total classes</span><b>' + total + '</b></div><div class="pft"><span>Cancelled classes</span><b>' + canc + '</b></div></div>';
@@ -327,11 +334,12 @@
   P_.attMonth = _attMonth; P_.billMonth = _billMonth;
   P_.editProfile = function () {
     var p = get(ui.pf.sid).profile;
-    var gg = get(ui.pf.sid).goals;
-    openDrawer('Student information', '<div class="row2"><div><label>Initial grade (at the start of tuition)</label><input id="pfI" list="pfG" value="' + eh(gg.initial) + '" placeholder="e.g. D"></div><div><label>Target grade</label><input id="pfTg" list="pfG" value="' + eh(gg.target) + '" placeholder="e.g. A"></div></div><datalist id="pfG">' + SCALE.concat(['U']).map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist><div><label>Goals</label><textarea id="pfGn" style="min-height:60px">' + eh(gg.notes) + '</textarea></div>' + field('pfS', 'School', p.school) + field('pfF', 'Form / year', p.form) + field('pfP', 'Parent / guardian', p.parent) + field('pfT', 'Contact number', p.phone, 'tel') + field('pfD', 'Tuition started', p.start, 'date') + '<div><label>Notes (strengths, things to watch)</label><textarea id="pfN" style="min-height:90px">' + eh(p.notes) + '</textarea></div>',
+    var gg0 = get(ui.pf.sid), gg = gg0.goals;
+    openDrawer('Student information', '<div class="row2"><div><label>Initial grade (at the start of tuition)</label><input id="pfI" list="pfG" value="' + eh(gg.initial) + '" placeholder="e.g. D"></div><div><label>Target grade</label><input id="pfTg" list="pfG" value="' + eh(gg.target) + '" placeholder="e.g. A"></div></div><datalist id="pfG">' + SCALE.concat(['U']).map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist><div><label>Tier</label><select id="pfTr"><option value="">Not set</option><option value="C"' + (gg0.tier === 'C' ? ' selected' : '') + '>Core (C to G)</option><option value="E"' + (gg0.tier === 'E' ? ' selected' : '') + '>Extended (A* to G)</option></select></div><div><label>Goals</label><textarea id="pfGn" style="min-height:60px">' + eh(gg.notes) + '</textarea></div>' + field('pfS', 'School', p.school) + field('pfF', 'Form / year', p.form) + field('pfP', 'Parent / guardian', p.parent) + field('pfT', 'Contact number', p.phone, 'tel') + field('pfD', 'Tuition started', p.start, 'date') + '<div><label>Notes (strengths, things to watch)</label><textarea id="pfN" style="min-height:90px">' + eh(p.notes) + '</textarea></div>',
       '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.saveProfile()">Save</button>');
   };
-  P_.saveProfile = function () { mut(function (P) { P.profile = { school: V('pfS'), form: V('pfF'), parent: V('pfP'), phone: V('pfT'), start: V('pfD'), notes: V('pfN') }; P.goals = { initial: V('pfI'), target: V('pfTg'), notes: V('pfGn') }; }); closeDrawer(); render(); };
+  P_.setTier = function (v) { mut(function (P) { P.tier = v; P.trk.tier = v; }); render(); };
+  P_.saveProfile = function () { mut(function (P) { P.profile = { school: V('pfS'), form: V('pfF'), parent: V('pfP'), phone: V('pfT'), start: V('pfD'), notes: V('pfN') }; P.goals = { initial: V('pfI'), target: V('pfTg'), notes: V('pfGn') }; P.tier = $('pfTr').value; if (P.tier) P.trk.tier = P.tier; }); closeDrawer(); render(); };
   P_.editGoals = function () {
     var g = get(ui.pf.sid).goals, dl = '<datalist id="pfG">' + SCALE.concat(['U']).map(function (x) { return '<option value="' + x + '">'; }).join('') + '</datalist>';
     openDrawer('Goals', '<div class="row2"><div><label>Initial grade (at the start of tuition)</label><input id="pfI" list="pfG" value="' + eh(g.initial) + '" placeholder="e.g. D"></div><div><label>Target grade</label><input id="pfTg" list="pfG" value="' + eh(g.target) + '" placeholder="e.g. A"></div></div>' + dl + '<div><label>Goals and notes</label><textarea id="pfGn" style="min-height:90px">' + eh(g.notes) + '</textarea></div>',
@@ -340,7 +348,7 @@
   P_.saveGoals = function () { mut(function (P) { P.goals = { initial: V('pfI'), target: V('pfTg'), notes: V('pfGn') }; }); closeDrawer(); render(); };
   P_.editTest = function (id) {
     var t = id ? get(ui.pf.sid).tests.filter(function (x) { return x.id === id; })[0] : { name: '', date: todayISO(), mark: '', total: '' };
-    openDrawer(id ? 'Edit test' : 'Add test', field('pfTn', 'Test name', t.name) + '<div class="row2">' + field('pfTd', 'Date', t.date, 'date') + '<div></div></div><div class="row2">' + field('pfTm', 'Mark', t.mark, 'number', 'step="0.5" min="0" inputmode="decimal"') + field('pfTt', 'Out of', t.total, 'number', 'step="0.5" min="1" inputmode="decimal"') + '</div>',
+    openDrawer(id ? 'Edit test' : 'Add Test', field('pfTn', 'Test name', t.name) + '<div class="row2">' + field('pfTd', 'Date', t.date, 'date') + '<div></div></div><div class="row2">' + field('pfTm', 'Mark', t.mark, 'number', 'step="0.5" min="0" inputmode="decimal"') + field('pfTt', 'Out of', t.total, 'number', 'step="0.5" min="1" inputmode="decimal"') + '</div>',
       (id ? '<button class="btn dng" onclick="pf.delTest(\'' + id + '\')">Delete</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.saveTest(\'' + (id || '') + '\')">Save</button>');
   };
   P_.saveTest = function (id) {
@@ -363,7 +371,7 @@
     var t = get(ui.pf.sid).trk;
     openDrawer(t.setup ? 'Change papers' : 'Set up the paper tracker',
       '<div><label>Subject</label><select id="pfSub">' + ['Physics', 'Biology', 'Chemistry'].map(function (x) { return '<option' + (t.subj === x ? ' selected' : '') + '>' + x + '</option>'; }).join('') + '</select></div>'
-      + '<div><label>Tier</label><select id="pfTier"><option value="E"' + (t.tier === 'C' ? '' : ' selected') + '>Extended (A* to G): papers 2, 4 and 5 or 6</option><option value="C"' + (t.tier === 'C' ? ' selected' : '') + '>Core (C to G): papers 1, 3 and 5 or 6</option></select></div>'
+      + '<div class="hint">Tier: ' + (t.tier === 'C' ? 'Core' : 'Extended') + (get(ui.pf.sid).tier ? '' : ' (not confirmed yet)') + '. It follows the tier set in Student information.</div>'
       + '<div><label>Papers this student sits</label><div class="days">' + [1, 2, 3, 4, 5, 6].map(function (n) { return '<label class="chk day"><input type="checkbox" class="pfPp" value="' + n + '"' + (t.papers.indexOf(n) >= 0 ? ' checked' : '') + '> Paper ' + n + '</label>'; }).join('') + '</div></div>'
       + '<div class="hint">Feb/March sittings get the “2” papers only (for example P22, P42, P62). May/June and Oct/Nov get every version of each ticked paper (for example P21 to P24). ' + (t.setup ? 'Marks already entered are kept.' : '') + '</div>',
       '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.trkSave()">' + (t.setup ? 'Save' : 'Create') + '</button>');
@@ -371,7 +379,7 @@
   P_.trkSave = function () {
     var ps = Array.prototype.slice.call(document.querySelectorAll('.pfPp')).filter(function (c) { return c.checked; }).map(function (c) { return +c.value; });
     if (!ps.length) { toast('Tick at least one paper.', true); return; }
-    mut(function (P) { var t = P.trk; t.papers = ps; t.subj = $('pfSub').value; t.tier = $('pfTier').value; if (!t.setup) { var cy = +todayISO().slice(0, 4); t.years = []; for (var y = cy - 5; y <= cy; y++) t.years.push(y); } t.setup = 1; });
+    mut(function (P) { var t = P.trk; t.papers = ps; t.subj = $('pfSub').value; if (!t.setup) { var cy = +todayISO().slice(0, 4); t.years = []; for (var y = cy - 5; y <= cy; y++) t.years.push(y); } t.setup = 1; });
     ui.pf.y = ''; ui.pf.sit = ''; closeDrawer(); render();
   };
   P_.addYear = function () { mut(function (P) { P.trk.years.push(Math.max.apply(null, P.trk.years) + 1); }); render(); };
@@ -479,15 +487,15 @@
       R.table([{ key: 'a', label: 'Initial grade', w: 1 }, { key: 'b', label: 'Target grade', w: 1 }, { key: 'c', label: 'Latest test', w: 1 }], [{ a: P.goals.initial || '-', b: P.goals.target || '-', c: (function () { var q = P.tests.map(function (x) { return testPct(x); }); var l = P.tests.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; }).filter(function (x) { return testPct(x) != null; }).pop(); return l ? gradeOf(testPct(l), t.tier) + ' (' + testPct(l) + '%)' : '-'; })() }]);
       if (P.goals.notes) { R.space(6); R.para(P.goals.notes, { size: 10 }); }
     } else if (key === 'exams') {
-      R.heading('Exams', { size: 14 }); var up = upcomingExams(sid);
+      R.heading('Exam', { size: 14 }); var up = upcomingExams(sid);
       if (up.length) tbl([{ key: 'd', label: 'Date', w: 1.3 }, { key: 'e', label: 'Exam', w: 3 }, { key: 'v', label: 'Venue', w: 1.6 }, { key: 'c', label: 'Countdown', w: 1.2, align: 'right' }], up.map(function (e) { return { d: ddmy(e.date) + (e.time ? ' ' + e.time : ''), e: [e.board, e.level, e.subject].filter(Boolean).join(' ') + (e.paper ? ' (' + e.paper + ')' : ''), v: e.venue || '', c: diffDays(today, e.date) + ' days' }; })); else R.para('No upcoming exams.');
     } else if (key === 'grades') {
-      R.heading('Grades and test results', { size: 14 }); var ts = P.tests.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
+      R.heading('Grades and Test results', { size: 14 }); var ts = P.tests.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
       R.para((t.tier === 'C' ? 'Core (C to G)' : 'Extended (A* to G)') + ' boundaries. Test percentages are rounded.', { size: 9 });
       if (ts.length) { tbl([{ key: 'd', label: 'Date', w: 1.2 }, { key: 'n', label: 'Test', w: 3 }, { key: 'm', label: 'Mark', w: 1.2, align: 'right' }, { key: 'p', label: '%', w: 0.8, align: 'right' }, { key: 'g', label: 'Grade', w: 0.8 }], ts.map(function (x) { var p = testPct(x); return { d: ddmy(x.date), n: x.name, m: x.mark + ' / ' + x.total, p: p == null ? '-' : p + '%', g: p == null ? '' : gradeOf(p, t.tier) }; }));
         var pts = ts.map(function (x) { var p = testPct(x); return p == null ? null : { v: p, l: ddmy(x.date).slice(0, 5) }; }).filter(Boolean); if (pts.length > 1) { R.space(10); pdfChart(R, pts, t.tier, '#4F46C8', 'Test results trend (%)'); } } else R.para('No tests yet.');
     } else if (key === 'tracker') {
-      R.heading('Past year paper tracker', { size: 14 });
+      R.heading('Past Year Paper Tracker', { size: 14 });
       if (!t.setup) { R.para('The tracker has not been set up yet.'); return; }
       R.para(t.subj + ' · ' + (t.tier === 'C' ? 'Core' : 'Extended') + ' · Papers ' + t.papers.slice().sort().join(', '), { size: 9 });
       var cl = ['', '#E8622C', '#4F46C8', '#C2377D', '#2E9D5B', '#0E7C86', '#8A6D00'];
