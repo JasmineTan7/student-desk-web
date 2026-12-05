@@ -1,4 +1,4 @@
-/* Resources tab: syllabus link and teaching-material links for each exam board, level and subject.
+/* Resources tab: syllabus file and teaching-material files (uploaded to the Drive evidence folder) for each exam board, level and subject.
    Saved in the Portfolio sheet under the id '_res' (one JSON row). */
 (function () {
   'use strict';
@@ -17,15 +17,27 @@
   function mut(fn) { var o = load(); fn(o); store(o); }
   function gOf(o, id) { return o.groups.filter(function (g) { return g.id === id; })[0]; }
   function cmp(a, b) { return (a.board || '').localeCompare(b.board || '') || (a.level || '').localeCompare(b.level || '') || (a.subject || '').localeCompare(b.subject || ''); }
-  function okUrl(u) { return /^https?:\/\//i.test(u); }
-  function short(u) { return String(u).replace(/^https?:\/\/(www\.)?/i, '').slice(0, 48); }
+  function kb(n) { n = +n || 0; return n >= 1048576 ? (Math.round(n / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; }
+  var MIME = { pdf: 'application/pdf', doc: 'application/msword', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', ppt: 'application/vnd.ms-powerpoint', pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', xls: 'application/vnd.ms-excel', xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', txt: 'text/plain' };
+  var cache = {}, MAXB = 12 * 1024 * 1024;
+  /* upload one picked file to Drive; returns {id,name,mime,size} */
+  async function upload(file, tag) {
+    if (file.size > MAXB) throw new Error('That file is over 12 MB. Please use a smaller one.');
+    var ext = (/\.([A-Za-z0-9]{1,8})$/.exec(file.name) || [, ''])[1].toLowerCase(), mime = file.type || MIME[ext] || 'application/octet-stream';
+    var bytes = new Uint8Array(await file.arrayBuffer());
+    var j = await post('uploadFile', { name: SDLib.safeName(tag + ' ' + file.name.replace(/\.[^.]+$/, '')) + (ext ? '.' + ext : ''), mime: mime, kind: 'resource', b64: SDLib.bytesToB64(bytes) }, 180000);
+    var r = j.result; cache[r.id] = { bytes: bytes, mime: mime, name: file.name };
+    return { id: r.id, name: file.name, mime: mime, size: r.size || bytes.length };
+  }
+  function discard(f) { if (f && f.id) { delete cache[f.id]; post('discardFile', { id: f.id }).catch(function () { }); } }
+  function fileOf(f) { return f && f.id ? f : null; }
   function btn(t, js, cls) { return '<button class="btn' + (cls ? ' ' + cls : '') + '" style="padding:4px 10px;font-size:13px" onclick="' + js + '">' + t + '</button>'; }
 
   var st = document.createElement('style');
   st.textContent = '.rsbox{margin:0 40px;position:relative}'
     + '.rsrow{position:relative;display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:44px;border-top:1px solid var(--bd);background:var(--panel)}'
     + '.rsrow.rsdrag{z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:8px;transition:none}.rsrow{transition:transform .12s}'
-    + '.rsname{flex:1;min-width:0;word-break:break-word}.rsname a{font-weight:600}.rsname .sub{display:block;font-size:12px}'
+    + '.rsname{flex:1;min-width:0;word-break:break-word}.rslink{color:inherit;text-decoration:none;cursor:pointer}.rslink:hover{text-decoration:none;color:inherit}'
     + '.rsact{display:flex;gap:4px;opacity:0}.rsrow:hover .rsact{opacity:1}'
     + '.rszl,.rszr{position:absolute;top:0;bottom:0;width:38px}.rszl{left:-40px}.rszr{right:-40px;display:flex;align-items:center;justify-content:center}'
     + '.rsplus,.rsmove{width:28px;height:28px;border-radius:50%;border:1px solid var(--bd);background:transparent;color:var(--mut);display:flex;align-items:center;justify-content:center;font-size:17px;line-height:1;padding:0;cursor:pointer;opacity:0;transition:opacity .12s}'
@@ -42,14 +54,14 @@
     var h = '<div class="rsbox" data-g="' + g.id + '">' + its.map(function (it, i) {
       return '<div class="rsrow" data-i="' + i + '">'
         + '<div class="rszl">' + (i < n - 1 ? '<button class="rsplus" title="Add an item below" aria-label="Add an item below" onclick="rs.add(\'' + g.id + '\',' + (i + 1) + ')">+</button>' : '') + '</div>'
-        + '<div class="rsname"><a href="' + eh(it.url) + '" target="_blank" rel="noopener">' + eh(it.name) + '</a><span class="sub">' + eh(short(it.url)) + '</span></div>'
+        + '<div class="rsname"><a class="rslink" href="#" onclick="rs.open(\'' + g.id + '\',' + i + ');return false">' + eh(it.name) + '</a></div>'
         + '<div class="rsact"><button class="btn" style="padding:2px 8px" onclick="rs.edit(\'' + g.id + '\',' + i + ')" aria-label="Edit">✎</button><button class="btn" style="padding:2px 8px" onclick="rs.del(\'' + g.id + '\',' + i + ')" aria-label="Remove">✕</button></div>'
         + '<div class="rszr"><button class="rsmove" title="Move" aria-label="Move" onpointerdown="rs.drag(event,\'' + g.id + '\',' + i + ')">✥</button></div></div>';
     }).join('') + '<button class="rsadd" title="Add an item" aria-label="Add an item" onclick="rs.add(\'' + g.id + '\',' + n + ')">+</button></div>';
     return h;
   }
   function groupHtml(g) {
-    var sy = g.syllabus && g.syllabus.url ? '<a href="' + eh(g.syllabus.url) + '" target="_blank" rel="noopener" style="font-weight:600">' + eh(g.syllabus.name || 'Syllabus') + '</a> <span class="sub">' + eh(short(g.syllabus.url)) + '</span> ' + btn('Edit', "rs.syl('" + g.id + "')") : btn('+ Add syllabus link', "rs.syl('" + g.id + "')");
+    var sf = fileOf(g.syllabus && g.syllabus.file), sy = sf ? '<a class="rslink" href="#" onclick="rs.open(\'' + g.id + '\',-1);return false">' + eh(g.syllabus.name || 'Syllabus') + '</a> ' + btn('Edit', "rs.syl('" + g.id + "')") : btn('+ Upload syllabus', "rs.syl('" + g.id + "')");
     return '<div class="card rsg"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><h3>' + eh([g.board, g.level, g.subject].filter(Boolean).join(' · ')) + '</h3>' + btn('Edit', "rs.editG('" + g.id + "')") + btn('Delete', "rs.delG('" + g.id + "')", 'dng') + '</div>'
       + '<div style="margin-bottom:12px"><div class="sub" style="margin-bottom:4px">Syllabus</div>' + sy + '</div>'
       + '<div class="sub" style="margin-bottom:2px">Teaching materials</div>' + listHtml(g) + '</div>';
@@ -84,29 +96,68 @@
     mut(function (o) { var g = id ? gOf(o, id) : null; if (g) { g.board = b; g.level = l; g.subject = s; } else o.groups.push({ id: uid(), board: b, level: l, subject: s, syllabus: { name: '', url: '' }, items: [] }); });
     closeDrawer(); render();
   };
-  R.delG = function (id) { confirmBox('Delete this subject?', '<div class="sub">Its syllabus and teaching-material links are removed.</div>', 'Delete').then(function (ok) { if (!ok) return; mut(function (o) { o.groups = o.groups.filter(function (g) { return g.id !== id; }); }); render(); }); };
-  R.syl = function (id) {
-    var g = gOf(load(), id), sy = g.syllabus || {};
-    openDrawer('Syllabus', field('rsN', 'Name (optional)', sy.name, 'placeholder="e.g. IGCSE Physics 0625 syllabus 2026-2028"') + field('rsU', 'Link', sy.url, 'placeholder="https://"'),
-      (sy.url ? '<button class="btn dng" onclick="rs.sylDel(\'' + id + '\')">Remove</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="rs.sylSave(\'' + id + '\')">Save</button>');
+  R.delG = function (id) { confirmBox('Delete this subject?', '<div class="sub">Its syllabus and teaching-material links are removed.</div>', 'Delete').then(function (ok) { if (!ok) return; var g = gOf(load(), id); if (g) { discard(g.syllabus && g.syllabus.file); (g.items || []).forEach(function (it) { discard(it.file); }); } mut(function (o) { o.groups = o.groups.filter(function (g) { return g.id !== id; }); }); render(); }); };
+  /* picking a file: it is only uploaded when you press Save, so cancelling leaves nothing behind */
+  var picked = null, curBase = '';
+  function fileField(cur) {
+    picked = null; curBase = cur ? cur.name.replace(/\.[^.]+$/, '') : '';
+    return '<div><label>File</label><input type="file" id="rsF" onchange="rs.pick(this)">' + (cur ? '<div class="sub" id="rsFc" style="margin-top:4px">Current file: ' + eh(cur.name) + ' (' + kb(cur.size) + '). Choose a new file to replace it.</div>' : '<div class="sub" id="rsFc" style="margin-top:4px">PDF, Word, PowerPoint, images and other files up to 12 MB.</div>') + '</div>';
+  }
+  R.pick = function (inp) {
+    var f = inp.files && inp.files[0]; if (!f) { picked = null; return; }
+    if (f.size > MAXB) { toast('That file is over 12 MB.', true); inp.value = ''; picked = null; return; }
+    picked = f; var n = $('rsN') || $('rsIn'); if (n && (!n.value.trim() || n.value.trim() === curBase)) n.value = f.name.replace(/\.[^.]+$/, '');
+    var c = $('rsFc'); if (c) c.textContent = 'Selected: ' + f.name + ' (' + kb(f.size) + ')';
   };
-  R.sylSave = function (id) { var u = V('rsU'); if (!okUrl(u)) { toast('The link must start with http:// or https://', true); return; } mut(function (o) { gOf(o, id).syllabus = { name: V('rsN'), url: u }; }); closeDrawer(); render(); };
-  R.sylDel = function (id) { mut(function (o) { gOf(o, id).syllabus = { name: '', url: '' }; }); closeDrawer(); render(); };
+  function busy(on) { var b = document.querySelector('#dfoot .pri'); if (b) { b.disabled = on; b.textContent = on ? 'Uploading…' : b.dataset.t || b.textContent; } }
+  R.syl = function (id) {
+    var g = gOf(load(), id), sy = g.syllabus || {}, cur = fileOf(sy.file);
+    openDrawer('Syllabus', field('rsN', 'Name (shown as the link)', sy.name || '', 'placeholder="e.g. IGCSE Physics syllabus 2026-2028"') + fileField(cur),
+      (cur ? '<button class="btn dng" onclick="rs.sylDel(\'' + id + '\')">Remove</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="rs.sylSave(\'' + id + '\')">Save</button>');
+  };
+  R.sylSave = async function (id) {
+    var g0 = gOf(load(), id), old = fileOf(g0.syllabus && g0.syllabus.file), n = V('rsN');
+    if (!picked && !old) { toast('Choose the syllabus file.', true); return; }
+    try {
+      var nf = old; if (picked) { toast('Uploading…'); nf = await upload(picked, 'syllabus'); }
+      if (!n) n = (nf.name || 'Syllabus').replace(/\.[^.]+$/, '');
+      mut(function (o) { gOf(o, id).syllabus = { name: n, file: nf }; });
+      if (picked && old) discard(old);   // the replaced file is deleted from Drive
+      closeDrawer(); render();
+    } catch (x) { toast(x.message || String(x), true); }
+  };
+  R.sylDel = function (id) { var g = gOf(load(), id); discard(g.syllabus && g.syllabus.file); mut(function (o) { gOf(o, id).syllabus = { name: '', file: null }; }); closeDrawer(); render(); };
   /* teaching materials: add at a position, edit, remove, drag to rearrange */
   R.add = function (gid, at) { itemForm(gid, at, {}); };
   R.edit = function (gid, i) { itemForm(gid, i, gOf(load(), gid).items[i], 1); };
   function itemForm(gid, at, it, editing) {
-    openDrawer(editing ? 'Edit teaching material' : 'Add teaching material', field('rsIn', 'Name', it.name || '', 'placeholder="e.g. Forces worksheet pack"') + field('rsIu', 'Link', it.url || '', 'placeholder="https://"'),
+    openDrawer(editing ? 'Edit teaching material' : 'Add teaching material', field('rsIn', 'Name (shown as the link)', it.name || '', 'placeholder="e.g. Forces worksheet pack"') + fileField(fileOf(it.file)),
       '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="rs.save(\'' + gid + '\',' + at + ',' + (editing ? 1 : 0) + ')">' + (editing ? 'Save' : 'Add') + '</button>');
     setTimeout(function () { var e = $('rsIn'); if (e) e.focus(); }, 80);
   }
-  R.save = function (gid, at, editing) {
-    var n = V('rsIn'), u = V('rsIu');
-    if (!n) { toast('Add a name.', true); return; } if (!okUrl(u)) { toast('The link must start with http:// or https://', true); return; }
-    mut(function (o) { var g = gOf(o, gid); g.items = g.items || []; if (editing) { g.items[at].name = n; g.items[at].url = u; } else g.items.splice(Math.min(at, g.items.length), 0, { id: uid(), name: n, url: u }); });
-    closeDrawer(); render();
+  R.save = async function (gid, at, editing) {
+    var n = V('rsIn'), old = editing ? fileOf(gOf(load(), gid).items[at].file) : null;
+    if (!n && picked) n = picked.name.replace(/\.[^.]+$/, '');
+    if (!n) { toast('Add a name.', true); return; } if (!picked && !old) { toast('Choose the file.', true); return; }
+    try {
+      var nf = old; if (picked) { toast('Uploading…'); nf = await upload(picked, 'material'); }
+      mut(function (o) { var g = gOf(o, gid); g.items = g.items || []; if (editing) { g.items[at].name = n; g.items[at].file = nf; } else g.items.splice(Math.min(at, g.items.length), 0, { id: uid(), name: n, file: nf }); });
+      if (picked && old) discard(old);
+      closeDrawer(); render();
+    } catch (x) { toast(x.message || String(x), true); }
   };
-  R.del = function (gid, i) { confirmBox('Remove this item?', '<div class="sub">Only the link is removed from this list.</div>', 'Remove').then(function (ok) { if (!ok) return; mut(function (o) { gOf(o, gid).items.splice(i, 1); }); render(); }); };
+  R.del = function (gid, i) { confirmBox('Remove this item?', '<div class="sub">The file is also deleted from Drive.</div>', 'Remove').then(function (ok) { if (!ok) return; var it = gOf(load(), gid).items[i]; discard(it && it.file); mut(function (o) { gOf(o, gid).items.splice(i, 1); }); render(); }); };
+  /* clicking a name opens the file (a download for types the browser cannot show) */
+  R.open = async function (gid, i) {
+    var g = gOf(load(), gid), f = fileOf(i < 0 ? g.syllabus && g.syllabus.file : g.items[i] && g.items[i].file); if (!f) return;
+    try {
+      var c = cache[f.id];
+      if (!c) { toast('Opening…'); var j = await post('getFile', { id: f.id }, 120000), r = j.result; c = cache[f.id] = { bytes: SDLib.b64ToBytes(r.b64), mime: r.mime || f.mime, name: r.name || f.name }; }
+      var blob = new Blob([c.bytes], { type: c.mime || 'application/octet-stream' }), view = /^(application\/pdf|image\/|text\/plain)/.test(c.mime || '');
+      if (view && !window.AndroidAlarm) { var u = URL.createObjectURL(blob); window.open(u, '_blank'); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); }
+      else await SDLib.saveBlob(f.name || c.name || 'file', blob);
+    } catch (x) { toast(x.message || String(x), true); }
+  };
   R.drag = function (ev, gid, i) {
     ev.preventDefault(); var h = ev.currentTarget, row = h.closest('.rsrow'), list = row.parentNode, rows = Array.prototype.slice.call(list.querySelectorAll('.rsrow')), rects = rows.map(function (r) { return r.getBoundingClientRect(); }), y0 = ev.clientY, hh = rects[i].height, to = i;
     try { h.setPointerCapture(ev.pointerId); } catch (e) { }

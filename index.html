@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=97" defer></script>
-<script src="accounts.js?v=97" defer></script>
-<script src="layout.js?v=97" defer></script>
-<script src="planner2.js?v=97" defer></script>
-<script src="v38.js?v=97" defer></script>
-<script src="pay.js?v=97" defer></script>
-<script src="exams.js?v=97" defer></script>
-<script src="portfolio.js?v=97" defer></script>
-<script src="resources.js?v=97" defer></script>
+<script src="lib.js?v=98" defer></script>
+<script src="accounts.js?v=98" defer></script>
+<script src="layout.js?v=98" defer></script>
+<script src="planner2.js?v=98" defer></script>
+<script src="v38.js?v=98" defer></script>
+<script src="pay.js?v=98" defer></script>
+<script src="exams.js?v=98" defer></script>
+<script src="portfolio.js?v=98" defer></script>
+<script src="resources.js?v=98" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -218,8 +218,9 @@ input,select,textarea{background:#fff;border-radius:10px}
 .cb{flex:1;position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center}
 .cb i{display:block;width:78%;max-width:120px;background:var(--bar,#E4B02A);border-radius:6px 6px 0 0;min-height:4px}
 .cb span{position:absolute;bottom:-24px;font-size:13px;color:var(--tx)}
-.cb em{position:absolute;font-style:normal;font-size:12px;font-weight:600;background:var(--teal);color:#fff;border-radius:6px;padding:4px 9px;white-space:nowrap;transform:translateY(-8px)}
+.cb em{display:none;z-index:3;pointer-events:none;position:absolute;font-style:normal;font-size:12px;font-weight:600;background:var(--teal);color:#fff;border-radius:6px;padding:4px 9px;white-space:nowrap;transform:translateY(-8px)}
 .cb em::after{content:'';position:absolute;left:50%;bottom:-4px;margin-left:-4px;border:4px solid transparent;border-top-color:var(--teal);border-bottom:0}
+.cb{cursor:default}@media (hover:hover){.cb:hover em{display:block}}.cb.on em{display:block}
 .ost{display:flex;align-items:center;gap:10px;padding:5px 0}
 .ost i{width:10px;height:10px;border-radius:50%;flex:none}
 .ost .mono{margin-left:auto}
@@ -468,7 +469,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 97</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 98</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -505,6 +506,8 @@ function rm(n){return 'RM'+r2(n).toLocaleString('en-MY',{minimumFractionDigits:2
 function todayISO(){return new Intl.DateTimeFormat('en-CA',{timeZone:TZ}).format(new Date())}
 function hourNow(){return +new Intl.DateTimeFormat('en-GB',{hour:'numeric',hour12:false,timeZone:TZ}).format(new Date())%24}
 function dmy(iso){return iso.slice(8,10)+'/'+iso.slice(5,7)+'/'+iso.slice(2,4)}
+function cbTap(el,e){if(!window.matchMedia('(hover:none)').matches)return;var on=el.classList.contains('on');document.querySelectorAll('.cb.on').forEach(function(x){x.classList.remove('on')});if(!on)el.classList.add('on');if(e)e.stopPropagation()}
+document.addEventListener('click',function(e){if(!e.target.closest||!e.target.closest('.cb'))document.querySelectorAll('.cb.on').forEach(function(x){x.classList.remove('on')})});
 function dm(iso){return iso.slice(8,10)+'/'+iso.slice(5,7)}
 function parseDMY(s){
   var m=/^(\d{1,2})\/(\d{1,2})\/(\d{2})$/.exec(String(s).trim()); if(!m)return null;
@@ -726,7 +729,7 @@ PAGES.dashboard=function(){
   var y=+m.slice(0,4),mo=+m.slice(5),ser=[];
   for(var i=5;i>=0;i--){var d=new Date(Date.UTC(y,mo-1-i,1)),k=d.getUTCFullYear()+'-'+('0'+(d.getUTCMonth()+1)).slice(-2);ser.push({k:k,v:r2(lines(k).reduce(function(a,b){return a+b.amount},0))})}
   var mx=Math.max.apply(null,ser.map(function(s){return s.v}))||1;
-  var bars=ser.map(function(s){return '<div class="cb">'+(s.k===m&&s.v?'<em style="bottom:calc('+(s.v/mx*100)+'% + 0px)">'+rm(s.v)+'</em>':'')+'<i style="height:'+(s.v?Math.max(4,s.v/mx*100):0)+'%;'+(s.v?'':'min-height:4px;height:4px')+'"></i><span>'+MONTHS[+s.k.slice(5)-1].slice(0,3)+'</span></div>'}).join('');
+  var bars=ser.map(function(s){return '<div class="cb" onclick="cbTap(this,event)"><em style="bottom:calc('+(s.v?Math.max(4,s.v/mx*100):0)+'% + 0px)">'+rm(s.v)+'</em>'+'<i style="height:'+(s.v?Math.max(4,s.v/mx*100):0)+'%;'+(s.v?'':'min-height:4px;height:4px')+'"></i><span>'+MONTHS[+s.k.slice(5)-1].slice(0,3)+'</span></div>'}).join('');
   // outstanding per student, all months
   var per={};monthsWithLessons().forEach(function(mm){lines(mm).forEach(function(x){if(!x.paid&&x.amount>0&&owingNow(x)){var o=per[x.st.id]||(per[x.st.id]={st:x.st,amt:0});o.amt=r2(o.amt+x.amount)}})});
   var out=Object.keys(per).map(function(k){return per[k]}).sort(function(a,b){return b.amt-a.amt});
