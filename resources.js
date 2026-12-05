@@ -3,13 +3,26 @@
 (function () {
   'use strict';
   CRUMB.resources = 'Resources';
-  var BOARDS = ['AQA', 'CIE', 'Edexcel', 'IB', 'OCR', 'Oxford AQA', 'School'], LEVELS = ['A2', 'AS', 'IGCSE', 'School'];
+  var BOARDS = ['AQA', 'CIE', 'Edexcel', 'IB', 'OCR', 'Oxford AQA', 'School'], LEVELS = ['A Level', 'IGCSE', 'School'];
+  function resLevel(l) { return /^(AS|A2|A Level|A-Level|A levels?)$/i.test(String(l || '').trim()) ? 'A Level' : l; }   // AS and A2 both belong to A Level
+  window.resLevel = resLevel;
   ui.rs = ui.rs || { board: '', level: '' };
   function eh(s) { return esc(s == null ? '' : s); }
   function row() { return (S.portfolio || []).filter(function (r) { return r.studentId === '_res'; })[0]; }
-  function load() { var o = {}; try { o = JSON.parse(row() && row().data || '{}') || {}; } catch (e) { } o.groups = o.groups || []; return o; }
+  function load() {
+    var o = {}; try { o = JSON.parse(row() && row().data || '{}') || {}; } catch (e) { } o.groups = o.groups || [];
+    var out = [], changed = false;   // old AS / A2 subjects become A Level; duplicates are merged and nothing is lost
+    o.groups.forEach(function (g) {
+      var nl = resLevel(g.level); if (nl !== g.level) { g.level = nl; changed = true; }
+      var m = out.filter(function (x) { return x.board === g.board && x.level === g.level && x.subject === g.subject; })[0];
+      if (!m) { out.push(g); return; }
+      changed = true; m.items = (m.items || []).concat(g.items || []);
+      if (g.syllabus && g.syllabus.file) { if (m.syllabus && m.syllabus.file) m.items.push({ id: uid(), name: (g.syllabus.name || 'Syllabus') + ' (syllabus)', file: g.syllabus.file }); else m.syllabus = g.syllabus; }
+    });
+    o.groups = out; o._changed = changed; return o;
+  }
   function store(o) {
-    var js = JSON.stringify(o); S.portfolio = S.portfolio || []; var r = row();
+    delete o._changed; var js = JSON.stringify(o); S.portfolio = S.portfolio || []; var r = row();
     if (r) { r.data = js; r.updated = new Date().toISOString(); } else S.portfolio.push({ studentId: '_res', data: js, updated: new Date().toISOString() });
     try { window.pending = window.pending.filter(function (q) { return !(q.action === 'savePortfolio' && q.p && q.p.studentId === '_res'); }); } catch (e) { }
     op('savePortfolio', { studentId: '_res', data: js }); stash();
@@ -67,7 +80,7 @@
       + '<div class="sub" style="margin-bottom:2px">Teaching materials</div>' + listHtml(g) + '</div>';
   }
   PAGES.resources = function () {
-    var o = load(), gs = o.groups.slice().sort(cmp), f = ui.rs;
+    var o = load(), gs = o.groups.slice().sort(cmp), f = ui.rs; if (o._changed) store(o);
     var boards = Array.from(new Set(o.groups.map(function (g) { return g.board; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); }), levels = Array.from(new Set(o.groups.map(function (g) { return g.level; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); });
     var vis = gs.filter(function (g) { return (!f.board || g.board === f.board) && (!f.level || g.level === f.level); });
     function sel(id, arr, val, label) { return '<select onchange="ui.rs.' + id + '=this.value;render()" aria-label="' + label + '"><option value="">All ' + label.toLowerCase() + 's</option>' + arr.map(function (x) { return '<option' + (x === val ? ' selected' : '') + '>' + eh(x) + '</option>'; }).join('') + '</select>'; }
@@ -83,10 +96,14 @@
     g = g || {};
     openDrawer(g.id ? 'Edit subject' : 'Add subject',
       '<div><label>Exam board</label><input id="rsB" list="rsBl" value="' + eh(g.board || '') + '" placeholder="e.g. CIE"><datalist id="rsBl">' + BOARDS.map(function (b) { return '<option value="' + b + '">'; }).join('') + '</datalist></div>'
-      + '<div><label>Level</label><select id="rsL">' + LEVELS.map(function (l) { return '<option' + (g.level === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></div>'
+      + '<div><label>Level</label><select id="rsL">' + LEVELS.map(function (l) { return '<option' + (resLevel(g.level) === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select></div>'
       + '<div><label>Subject</label><input id="rsS" list="rsSl" value="' + eh(g.subject || '') + '" placeholder="e.g. Physics"><datalist id="rsSl">' + subjectsList().map(function (b) { return '<option value="' + eh(b) + '">'; }).join('') + '</datalist></div>',
       '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="rs.saveG(\'' + (g.id || '') + '\')">Save</button>');
   }
+  R.openFor = function (board, level) {
+    var o = load(), b = o.groups.some(function (g) { return g.board === board; }) ? board : '', l = resLevel(level), has = o.groups.some(function (g) { return g.level === l; });
+    ui.rs.board = b; ui.rs.level = has ? l : ''; go('resources');
+  };
   R.addG = function () { gForm(); };
   R.editG = function (id) { gForm(gOf(load(), id)); };
   R.saveG = function (id) {
