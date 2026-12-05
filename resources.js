@@ -165,8 +165,14 @@
   };
   R.del = function (gid, i) { confirmBox('Remove this item?', '<div class="sub">The file is also deleted from Drive.</div>', 'Remove').then(function (ok) { if (!ok) return; var it = gOf(load(), gid).items[i]; discard(it && it.file); mut(function (o) { gOf(o, gid).items.splice(i, 1); }); render(); }); };
   /* clicking a name opens the file (a download for types the browser cannot show) */
-  R.open = async function (gid, i) {
-    var g = gOf(load(), gid), f = fileOf(i < 0 ? g.syllabus && g.syllabus.file : g.items[i] && g.items[i].file); if (!f) return;
+  R.open = async function (gid, i) { var g = gOf(load(), gid); return R.openFile(fileOf(i < 0 ? g.syllabus && g.syllabus.file : g.items[i] && g.items[i].file)); };
+  R.upload = upload; R.discard = discard;
+  R.find = function (board, level, subject) {   // the syllabus file uploaded for this board, level and subject
+    var l = resLevel(level), sj = String(subject || '').toLowerCase().trim(), g = load().groups.filter(function (x) { return String(x.board || '').toLowerCase() === String(board || '').toLowerCase() && x.level === l && x.subject.toLowerCase() === sj && fileOf(x.syllabus && x.syllabus.file); })[0];
+    return g ? g.syllabus.file : null;
+  };
+  R.openFile = async function (f) {
+    if (!f) return;
     try {
       var c = cache[f.id];
       if (!c) { toast('Opening…'); var j = await post('getFile', { id: f.id }, 120000), r = j.result; c = cache[f.id] = { bytes: SDLib.b64ToBytes(r.b64), mime: r.mime || f.mime, name: r.name || f.name }; }
