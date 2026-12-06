@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=118" defer></script>
-<script src="accounts.js?v=118" defer></script>
-<script src="layout.js?v=118" defer></script>
-<script src="planner2.js?v=118" defer></script>
-<script src="v38.js?v=118" defer></script>
-<script src="pay.js?v=118" defer></script>
-<script src="exams.js?v=118" defer></script>
-<script src="portfolio.js?v=118" defer></script>
-<script src="resources.js?v=118" defer></script>
+<script src="lib.js?v=119" defer></script>
+<script src="accounts.js?v=119" defer></script>
+<script src="layout.js?v=119" defer></script>
+<script src="planner2.js?v=119" defer></script>
+<script src="v38.js?v=119" defer></script>
+<script src="pay.js?v=119" defer></script>
+<script src="exams.js?v=119" defer></script>
+<script src="portfolio.js?v=119" defer></script>
+<script src="resources.js?v=119" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -469,7 +469,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 118</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 119</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -541,7 +541,7 @@ function setWeekly(id,on){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaul
 function weekStart(date,month){var d=new Date(date+'T12:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()-w);var s=d.toISOString().slice(0,10);return s<month+'-01'?month+'-01':s}
 function weekEnd(start,month){var d=new Date(start+'T12:00:00Z'),w=(d.getUTCDay()+6)%7;d.setUTCDate(d.getUTCDate()+6-w);var e=d.toISOString().slice(0,10),last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).toISOString().slice(0,10);return e>last?last:e}
 function payLabel(k){return k.length>7?'Week of '+dm(k):monthLabel(k)}
-function stName(id){var s=S.students.find(function(x){return x.id===id});return s?s.name:'(deleted)'}
+function stName(id){if(String(id).indexOf('_g:')===0){var q=String(id).slice(3).split('|'),gn=gbName(q[0]);return q[1]?stName(q[1])+' ('+gn+')':'Group: '+gn}var s=S.students.find(function(x){return x.id===id});return s?s.name:'(deleted)'}
 function ratesOf(id){return S.rates.filter(function(r){return r.studentId===id}).sort(function(a,b){return a.effectiveFrom<b.effectiveFrom?-1:1})}
 function rateFor(id,iso){var v=null;ratesOf(id).forEach(function(r){if(r.effectiveFrom<=iso)v=+r.rate});return v}
 function isPaid(id,m){return S.payments.some(function(p){return p.studentId===id&&p.month===m&&String(p.paid).toUpperCase()!=='FALSE'})}
@@ -550,10 +550,63 @@ function isPaid(id,m){return S.payments.some(function(p){return p.studentId===id
 function endHM(t,h){var m=/^(\d{1,2}):(\d{2})$/.exec(t||'');if(!m)return '?';var e=Math.round(+m[1]*60+ +m[2]+(+h||1)*60)%1440;return ('0'+Math.floor(e/60)).slice(-2)+':'+('0'+(e%60)).slice(-2)}
 /* Outstanding: monthly bills up to the last finished month, weekly bills up to the current day */
 function owingNow(x){var t=todayISO();return x.key.length>7?x.key<=t:x.key<t.slice(0,7)}
+/* ===== group class billing: a class is billed once at the class rate, whatever the number of students ===== */
+function gKeysOf(st){return groupsOf(st).map(function(g){return g.toLowerCase()})}
+function gbAll(){try{return (JSON.parse((S.settings||{}).alarmDefaults||'{}')||{})._gb||{}}catch(e){return {}}}
+function gbName(gk){var n='';(S.students||[]).forEach(function(x){groupsOf(x).forEach(function(g){if(g.toLowerCase()===gk&&!n)n=g})});return n||gk}
+function gbRate(gk,iso){var c=gbAll()[gk],v=null;((c&&c.rates)||[]).slice().sort(function(a,b){return a.f<b.f?-1:1}).forEach(function(r){if(r.f<=iso)v=+r.r});return v}
+function gbSave(gk,c){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._gb=o._gb||{};o._gb[gk]=c;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js});stash()}
+function slotParts(st,l){var sf={};try{sf=JSON.parse(st.slotFor||'{}')||{}}catch(e){}var sg=segsOf(sf[dowOf(l.date)]);if(sg.length>1){var tot=sg.reduce(function(a,x){return a+(+x.h||0)},0)||1;return sg.map(function(x){return {v:x.v,frac:(+x.h||0)/tot}})}return sg.length===1?[{v:sg[0].v,frac:1}]:[]}
+function grpFrac(st,l,gk){var f=0;if(l.extra)return 0;slotParts(st,l).forEach(function(p){if(/^g:/.test(p.v)&&(!gk||p.v.slice(2).toLowerCase()===gk))f+=p.frac});return f}
+function indPart(st,l){if(l.extra||!gKeysOf(st).length)return l;var f=grpFrac(st,l);if(f<=0)return l;if(f>=0.999)return null;return Object.assign({},l,{hours:r2(+l.hours*(1-f))})}
+function groupItems(month,from,to){
+  var out=[],cf=gbAll(),mem={};
+  S.students.forEach(function(st){gKeysOf(st).forEach(function(k){(mem[k]=mem[k]||[]).push(st)})});
+  Object.keys(mem).forEach(function(gk){
+    var byD={},who={};
+    mem[gk].forEach(function(st){S.lessons.forEach(function(l){
+      if(l.studentId!==st.id||l.extra||String(l.date).indexOf(month)!==0||(from&&l.date<from)||(to&&l.date>to)||BILLABLE.indexOf(l.status)<0)return;
+      var f=grpFrac(st,l,gk);if(f<=0)return;var h=r2(+l.hours*f);who[st.id]=1;if(!byD[l.date]||h>byD[l.date])byD[l.date]=h})});
+    var ds=Object.keys(byD).sort();if(!ds.length)return;
+    var h=0,amt=0,miss=false,byRate={},dates=[],byH={};
+    ds.forEach(function(d){var r=gbRate(gk,d);if(r==null){miss=true;r=0}h+=byD[d];amt+=r2(byD[d]*r);byRate[r]=(byRate[r]||0)+byD[d];var dd=dm(d);dates.push(dd);var hk=String(byD[d]);(byH[hk]=byH[hk]||[]).push(dd)});
+    amt=r2(amt);var per=Object.keys(byH).map(Number).sort(function(a,b){return a-b}),c=cf[gk]||{},gn=gbName(gk);
+    var ms=mem[gk].filter(function(st){return who[st.id]}).sort(function(a,b){return a.name.localeCompare(b.name)});
+    function mk(id,name,billTo,amount,div){return {st:{id:id,name:name,billTo:billTo,subject:'',syllabus:'',group:1},hours:r2(h),per:per,byH:byH,count:ds.length,dbl:[],dblN:{},amount:amount,byRate:byRate,dates:dates,missing:miss,key:month,wk:'',paid:isPaid(id,month),month:month,split:div||0,grp:1}}
+    if(c.mode==='split'&&ms.length>1){var sh=r2(amt/ms.length),rest=r2(amt-sh*ms.length);ms.forEach(function(st,i){out.push(mk('_g:'+gk+'|'+st.id,st.name+' ('+gn+')',st.billTo||st.name,r2(sh+(i===0?rest:0)),ms.length))})}
+    else out.push(mk('_g:'+gk,'Group: '+gn,String(c.payer||'').trim()||(ms[0]&&(ms[0].billTo||ms[0].name))||gn,amt,0));
+  });
+  return out;
+}
+function gbForm(gk){
+  var c=gbAll()[gk]||{},rs=(c.rates||[]).slice().sort(function(a,b){return a.f<b.f?-1:1}),gn=gbName(gk),mem=S.students.filter(function(st){return gKeysOf(st).indexOf(gk)>=0}),first='';
+  S.lessons.forEach(function(l){if(mem.some(function(m){return m.id===l.studentId})&&(!first||l.date<first))first=l.date});
+  var def=first?first.slice(0,8)+'01':todayISO(),bills={};mem.forEach(function(m){bills[m.billTo||m.name]=1});
+  var h='<div class="hint">A group class is billed once for each class held, at the class rate, whatever the number of students. '+mem.length+' student'+(mem.length===1?'':'s')+' in this class.</div>'
+   +'<label>Who pays</label><select id="gbM" onchange="$(\'gbPW\').style.display=this.value===\'one\'?\'\':\'none\'"><option value="one"'+(c.mode!=='split'?' selected':'')+'>One Bill to pays the whole fee</option><option value="split"'+(c.mode==='split'?' selected':'')+'>Split equally between the students who attended</option></select>'
+   +'<div id="gbPW" style="'+(c.mode==='split'?'display:none':'')+'"><label>Bill to</label><input id="gbP" list="gbPL" value="'+esc(c.payer||'')+'" placeholder="Leave empty to use the first student\'s Bill to"><datalist id="gbPL">'+Object.keys(bills).map(function(b){return '<option value="'+esc(b)+'">'}).join('')+'</datalist></div>'
+   +'<label style="margin-top:10px">Class rate per hour</label>'+(rs.length?'<div class="tw"><table><thead><tr><th>From</th><th class="num">Rate</th><th></th></tr></thead><tbody>'+rs.map(function(r,i){return '<tr><td class="mono">'+dmy(r.f)+'</td><td class="num mono">'+rm(r.r)+'</td><td class="num"><button class="btn sm dng" onclick="gbDelRate(\''+gk.replace(/'/g,"\\'")+'\','+i+')" aria-label="Remove rate">✕</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="sub">No rate yet. Lessons are counted as RM0.00 until one is added.</div>')
+   +'<div class="row2" style="margin-top:8px"><div><label>New rate (RM per hour)</label><input id="gbR" type="number" step="0.01" min="0" inputmode="decimal"></div><div><label>From (DD/MM/YY)</label><input id="gbF" value="'+dmy(def)+'" inputmode="numeric" maxlength="8"></div></div>';
+  openDrawer('Group billing · '+gn,h,'<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="gbSaveForm(\''+gk.replace(/'/g,"\\'")+'\')">Save</button>');
+}
+function gbSaveForm(gk){
+  var c=JSON.parse(JSON.stringify(gbAll()[gk]||{rates:[]}));c.rates=c.rates||[];c.mode=$('gbM').value==='split'?'split':'one';c.payer=($('gbP')&&$('gbP').value||'').trim();
+  var r=$('gbR').value.trim();
+  if(r!==''){var f=parseDMY($('gbF').value);if(!f){toast('Enter the date as DD/MM/YY, for example 01/12/26.',true);return}if(!(+r>=0)){toast('Enter a rate of 0 or more.',true);return}c.rates=c.rates.filter(function(x){return x.f!==f});c.rates.push({f:f,r:+r})}
+  gbSave(gk,c);closeDrawer();toast('Group billing saved');render();
+}
+function gbDelRate(gk,i){var c=JSON.parse(JSON.stringify(gbAll()[gk]||{rates:[]})),rs=(c.rates||[]).slice().sort(function(a,b){return a.f<b.f?-1:1});rs.splice(i,1);c.rates=rs;gbSave(gk,c);gbForm(gk);render()}
+function gbCard(){
+  var ks={};S.students.forEach(function(st){gKeysOf(st).forEach(function(k){ks[k]=1})});var l=Object.keys(ks).sort();if(!l.length)return '';
+  var cf=gbAll();
+  return '<div class="card" style="margin-bottom:14px"><strong>Group classes</strong><div class="sub" style="margin:2px 0 8px">Billed once per class at the class rate, whatever the number of students.</div><div class="tw"><table><thead><tr><th>Class</th><th class="num">Students</th><th class="num">Rate / hr</th><th>Who pays</th><th></th></tr></thead><tbody>'
+   +l.map(function(k){var c=cf[k]||{},r=gbRate(k,todayISO()),n=S.students.filter(function(st){return gKeysOf(st).indexOf(k)>=0}).length;return '<tr><td>'+esc(gbName(k))+'</td><td class="num">'+n+'</td><td class="num mono">'+(r==null?'<span class="badge b-a">no rate</span>':rm(r))+'</td><td>'+(c.mode==='split'?'Split equally':esc(c.payer||'First student\'s Bill to'))+'</td><td class="num"><button class="btn sm" onclick="gbForm(\''+k.replace(/'/g,"\\'")+'\')">Edit</button></td></tr>'}).join('')+'</tbody></table></div></div>';
+}
 function lines(month,from,to){
   var out=[];
   S.students.forEach(function(st){
     var ls=S.lessons.filter(function(l){return l.studentId===st.id&&String(l.date).indexOf(month)===0&&(!from||l.date>=from)&&(!to||l.date<=to)&&BILLABLE.indexOf(l.status)>=0}).sort(function(a,b){return a.date<b.date?-1:1});
+    if(gKeysOf(st).length)ls=ls.map(function(l){return indPart(st,l)}).filter(Boolean);
     if(!ls.length)return;
     var buckets=[];
     if(isWeekly(st)){var bm={};ls.forEach(function(l){var k=weekStart(l.date,month);(bm[k]=bm[k]||[]).push(l)});Object.keys(bm).sort().forEach(function(k){buckets.push({key:k,ls:bm[k]})})}
@@ -573,7 +626,7 @@ function lines(month,from,to){
       out.push({st:st,hours:r2(h),per:per,byH:byH,count:bk.ls.length,dbl:dbl,dblN:dblN,amount:r2(amt),byRate:byRate,dates:dates,missing:miss,key:bk.key,wk:bk.key.length>7?dm(bk.key)+' to '+dm(weekEnd(bk.key,month)):'',paid:isPaid(st.id,bk.key),month:month});
     });
   });
-  return out;
+  return out.concat(groupItems(month,from,to));
 }
 function groups(ls,combine){
   var map={},order=[];
@@ -1010,20 +1063,20 @@ function delStudent(id){confirmBox('Delete '+stName(id)+'?','<div class="sub">On
 PAGES.billing=function(){
   var m=ui.month, ls=lines(m), gs=groups(ls,ui.combine);
   var head='<div class="head"><h1>Billing</h1><div class="tb">'+monthPick()+'<label class="chk"><input type="checkbox" '+(ui.combine?'checked':'')+' onchange="ui.combine=this.checked;render()"> Combine students with the same Bill to</label></div></div>';
-  head+=(window.payOwePanel?payOwePanel():'');
+  head+=(window.payOwePanel?payOwePanel():'')+gbCard();
   if(!gs.length)return head+'<div class="card empty">No billable lessons in '+monthLabel(m)+'.</div>';
   var total=r2(gs.reduce(function(a,b){return a+b.total},0));
   return head+'<div class="sub" style="margin:-8px 0 14px">'+gs.length+' bill'+(gs.length===1?'':'s')+' · '+rm(total)+' total for '+monthLabel(m)+'</div>'
   +gs.map(function(g,gi){
     var ids=g.items.map(function(i){return i.st.id});
     var rows=g.items.map(function(i){
-      var rt=Object.keys(i.byRate).map(function(r){return r2(i.byRate[r])+'h × '+rm(r)}).join(' + ');
+      var rt=Object.keys(i.byRate).map(function(r){return r2(i.byRate[r])+'h × '+rm(r)}).join(' + ')+(i.split?' ÷ '+i.split:'');
       return '<tr><td>'+esc(i.st.name)+'</td><td class="num mono">'+r2(i.hours)+'</td><td class="mono">'+esc(i.dates.map(function(d){return i.dblN&&i.dblN[d]?d+'*':d}).join(', '))+(i.dbl&&i.dbl.length?'<div class="dbl">'+i.dbl.map(function(x){return '<div>* '+x.d+': '+x.n+' classes · '+x.items.map(function(c){return esc(c.kind)}).join(' and ')+'</div>'}).join('')+'</div>':'')+'</td><td class="mono">'+rt+'</td><td class="num mono">'+rm(i.amount)+'</td></tr>';
     }).join('');
     var miss=g.items.some(function(i){return i.missing});
     return '<div class="card bill'+(ui.hl&&ui.hl===g.label?' hl':'')+'"><div class="bh"><strong>'+esc(g.label)+'</strong>'+(g.wk?'<span class="badge b-m">Week '+g.wk+'</span>':'')+'<span class="badge '+(g.paid?'b-g':'b-a')+'">'+(g.paid?'Paid':'Unpaid')+'</span>'
       +'<button class="btn sm" onclick="togglePaid('+JSON.stringify(ids).replace(/"/g,'&quot;')+','+(!g.paid)+',\''+g.key+'\')">'+(g.paid?'Mark unpaid':'Mark paid')+'</button>'+(window.payProofBtn?payProofBtn(ids,g.key,g.paid):'')+'<span class="tot">'+rm(g.total)+'</span></div>'
-      +(miss?'<div class="warn">A lesson here has no rate in force on its date. It is counted as RM0.00. Add a rate on the Students page.</div>':'')
+      +(miss?'<div class="warn">A lesson here has no rate in force on its date. It is counted as RM0.00. '+(g.items.some(function(i){return i.grp&&i.missing})?'Add the class rate under Group classes above.':'Add a rate on the Students page.')+'</div>':'')
       +'<div class="tw" style="border:0;border-radius:0"><table><thead><tr><th>Student</th><th class="num">Hours</th><th>Dates</th><th>Rate</th><th class="num">Amount</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
       +'<div class="msg"><label>WhatsApp message</label><textarea id="msg'+gi+'" spellcheck="false">'+esc(buildMessage(g,m))+'</textarea>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onclick="copyMsg('+gi+')">Copy message</button><button class="btn" onclick="$(\'msg'+gi+'\').value=buildMessage(groups(lines(ui.month),ui.combine)['+gi+'],ui.month)">Reset text</button></div></div></div>';
