@@ -45,8 +45,12 @@
     var v = sf[dowOf(d)]; if (v && /^s:/.test(v)) return v.slice(2).toLowerCase(); if (v && /^g:/.test(v) && !l.extra) return '\u0000group';
     var t = subjTabs(st); return t.length ? t[0].toLowerCase() : '';
   }
+  function lessonGrp(st, l) {   // which group class a lesson belongs to, from the time slot of its weekday
+    var sf = slotsOf(st), d = l.date, m = /^Replacement class for (\d\d)\/(\d\d)/.exec(l.note || ''); if (l.extra && m) d = String(l.date).slice(0, 4) + '-' + m[2] + '-' + m[1];
+    var v = sf[dowOf(d)]; if (v && /^g:/.test(v)) return v.slice(2).toLowerCase(); return l.extra ? (gKeys(st)[0] || '') : '';
+  }
   function stuOf(id) {
-    if (isSubId(id) && !isGrpId(id)) { var b = stuOf(baseId(id)), k = subjKeyOf(id); if (!b) return undefined; var nm = subjTabs(b).filter(function (x) { return x.toLowerCase() === k; })[0] || k; return Object.assign({}, b, { id: id, subject: nm }); }
+    if (isSubId(id) && !isGrpId(id)) { var b = stuOf(baseId(id)), k = subjKeyOf(id); if (!b) return undefined; var nm = subjTabs(b).concat(typeof subjects === 'function' ? subjects(b) : []).filter(function (x) { return x.toLowerCase() === k; })[0] || k; return Object.assign({}, b, { id: id, subject: nm }); }
     if (isGrpId(id)) return grpStu(String(id).slice(3));
     return (S.students || []).filter(function (x) { return x.id === id; })[0];
   }
@@ -415,7 +419,7 @@
   function parentOf(st, P) { return (P.profile.parent || '').trim() || (st.billTo || '').trim(); }
   function siblings(sid) { var st = stuOf(sid), k = pkey(parentOf(st, get(sid))); if (!k) return []; return (S.students || []).filter(function (x) { return x.id !== sid && pkey(parentOf(x, get(x.id))) === k; }); }
   function phoneOf(sid, P) { if ((P.profile.phone || '').trim()) return P.profile.phone.trim(); var sb = siblings(sid).map(function (x) { return (get(x.id).profile.phone || '').trim(); }).filter(Boolean); return sb[0] || ''; }
-  function lessonsOf(sid) { var b = baseId(sid), k = subjKeyOf(sid), ls = (S.lessons || []).filter(function (l) { return l.studentId === b; }); if (!k || isGrpId(sid)) return ls; var st = stuOf(b); if (!st || !hasSubSlots(st)) return ls; return ls.filter(function (l) { return lessonSubj(st, l) === k; }); }
+  function lessonsOf(sid) { var b = baseId(sid), k = subjKeyOf(sid), ls = (S.lessons || []).filter(function (l) { return l.studentId === b; }); if (!k || isGrpId(sid)) return ls; var st = stuOf(b); if (ui.pf.gdg === sid && ui.pf.gk && st) return ls.filter(function (l) { return lessonGrp(st, l) === ui.pf.gk; }); if (!st || !hasSubSlots(st)) return ls; return ls.filter(function (l) { return lessonSubj(st, l) === k; }); }
   var WDN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   function fd(iso) { return WDN[new Date(iso + 'T12:00:00').getDay()] + ' ' + ddmy(iso); }
   function r2h(n) { return Math.round((+n || 0) * 100) / 100; }
@@ -601,19 +605,22 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
       var shown = fullOrder(GP).filter(function (q) { return GP.layout.hidden.indexOf(q) < 0; }), n = 0, nh = GP.layout.hidden.length;
       inner = (nh ? '<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px">' + btn('Hidden sections (' + nh + ')', 'pf.hidden()') + '</div>' : '')
         + (shown.length ? shown.map(function (key) { var q = GSEC.filter(function (x) { return x.k === key; })[0]; return card(q.t, groupSec(key, ms, gid), '', false, key).replace(/@@N@@/g, function () { return pad(++n); }); }).join('') : '<div class="sub">All sections are hidden. Press Hidden sections to show them again.</div>');
-    } else inner = ms.some(function (m) { return m.id === sid; }) ? personPage(sid, list) : '<div class="sub">No students in this class.</div>';
+    } else inner = ms.some(function (m) { return m.id === sid; }) ? personPage(sid, list, (stuOf(gid).subject || '').split(',')[0].trim()) : '<div class="sub">No students in this class.</div>';
     return head + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + inner + '</div></div></div>';
   }
-  function subjPage(sid, list) {
-    var st = stuOf(sid), tl = subjTabs(st), keys = tl.map(function (x) { return x.toLowerCase(); }), key = keys.indexOf(ui.pf.ss) >= 0 ? ui.pf.ss : keys[0], gid = sid + '::' + key;
-    ui.pf.gd = gid;
+  function subjPage(sid, list, fixed) {   // fixed = the subject of the group class this student tab sits in: no subject tabs
+    var st = stuOf(sid), tl = fixed ? [fixed] : subjTabs(st), keys = tl.map(function (x) { return x.toLowerCase(); }), key = fixed ? fixed.toLowerCase() : keys.indexOf(ui.pf.ss) >= 0 ? ui.pf.ss : keys[0], gid = sid + '::' + key;
+    ui.pf.gd = gid; ui.pf.gdg = fixed ? gid : '';
     var Pb = get(sid), Ps = get(gid), stS = stuOf(gid), Pm = Object.assign({}, Pb, { trk: Ps.trk, goals: Ps.goals, tests: Ps.tests });
     var secs = ordered(gid, Ps, stS), n = 1;
     var tabs = tl.map(function (x, i) { return '<button class="pftab' + (keys[i] === key ? ' on' : '') + '" style="--c:' + FCOL[i % FCOL.length] + '" onclick="pf.sTab(\'' + keys[i].replace(/'/g, '') + '\')">' + eh(x) + '</button>'; }).join('');
     var hint = hasSubSlots(st) ? '' : '<div class="hint" style="margin-bottom:8px">Choose a subject for each class day in the student\'s time slots to split attendance and billing by subject. Until then every lesson is counted in each subject.</div>';
-    return hero(sid, Pm, st, list) + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + hint + secs.map(function (q) { return (q.f ? q.h : q.h.replace('</span><span class="pfact"', '</span><span class="pfnf">Not filled yet</span><span class="pfact"')).replace(/@@N@@/g, function () { return pad(++n); }); }).join('') + '</div></div></div>';
+    var stH = Object.assign({}, st, { subject: stS.subject });
+    var secH = secs.map(function (q) { return (q.f ? q.h : q.h.replace('</span><span class="pfact"', '</span><span class="pfnf">Not filled yet</span><span class="pfact"')).replace(/@@N@@/g, function () { return pad(++n); }); }).join('');
+    if (fixed) return hero(sid, Pm, stH, list) + secH;
+    return hero(sid, Pm, stH, list) + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + hint + secs.map(function (q) { return (q.f ? q.h : q.h.replace('</span><span class="pfact"', '</span><span class="pfnf">Not filled yet</span><span class="pfact"')).replace(/@@N@@/g, function () { return pad(++n); }); }).join('') + '</div></div></div>';
   }
-  function personPage(sid, list) { var st = stuOf(sid); ui.pf.gd = ''; return subjTabs(st).length > 1 ? subjPage(sid, list) : body(sid, list); }
+  function personPage(sid, list, grpSubject) { var st = stuOf(sid); ui.pf.gd = ''; ui.pf.gdg = ''; if (grpSubject) return subjPage(sid, list, grpSubject); return subjTabs(st).length > 1 ? subjPage(sid, list) : body(sid, list); }
   /* ---- the page ---- */
   function hero(sid, P, st, list) {
     var t = todayISO(), p = P.profile, g = P.goals || {};
