@@ -578,7 +578,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     var inner;
     if (ov) {
       var shown = fullOrder(GP).filter(function (q) { return GP.layout.hidden.indexOf(q) < 0; }), n = 0, nh = GP.layout.hidden.length;
-      inner = '<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px">' + (shown.length > 1 ? btn('Arrange', 'pf.order()') : '') + (nh ? btn('Hidden sections (' + nh + ')', 'pf.hidden()') : '') + '</div>'
+      inner = (nh ? '<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px">' + btn('Hidden sections (' + nh + ')', 'pf.hidden()') + '</div>' : '')
         + (shown.length ? shown.map(function (key) { var q = GSEC.filter(function (x) { return x.k === key; })[0]; return card(q.t, groupSec(key, ms, gid), '', false, key).replace(/@@N@@/g, function () { return pad(++n); }); }).join('') : '<div class="sub">All sections are hidden. Press Hidden sections to show them again.</div>');
     } else inner = ms.some(function (m) { return m.id === sid; }) ? body(sid, list) : '<div class="sub">No students in this class.</div>';
     return head + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + inner + '</div></div></div>';
