@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=123" defer></script>
-<script src="accounts.js?v=123" defer></script>
-<script src="layout.js?v=123" defer></script>
-<script src="planner2.js?v=123" defer></script>
-<script src="v38.js?v=123" defer></script>
-<script src="pay.js?v=123" defer></script>
-<script src="exams.js?v=123" defer></script>
-<script src="portfolio.js?v=123" defer></script>
-<script src="resources.js?v=123" defer></script>
+<script src="lib.js?v=124" defer></script>
+<script src="accounts.js?v=124" defer></script>
+<script src="layout.js?v=124" defer></script>
+<script src="planner2.js?v=124" defer></script>
+<script src="v38.js?v=124" defer></script>
+<script src="pay.js?v=124" defer></script>
+<script src="exams.js?v=124" defer></script>
+<script src="portfolio.js?v=124" defer></script>
+<script src="resources.js?v=124" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -469,7 +469,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 123</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 124</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -556,7 +556,16 @@ function gbAll(){var v=(S.settings||{}).groupBilling;if(v){try{return JSON.parse
 function gbName(gk){var n='';(S.students||[]).forEach(function(x){groupsOf(x).forEach(function(g){if(g.toLowerCase()===gk&&!n)n=g})});return n||gk}
 function gbRate(gk,iso){var c=gbAll()[gk],v=null;((c&&c.rates)||[]).slice().sort(function(a,b){return a.f<b.f?-1:1}).forEach(function(r){if(r.f<=iso)v=+r.r});return v}
 function gbSave(gk,c){var o=gbAll();o[gk]=c;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.groupBilling=js;op('saveSettings',{groupBilling:js});stash()}
-function slotParts(st,l){var sf={};try{sf=JSON.parse(st.slotFor||'{}')||{}}catch(e){}var sg=segsOf(sf[dowOf(l.date)]);if(sg.length>1){var tot=sg.reduce(function(a,x){return a+(+x.h||0)},0)||1;return sg.map(function(x){return {v:x.v,frac:(+x.h||0)/tot}})}if(sg.length===1)return [{v:sg[0].v,frac:1}];var gs=groupsOf(st);if(gs.length===1&&!Object.keys(sf).some(function(d){return sf[d]}))return [{v:'g:'+gs[0],frac:1}];return []}
+/* the saved slots, with one repair: a student in a group class whose class day was left on the subject (the form's first choice) and has no group chosen anywhere gets the group whose name contains that subject */
+function slotMap(st){
+  var sf={};try{sf=JSON.parse(st.slotFor||'{}')||{}}catch(e){}
+  var gs=groupsOf(st);if(!gs.length)return sf;
+  var any=Object.keys(sf).some(function(d){return segsOf(sf[d]).some(function(x){return /^g:/.test(x.v)})});if(any)return sf;
+  function fix(v){var m=/^s:(.*)$/.exec(v);if(!m)return v;var x=m[1].toLowerCase(),h=gs.filter(function(g){return g.toLowerCase().indexOf(x)>=0});return h.length===1&&x?'g:'+h[0]:v}
+  var out={};Object.keys(sf).forEach(function(d){var sg=segsOf(sf[d]);if(sg.length>1)out[d]='split:'+JSON.stringify(sg.map(function(x){return {v:fix(x.v),h:x.h}}));else if(sg.length===1)out[d]=fix(sg[0].v);else out[d]=sf[d]});
+  return out;
+}
+function slotParts(st,l){var sf=slotMap(st);var sg=segsOf(sf[dowOf(l.date)]);if(sg.length>1){var tot=sg.reduce(function(a,x){return a+(+x.h||0)},0)||1;return sg.map(function(x){return {v:x.v,frac:(+x.h||0)/tot}})}if(sg.length===1)return [{v:sg[0].v,frac:1}];var gs=groupsOf(st);if(gs.length===1&&!Object.keys(sf).some(function(d){return sf[d]}))return [{v:'g:'+gs[0],frac:1}];return []}
 function grpFrac(st,l,gk){var f=0;if(l.extra)return 0;slotParts(st,l).forEach(function(p){if(/^g:/.test(p.v)&&(!gk||p.v.slice(2).toLowerCase()===gk))f+=p.frac});return f}
 function indPart(st,l){if(l.extra||!gKeysOf(st).length)return l;var f=grpFrac(st,l);if(f<=0)return l;if(f>=0.999)return null;return Object.assign({},l,{hours:r2(+l.hours*(1-f))})}
 function groupItems(month,from,to){
@@ -998,9 +1007,9 @@ function timesRefresh(){
   el.querySelectorAll('.dayt').forEach(function(i){cur[i.dataset.d]=i.value});
   el.querySelectorAll('.dayf').forEach(function(i){curF[i.dataset.d]=i.value});
   el.querySelectorAll('.spl').forEach(function(w){curS[w.dataset.d]=[].slice.call(w.querySelectorAll('.segr')).map(function(r){return {v:r.querySelector('.segv').value,h:+r.querySelector('.segh').value||0}})});
-  var ds=[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}),op=slotOpts(),hrs=+($('sHrs')&&$('sHrs').value)||1;
+  var ds=[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}),op=slotOpts(),hrs=+($('sHrs')&&$('sHrs').value)||1,dflt=(op.filter(function(o){return /^g:/.test(o.v)})[0]||op[0]||{}).v;
   el.innerHTML=ds.length?ds.map(function(d){var bw=baseF[d]||'',want=curF[d]!==undefined?curF[d]:(bw.indexOf('split:')===0?'__split':bw),has=want==='__split'||op.some(function(o){return o.v===want});
-    var sel=op.length>1?' <select class="dayf" data-d="'+d+'" onchange="timesRefresh()" aria-label="Subject or group class for '+d+'">'+op.map(function(o,i){return '<option value="'+esc(o.v)+'"'+((has?o.v===want:i===0)?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'<option value="__split"'+(want==='__split'?' selected':'')+'>Split between subjects…</option></select>':'';
+    var sel=op.length>1?' <select class="dayf" data-d="'+d+'" onchange="timesRefresh()" aria-label="Subject or group class for '+d+'">'+op.map(function(o,i){return '<option value="'+esc(o.v)+'"'+((has?o.v===want:o.v===dflt)?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'<option value="__split"'+(want==='__split'?' selected':'')+'>Split between subjects…</option></select>':'';
     var spl='';
     if(op.length>1&&want==='__split'){var segs=curS[d]||(bw.indexOf('split:')===0?segsOf(bw):null)||[{v:op[0].v,h:Math.round(hrs/2*100)/100},{v:op[1].v,h:Math.round(hrs/2*100)/100}];
       spl='<div class="spl" data-d="'+d+'" style="margin:2px 0 10px 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><div class="sub">Parts of the '+d+' class, in order from the start time</div>'+segs.map(function(x){return segRow(op,x.v,x.h)}).join('')+'<div style="margin-top:6px;display:flex;gap:10px;align-items:center" class="segadd"><button type="button" class="btn sm" onclick="segAdd(\''+d+'\')">+ Add part</button><span class="sub segt"></span></div></div>'}
