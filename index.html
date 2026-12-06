@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=122" defer></script>
-<script src="accounts.js?v=122" defer></script>
-<script src="layout.js?v=122" defer></script>
-<script src="planner2.js?v=122" defer></script>
-<script src="v38.js?v=122" defer></script>
-<script src="pay.js?v=122" defer></script>
-<script src="exams.js?v=122" defer></script>
-<script src="portfolio.js?v=122" defer></script>
-<script src="resources.js?v=122" defer></script>
+<script src="lib.js?v=123" defer></script>
+<script src="accounts.js?v=123" defer></script>
+<script src="layout.js?v=123" defer></script>
+<script src="planner2.js?v=123" defer></script>
+<script src="v38.js?v=123" defer></script>
+<script src="pay.js?v=123" defer></script>
+<script src="exams.js?v=123" defer></script>
+<script src="portfolio.js?v=123" defer></script>
+<script src="resources.js?v=123" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -469,7 +469,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 122</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 123</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -556,7 +556,7 @@ function gbAll(){var v=(S.settings||{}).groupBilling;if(v){try{return JSON.parse
 function gbName(gk){var n='';(S.students||[]).forEach(function(x){groupsOf(x).forEach(function(g){if(g.toLowerCase()===gk&&!n)n=g})});return n||gk}
 function gbRate(gk,iso){var c=gbAll()[gk],v=null;((c&&c.rates)||[]).slice().sort(function(a,b){return a.f<b.f?-1:1}).forEach(function(r){if(r.f<=iso)v=+r.r});return v}
 function gbSave(gk,c){var o=gbAll();o[gk]=c;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.groupBilling=js;op('saveSettings',{groupBilling:js});stash()}
-function slotParts(st,l){var sf={};try{sf=JSON.parse(st.slotFor||'{}')||{}}catch(e){}var sg=segsOf(sf[dowOf(l.date)]);if(sg.length>1){var tot=sg.reduce(function(a,x){return a+(+x.h||0)},0)||1;return sg.map(function(x){return {v:x.v,frac:(+x.h||0)/tot}})}return sg.length===1?[{v:sg[0].v,frac:1}]:[]}
+function slotParts(st,l){var sf={};try{sf=JSON.parse(st.slotFor||'{}')||{}}catch(e){}var sg=segsOf(sf[dowOf(l.date)]);if(sg.length>1){var tot=sg.reduce(function(a,x){return a+(+x.h||0)},0)||1;return sg.map(function(x){return {v:x.v,frac:(+x.h||0)/tot}})}if(sg.length===1)return [{v:sg[0].v,frac:1}];var gs=groupsOf(st);if(gs.length===1&&!Object.keys(sf).some(function(d){return sf[d]}))return [{v:'g:'+gs[0],frac:1}];return []}
 function grpFrac(st,l,gk){var f=0;if(l.extra)return 0;slotParts(st,l).forEach(function(p){if(/^g:/.test(p.v)&&(!gk||p.v.slice(2).toLowerCase()===gk))f+=p.frac});return f}
 function indPart(st,l){if(l.extra||!gKeysOf(st).length)return l;var f=grpFrac(st,l);if(f<=0)return l;if(f>=0.999)return null;return Object.assign({},l,{hours:r2(+l.hours*(1-f))})}
 function groupItems(month,from,to){
