@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=109" defer></script>
-<script src="accounts.js?v=109" defer></script>
-<script src="layout.js?v=109" defer></script>
-<script src="planner2.js?v=109" defer></script>
-<script src="v38.js?v=109" defer></script>
-<script src="pay.js?v=109" defer></script>
-<script src="exams.js?v=109" defer></script>
-<script src="portfolio.js?v=109" defer></script>
-<script src="resources.js?v=109" defer></script>
+<script src="lib.js?v=112" defer></script>
+<script src="accounts.js?v=112" defer></script>
+<script src="layout.js?v=112" defer></script>
+<script src="planner2.js?v=112" defer></script>
+<script src="v38.js?v=112" defer></script>
+<script src="pay.js?v=112" defer></script>
+<script src="exams.js?v=112" defer></script>
+<script src="portfolio.js?v=112" defer></script>
+<script src="resources.js?v=112" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -469,7 +469,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 109</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 112</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -823,13 +823,13 @@ function recordsView(){
   var body=rows.map(function(l){
     var r=rateFor(l.studentId,l.date), bill=BILLABLE.indexOf(l.status)>=0;
     var cls=l.status==='Present'?'b-g':'b-m';
-    return '<tr><td class="mono">'+dmy(l.date)+'</td><td>'+esc(stName(l.studentId))+'</td><td class="num mono">'+r2(l.hours)+'</td><td><span class="badge '+cls+'">'+l.status+'</span></td>'
+    return '<tr><td class="mono">'+dmy(l.date)+'</td><td class="mono">'+esc(lessonRange(l)||'–')+'</td><td>'+esc(stName(l.studentId))+'</td><td class="num mono">'+r2(l.hours)+'</td><td><span class="badge '+cls+'">'+l.status+'</span></td>'
       +'<td class="num mono">'+(r==null?'<span class="badge b-a">no rate</span>':rm(r))+'</td><td class="num mono">'+(bill&&r!=null?rm(r2(l.hours*r)):'–')+'</td><td>'+esc(l.note)+'</td>'
       +'<td class="num"><button class="btn sm" onclick="lessonForm(\''+l.id+'\')">Edit</button></td></tr>';
   }).join('');
   return '<div class="head"><div class="tb">'+monthPick()+''+fIcon('<select onchange="ui.fStudent=this.value;render()" aria-label="Filter by student">'+opts+'</select>',!!ui.fStudent,'Filter by student','Students')+fIcon('<select onchange="ui.fStatus=this.value;render()" aria-label="Filter by status">'+sopts+'</select>',!!ui.fStatus,'Filter by status','Status')+'</div>'
     +'<span style="flex:1"></span><button class="btn pri" onclick="lessonForm()">+ Log lesson</button></div>'
-    +(rows.length?'<div class="tw"><table><thead><tr><th>Date</th><th>Student</th><th class="num">Hours</th><th>Status</th><th class="num">Rate / hr</th><th class="num">Amount</th><th>Note</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
+    +(rows.length?'<div class="tw"><table><thead><tr><th>Date</th><th>Time</th><th>Student</th><th class="num">Hours</th><th>Status</th><th class="num">Rate / hr</th><th class="num">Amount</th><th>Note</th><th></th></tr></thead><tbody>'+body+'</tbody></table></div>'
       :'<div class="card empty">No lessons for this selection. Log your first lesson to get started.</div>');
 }
 
@@ -883,7 +883,13 @@ PAGES.students=function(){
    :'<div class="card empty">'+(S.students.length?'No '+(sf==='all'?'':sf+' ')+'students to show. Use the filter beside + New student to change the list.':'No students yet. Add one with a starting hourly rate.')+'</div>');
 };
 
-function groupNames(){var o={};(S.students||[]).forEach(function(x){var g=String(x.grp||'').trim();if(g)o[g.toLowerCase()]=g});return Object.keys(o).map(function(k){return o[k]}).sort()}
+function groupsOf(s){var g=String(s&&s.grp||'').trim();if(!g)return [];if(g.charAt(0)==='['){try{return JSON.parse(g).map(function(x){return String(x).trim()}).filter(Boolean)}catch(e){}}return g.split(/\s*[;,]\s*/).filter(Boolean)}
+function groupNames(){var o={};(S.students||[]).forEach(function(x){groupsOf(x).forEach(function(g){o[g.toLowerCase()]=g})});return Object.keys(o).map(function(k){return o[k]}).sort()}
+function grpRows(list){var el=$('sGrpL');if(!el)return;el.innerHTML=list.map(function(g,i){return '<div style="display:flex;gap:6px;margin-top:6px"><input class="grpi" list="grpList" maxlength="80" value="'+esc(g)+'" placeholder="Group name, e.g. M28 Physics (CN) 9-10.30AM" oninput="timesRefresh()" style="flex:1"><button class="btn sm" type="button" onclick="grpDel('+i+')" aria-label="Remove group">✕</button></div>'}).join('')+'<div style="margin-top:6px"><button class="btn sm" type="button" onclick="grpAdd()">+ Add another group class</button></div>'}
+function grpVals(){return [].slice.call(document.querySelectorAll('.grpi')).map(function(i){return i.value.trim()}).filter(Boolean)}
+function grpAdd(){var v=[].slice.call(document.querySelectorAll('.grpi')).map(function(i){return i.value});v.push('');grpRows(v)}
+function grpDel(i){var v=[].slice.call(document.querySelectorAll('.grpi')).map(function(i2){return i2.value});v.splice(i,1);grpRows(v.length?v:[''] );timesRefresh()}
+function grpTick(){var on=$('sGrp').checked;$('sGrpL').style.display=on?'':'none';if(on&&!document.querySelectorAll('.grpi').length)grpRows(['']);timesRefresh()}
 function syl2Of(s){var o={};try{o=JSON.parse(s&&s.syl2||'{}')||{}}catch(e){}return o}
 function studentForm(id){
   var s=id?S.students.find(function(x){return x.id===id}):{name:'',billTo:'',defaultHours:1,active:true,notes:''}, s2=syl2Of(s);
@@ -895,15 +901,15 @@ function studentForm(id){
    +'<div id="sLastBox"><label>Last class (DD/MM/YY, optional)</label><input id="sLast" placeholder="DD/MM/YY" inputmode="numeric" maxlength="8" value="'+(stLast(s)?dmy(stLast(s)):'')+'"><div class="hint">For short-term students. After this day the student is archived automatically, and 6 months later removed from the lists (past lessons and bills are kept). Clear the date to make the student long-term.</div></div>'
    +'<div><label id="sFromLb">Starts on (DD/MM/YY)</label><input id="sFrom" placeholder="DD/MM/YY" inputmode="numeric" maxlength="8" value="'+(stFrom(s)>todayISO()?dmy(stFrom(s)):'')+'"><div class="hint" id="sFromHint"></div></div>'
    +'<div><label>Weekly class days</label><div class="days">'+DOW7.map(function(d){return '<label class="chk day"><input type="checkbox" class="dayc" onchange="timesRefresh()" value="'+d+'"'+(schedDays(s).indexOf(d)>=0?' checked':'')+'> '+d+'</label>'}).join('')+'</div><div class="hint">The student appears on that day\'s attendance tick list.</div></div>'
-   +'<div><label>Class start time (each day is blocked on the Planner for the lesson hours)</label><div id="sTimes" class="subcols" data-base="'+esc(s.times||'{}')+'"></div></div>'
+   +'<div><label>Class start time (each day is blocked on the Planner for the lesson hours)</label><div id="sTimes" class="subcols" data-base="'+esc(s.times||'{}')+'" data-basef="'+esc(s.slotFor||'{}')+'"></div></div>'
    +'<div><label>Commute before class</label><select id="sCom"><option value="0"'+(+s.commute?'':' selected')+'>None</option><option value="30"'+(+s.commute===30?' selected':'')+'>30 minutes</option><option value="60"'+(+s.commute===60?' selected':'')+'>1 hour</option></select><div class="hint">Shown on the Planner in a paler Work colour before the class.</div></div>'
    +'<div class="row2"><div><label>Class location (required)</label><input id="sLoc" value="'+esc(s.location||'')+'" placeholder="e.g. Student home, Bangsar"></div><div><label>Address (optional)</label><input id="sAddr" value="'+esc(s.address||'')+'" placeholder="Street address"></div></div>'
-   +'<div style="margin-top:10px"><label class="chk" style="color:var(--tx)"><input type="checkbox" id="sGrp"'+(s.grp?' checked':'')+' onchange="$(\'sGrpN\').style.display=this.checked?\'\':\'none\'"> Group class (optional)</label><input id="sGrpN" list="grpList" maxlength="60" placeholder="Group name, e.g. Physics Sat 3pm" value="'+esc(s.grp||'')+'" style="margin-top:6px;'+(s.grp?'':'display:none')+'"><datalist id="grpList">'+groupNames().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div class="hint">Students with the same group name share one group portfolio, with a folder tab for each student.</div></div>'
+   +'<div style="margin-top:10px"><label class="chk" style="color:var(--tx)"><input type="checkbox" id="sGrp"'+(groupsOf(s).length?' checked':'')+' onchange="grpTick()"> Group class (optional)</label><div id="sGrpL" style="'+(groupsOf(s).length?'':'display:none')+'"></div><datalist id="grpList">'+groupNames().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div class="hint">Each group class is its own portfolio, with a folder tab for each student. A student can be in several group classes; choose the class for each time slot below.</div></div>'
    +'<div class="sec"><h4>Alarm</h4><div id="sAlBox"></div></div>'
    +'<div class="sec"><h4>Syllabus and subject</h4><div class="row2"><div><label>Syllabus</label><select id="sSyl" onchange="sylChange()"><option value="">Not set</option>'+SYL.map(function(y){return '<option value="'+y.k+'"'+(s.syllabus===y.k?' selected':'')+'>'+y.k+'</option>'}).join('')+'</select></div>'
    +'<div id="sSitBox"><label>Exam sitting</label><div class="row2"><select id="sSit"><option value="MJ"'+(s.sitting==='MJ'?' selected':'')+'>MJ (May/Jun)</option><option value="ON"'+(s.sitting==='ON'?' selected':'')+'>ON (Oct/Nov)</option></select><input id="sYr" maxlength="2" inputmode="numeric" maxlength="8" placeholder="YY" value="'+esc(s.sitYear||'')+'"></div></div></div>'
    +'<div id="sSyl2Box" style="display:none;margin-top:10px"><div class="row2"><div><label>Syllabus (added automatically with AS)</label><input value="A2" disabled></div><div><label>Exam sitting</label><div class="row2"><select id="sSit2"><option value="">Select</option><option value="MJ"'+(s2.sitting==='MJ'?' selected':'')+'>MJ (May/Jun)</option><option value="ON"'+(s2.sitting==='ON'?' selected':'')+'>ON (Oct/Nov)</option></select><input id="sYr2" maxlength="2" inputmode="numeric" placeholder="YY" value="'+esc(s2.sitYear||'')+'"></div></div></div></div>'
-   +'<div style="margin-top:10px"><label>Subject(s)</label><input id="sSub" oninput="subCols()" list="subList" value="'+esc(s.subject||'')+'" placeholder="e.g. Maths, Physics"><datalist id="subList">'+allSubjects().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div id="sSubCols" class="subcols"></div><div class="hint">Separate several subjects with commas. Each subject has its own colour, set with the colour boxes above (also in Settings). For Checkpoint, enter only the year.</div></div></div>'
+   +'<div style="margin-top:10px"><label>Subject(s)</label><input id="sSub" oninput="subCols();timesRefresh()" list="subList" value="'+esc(s.subject||'')+'" placeholder="e.g. Maths, Physics"><datalist id="subList">'+allSubjects().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div id="sSubCols" class="subcols"></div><div class="hint">Separate several subjects with commas. Each subject has its own colour, set with the colour boxes above (also in Settings). For Checkpoint, enter only the year.</div></div></div>'
    +'<div><label>Exam board (optional)</label><input id="sBoard" list="boardList" value="'+esc(s.board||'')+'" placeholder="e.g. CIE, Edexcel"><datalist id="boardList">'+['AQA','CIE','Edexcel','IB','OCR','Oxford AQA','School'].map(function(b){return '<option value="'+b+'">'}).join('')+'</datalist></div>'
    +'<div><label>Level / form (optional)</label><input id="sLevel" value="'+esc(s.level||'')+'" placeholder="e.g. Form 2, Y6"></div>'
    +'<div><label>Notes</label><input id="sNotes" value="'+esc(s.notes)+'"></div>';
@@ -922,15 +928,18 @@ function studentForm(id){
   }
   openDrawer(id?s.name:'New student',h,
     (id?'<button class="btn dng" onclick="delStudent(\''+id+'\')">Delete</button><span style="flex:1"></span>':'')+'<button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="saveStudent(\''+(id||'')+'\')">Save student</button>');
-  sylChange();subCols();timesRefresh();stDateHint();if(window.stAlDraw)stAlDraw(s,id);
+  sylChange();subCols();if($('sGrp')&&$('sGrp').checked)grpRows(groupsOf(s));timesRefresh();stDateHint();if(window.stAlDraw)stAlDraw(s,id);
 }
 function stDateHint(){var a=$('sAct').value==='1';$('sLastBox').style.display=a?'':'none';$('sFromLb').textContent=a?'Starts on (DD/MM/YY, optional)':'Resumes on (DD/MM/YY, optional)';$('sFromHint').textContent=a?'Leave empty if the student starts now. With a date, the student shows as Upcoming and joins attendance, the planner and alarms on that day.':'Leave empty to keep the student archived. With a date (for example the next school year), the student becomes Active again on that day by itself.'}
+function slotOpts(){var o=[],subs=String(($('sSub')&&$('sSub').value)||'').split(',').map(function(x){return x.trim()}).filter(Boolean);subs.forEach(function(x){o.push({v:'s:'+x,l:x})});if($('sGrp')&&$('sGrp').checked)grpVals().forEach(function(g){o.push({v:'g:'+g,l:'Group: '+g})});return o}
 function timesRefresh(){
   var el=$('sTimes');if(!el)return;
-  var cur={},base={};try{base=JSON.parse(el.dataset.base||'{}')||{}}catch(e){}
+  var cur={},base={},curF={},baseF={};try{base=JSON.parse(el.dataset.base||'{}')||{}}catch(e){}try{baseF=JSON.parse(el.dataset.basef||'{}')||{}}catch(e){}
   el.querySelectorAll('.dayt').forEach(function(i){cur[i.dataset.d]=i.value});
-  var ds=[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value});
-  el.innerHTML=ds.length?ds.map(function(d){return '<label class="chk" style="color:var(--tx)">'+d+' <input type="time" class="dayt" data-d="'+d+'" value="'+esc(cur[d]||base[d]||'')+'"></label>'}).join(''):'<span class="sub">Tick the class days above first.</span>';
+  el.querySelectorAll('.dayf').forEach(function(i){curF[i.dataset.d]=i.value});
+  var ds=[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}),op=slotOpts();
+  el.innerHTML=ds.length?ds.map(function(d){var want=curF[d]||baseF[d]||'',has=op.some(function(o){return o.v===want});
+    return '<label class="chk" style="color:var(--tx)">'+d+' <input type="time" class="dayt" data-d="'+d+'" value="'+esc(cur[d]||base[d]||'')+'">'+(op.length>1?' <select class="dayf" data-d="'+d+'" aria-label="Subject or group class for '+d+'">'+op.map(function(o,i){return '<option value="'+esc(o.v)+'"'+((has?o.v===want:i===0)?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'</select>':'')+'</label>'}).join(''):'<span class="sub">Tick the class days above first.</span>';
 }
 function subCols(){
   var el=$('sSubCols');if(!el)return;
@@ -940,9 +949,9 @@ function subCols(){
 function sylChange(){var cp=$('sSyl').value==='Checkpoint';if($('sSyl2Box'))$('sSyl2Box').style.display=$('sSyl').value==='AS'?'':'none';$('sSit').style.display=cp?'none':'';$('sSitBox').querySelector('label').textContent=cp?'Year (YY)':'Exam sitting'}
 function saveStudent(id){
   if($('sYr').value.trim()&&!/^\d{2}$/.test($('sYr').value.trim())){toast('Enter the year as two digits, for example 26.',true);return}
-  if($('sGrp').checked&&!$('sGrpN').value.trim()){toast('Enter a group name for the group class.',true);return}
+  if($('sGrp').checked&&!grpVals().length){toast('Enter a name for the group class.',true);return}
   if($('sYr2').value.trim()&&!/^\d{2}$/.test($('sYr2').value.trim())){toast('Enter the A2 year as two digits, for example 27.',true);return}
-  var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,board:$('sBoard').value.trim(),subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),grp:$('sGrp').checked?$('sGrpN').value.trim():'',syl2:$('sSyl').value==='AS'?JSON.stringify({syllabus:'A2',sitting:$('sSit2').value,sitYear:$('sYr2').value.trim()}):'',days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
+  var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,board:$('sBoard').value.trim(),subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),grp:$('sGrp').checked?JSON.stringify(grpVals()):'',slotFor:(function(){var m={};document.querySelectorAll('.dayf').forEach(function(i){m[i.dataset.d]=i.value});return JSON.stringify(m)})(),syl2:$('sSyl').value==='AS'?JSON.stringify({syllabus:'A2',sitting:$('sSit2').value,sitYear:$('sYr2').value.trim()}):'',days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
   (function(){var t={};document.querySelectorAll('.dayt').forEach(function(i){if(i.value)t[i.dataset.d]=i.value});p.times=JSON.stringify(t);p.commute=+$('sCom').value||0;p.location=$('sLoc').value.trim();p.address=$('sAddr').value.trim();p.alarmCfg=window.stAlRead?stAlRead():''})();
   if(!p.location){toast('Enter the class location.',true);return}
   var fromIso='';if($('sFrom').value.trim()){fromIso=parseDMY($('sFrom').value);if(!fromIso){toast('Enter the date as DD/MM/YY, for example 04/01/27.',true);return}if(fromIso<=todayISO()){toast('Choose a date after today, or leave it empty.',true);return}}
@@ -953,9 +962,10 @@ function saveStudent(id){
     p.rate=$('sRate').value;p.effectiveFrom=iso;
   }
   // show the change straight away; the Google Sheet is updated in the background
-  var nid=id||window._stId||uid(), loc={id:nid,alarmCfg:p.alarmCfg,name:p.name.trim(),billTo:(p.billTo||'').trim()||p.name.trim(),defaultHours:+p.defaultHours||1,active:p.active,notes:p.notes,days:p.days,times:p.times,commute:p.commute,location:p.location,address:p.address,level:p.level,subject:p.subject,syllabus:p.syllabus,sitting:p.sitting,sitYear:p.sitYear,syl2:p.syl2,grp:p.grp};
+  var nid=id||window._stId||uid(), loc={id:nid,alarmCfg:p.alarmCfg,name:p.name.trim(),billTo:(p.billTo||'').trim()||p.name.trim(),defaultHours:+p.defaultHours||1,active:p.active,notes:p.notes,days:p.days,times:p.times,commute:p.commute,location:p.location,address:p.address,level:p.level,subject:p.subject,syllabus:p.syllabus,sitting:p.sitting,sitYear:p.sitYear,syl2:p.syl2,grp:p.grp,slotFor:p.slotFor};
   if(!loc.name){toast('Student name is required.',true);return}
   var ix=S.students.findIndex(function(x){return x.id===nid});
+  if(ix>=0)pushTmHist(nid,parseTm(S.students[ix]),S.students[ix].defaultHours,parseTm(loc),loc.defaultHours);
   if(ix>=0)S.students[ix]=Object.assign({},S.students[ix],loc);else{S.students.push(loc);S.rates.push({studentId:nid,effectiveFrom:p.effectiveFrom,rate:+p.rate})}
   if(!id)p.newId=nid;
   var lastIso=(!p.active&&stLast({id:nid})&&stLast({id:nid})<todayISO())?stLast({id:nid}):'';if(p.active&&$('sLast').value.trim()){lastIso=parseDMY($('sLast').value);if(!lastIso){toast('Enter the last class date as DD/MM/YY, for example 20/12/26.',true);return}}
@@ -993,7 +1003,7 @@ PAGES.billing=function(){
     var ids=g.items.map(function(i){return i.st.id});
     var rows=g.items.map(function(i){
       var rt=Object.keys(i.byRate).map(function(r){return r2(i.byRate[r])+'h × '+rm(r)}).join(' + ');
-      return '<tr><td>'+esc(i.st.name)+'</td><td class="num mono">'+r2(i.hours)+'</td><td class="mono">'+esc(i.dates.map(function(d){return i.dblN&&i.dblN[d]?d+'*':d}).join(', '))+(i.dbl&&i.dbl.length?'<div class="dbl">'+i.dbl.map(function(x){return '<div>* '+x.d+': '+x.n+' classes · '+x.items.map(function(c){return esc(c.t)+' ('+esc(c.kind)+')'}).join(' and ')+'</div>'}).join('')+'</div>':'')+'</td><td class="mono">'+rt+'</td><td class="num mono">'+rm(i.amount)+'</td></tr>';
+      return '<tr><td>'+esc(i.st.name)+'</td><td class="num mono">'+r2(i.hours)+'</td><td class="mono">'+esc(i.dates.map(function(d){return i.dblN&&i.dblN[d]?d+'*':d}).join(', '))+(i.dbl&&i.dbl.length?'<div class="dbl">'+i.dbl.map(function(x){return '<div>* '+x.d+': '+x.n+' classes · '+x.items.map(function(c){return esc(c.kind)}).join(' and ')+'</div>'}).join('')+'</div>':'')+'</td><td class="mono">'+rt+'</td><td class="num mono">'+rm(i.amount)+'</td></tr>';
     }).join('');
     var miss=g.items.some(function(i){return i.missing});
     return '<div class="card bill'+(ui.hl&&ui.hl===g.label?' hl':'')+'"><div class="bh"><strong>'+esc(g.label)+'</strong>'+(g.wk?'<span class="badge b-m">Week '+g.wk+'</span>':'')+'<span class="badge '+(g.paid?'b-g':'b-a')+'">'+(g.paid?'Paid':'Unpaid')+'</span>'
@@ -1049,6 +1059,30 @@ function shiftDay(n){var d=new Date(ui.day+'T12:00:00');d.setDate(d.getDate()+n)
 function setTab(t){ui.tab=t;render()}
 function billable(l){return BILLABLE.indexOf(l.status)>=0}
 
+/* ===== class timing history: a change of class times or hours only applies from the day it is made ===== */
+function parseTm(s){try{return JSON.parse(s.times||'{}')||{}}catch(e){return {}}}
+function tmAll(){try{return JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){return {}}}
+function schedAt(s,iso){
+  var h=((tmAll()._tm||{})[s.id]||[]),i;
+  for(i=0;i<h.length;i++)if(iso<=h[i].to)return {t:h[i].t||{},h:+h[i].h||+s.defaultHours||1};
+  return {t:parseTm(s),h:+s.defaultHours||1};
+}
+function rangeOf(start,hrs){return start?start+'–'+endHM(start,hrs):''}
+function lessonRange(l){
+  if(l.time)return rangeOf(l.time,l.hours);
+  if(l.extra)return '';
+  var s=S.students.find(function(x){return x.id===l.studentId});if(!s)return '';
+  var t=schedAt(s,l.date).t[dowOf(l.date)];return rangeOf(t,l.hours);
+}
+function pushTmHist(sid,oldT,oldH,newT,newH){
+  function norm(o){var r={};Object.keys(o||{}).sort().forEach(function(k){if(o[k])r[k]=o[k]});return JSON.stringify(r)}
+  if(norm(oldT)===norm(newT)&&(+oldH||0)===(+newH||0))return;
+  var o=tmAll(),d=new Date(todayISO()+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);var y=d.toISOString().slice(0,10);
+  o._tm=o._tm||{};var h=o._tm[sid]=o._tm[sid]||[];
+  if(h.some(function(e){return e.to>=y}))return;   // already changed today: the earlier timing is kept
+  h.push({to:y,t:oldT,h:+oldH||1});
+  var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js});
+}
 PAGES.attendance=function(){
   return '<div class="head"><h1>Attendance</h1><div class="seg"><button class="'+(ui.tab==='daily'?'on':'')+'" onclick="setTab(\'daily\')">Daily</button><button class="'+(ui.tab==='records'?'on':'')+'" onclick="setTab(\'records\')">Records</button></div><button class="btn" onclick="classForm(ui.day)">Add class</button><button class="btn" onclick="monthReport(ui.month)">'+MONTHS[+ui.month.slice(5)-1]+' Attendance</button></div>'
     +(ui.tab==='records'?recordsView():dailyView());
@@ -1060,14 +1094,14 @@ function dailyView(){
   var rows=sched.map(function(s){
     var l=dl.find(function(x){return x.studentId===s.id&&!x.extra});
     if(l)tickIds[l.id]=1;
-    var chip='';
+    var sa=schedAt(s,day),tr=l&&l.time?rangeOf(l.time,l.hours):rangeOf(sa.t[dw],l?l.hours:sa.h),chip='';
     if(!(l&&billable(l))){
       if(l&&l.status==='Cancelled')chip='<span class="badge b-m">Cancelled lesson</span>'+(l.note&&l.note!=='Cancelled'?'<span class="sub">'+esc(l.note)+'</span>':'')+'<button class="btn sm" onclick="tick(\''+s.id+'\',false)">Undo</button>';
       else chip=day<todayISO()?'<span class="badge b-m">Cancelled lesson</span>':'<button class="btn sm" title="This class will not take place" onclick="noClass(\''+s.id+'\')">Cancel lesson</button>';
     }
     return '<div class="trow"><input type="checkbox" id="c_'+s.id+'"'+(l&&billable(l)?' checked':'')+' onchange="tick(\''+s.id+'\',this.checked)" aria-label="Attended">'
-      +'<label class="nm" for="c_'+s.id+'">'+esc(s.name)+(rateFor(s.id,day)==null?'<span class="sub" style="color:var(--amb)">No rate set</span>':'')+'</label>'+chip
-      +'<input class="hrs" id="h_'+s.id+'" type="number" step="0.25" min="0.25" inputmode="decimal" value="'+(l?l.hours:s.defaultHours)+'" onchange="tickHours(\''+s.id+'\',this.value)" aria-label="Hours"><span class="sub">h</span></div>';
+      +'<label class="nm" for="c_'+s.id+'">'+esc(s.name)+(rateFor(s.id,day)==null?'<span class="sub" style="color:var(--amb)">No rate set</span>':'')+'</label>'+(tr?'<span class="sub mono">'+tr+'</span>':'')+chip
+      +'<input class="hrs" id="h_'+s.id+'" type="number" step="0.25" min="0.25" inputmode="decimal" value="'+(l?l.hours:sa.h)+'" onchange="tickHours(\''+s.id+'\',this.value)" aria-label="Hours"><span class="sub">h</span></div>';
   }).join('');
   var ex=dl.filter(function(l){return !tickIds[l.id]});
   var exRows=ex.map(function(l){
@@ -1088,8 +1122,9 @@ function dailyView(){
 }
 function noClass(sid){
   var st=S.students.find(function(x){return x.id===sid}),l=dayLesson(sid);
-  if(l)l.status='Cancelled';
-  else{l={id:uid(),date:ui.day,studentId:sid,hours:+st.defaultHours||1,status:'Cancelled',note:'',extra:''};S.lessons.push(l)}
+  var sa=schedAt(st,ui.day),tm0=sa.t[dowOf(ui.day)]||'';
+  if(l){l.status='Cancelled';if(!l.time)l.time=tm0}
+  else{l={id:uid(),date:ui.day,studentId:sid,hours:sa.h,status:'Cancelled',note:'',extra:'',time:tm0};S.lessons.push(l)}
   op('saveLesson',l);stash();render();
 }
 /* ===== syllabus + subject coding ===== */
@@ -1139,10 +1174,11 @@ function missedFor(s,month){
 function missedCount(month){return S.students.reduce(function(a,s){return a+missedFor(s,month).length},0)}
 function dayLesson(sid){return S.lessons.find(function(x){return x.date===ui.day&&x.studentId===sid&&!x.extra})}
 function tick(sid,on){
-  var st=S.students.find(function(x){return x.id===sid}),hv=+$('h_'+sid).value||+st.defaultHours||1,l=dayLesson(sid);
+  var st=S.students.find(function(x){return x.id===sid}),hv=+$('h_'+sid).value||schedAt(st,ui.day).h,l=dayLesson(sid);
   if(on){
-    if(l){l.status='Present';l.hours=hv}
-    else{l={id:uid(),date:ui.day,studentId:sid,hours:hv,status:'Present',note:'',extra:''};S.lessons.push(l)}
+    var tm0=schedAt(st,ui.day).t[dowOf(ui.day)]||'';
+    if(l){l.status='Present';l.hours=hv;if(!l.time)l.time=tm0}
+    else{l={id:uid(),date:ui.day,studentId:sid,hours:hv,status:'Present',note:'',extra:'',time:tm0};S.lessons.push(l)}
     op('saveLesson',l);
   }else if(l){S.lessons=S.lessons.filter(function(x){return x.id!==l.id});op('deleteLesson',{id:l.id})}
   stash();render();

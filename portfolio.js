@@ -30,7 +30,7 @@
   function eh(s) { return esc(s == null ? '' : s); }
   function activeStudents() { return (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) !== 'removed'; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
   function rowOf(id) { return (S.portfolio || []).filter(function (r) { return r.studentId === id; })[0]; }
-  function defP() { return { examSel: [], layout: { hidden: [], order: [] }, tier: '', profile: { school: '', form: '', parent: '', phone: '', start: '', notes: '' }, goals: { initial: '', target: '', notes: '' }, tests: [], trk: { setup: 0, papers: [], tier: 'E', subj: 'Physics', years: [], items: {}, del: {}, th: {}, spec: null }, prog: {}, docs: [] }; }
+  function defP() { return { examSel: [], layout: { hidden: [], order: [] }, tier: '', profile: { school: '', form: '', parent: '', phone: '', start: '', notes: '' }, goals: { initial: '', target: '', notes: '' }, tests: [], trk: { setup: 0, papers: [], tier: 'E', subj: 'Physics', years: [], items: {}, del: {}, th: {}, spec: null }, prog: {}, docs: [], sylBy: {} }; }
   function get(sid) {
     var r = rowOf(sid), o = {}; try { o = JSON.parse(r && r.data || '{}') || {}; } catch (e) { }
     var d = defP(); Object.keys(d).forEach(function (k) { if (o[k] == null) o[k] = d[k]; });
@@ -193,9 +193,50 @@
     return out;
   }
   function isAL(st) { return !!st && /^(AS|A2)$/.test(st.syllabus || ''); }
+  /* ---- grade calculator for IGCSE, Checkpoint, school and other students (the same plain calculation) ---- */
+  var PUMALL = [['A*', 90], ['A', 80], ['B', 70], ['C', 60], ['D', 50], ['E', 40], ['F', 30], ['G', 20]];
+  function pumGradeG(p, tier) { var g = 'U'; for (var i = 0; i < PUMALL.length; i++) if (p >= PUMALL[i][1] - 1e-9) { g = PUMALL[i][0]; break; } if (tier === 'C' && g !== 'U' && PUMALL.map(function (x) { return x[0]; }).indexOf(g) < 3) g = 'C'; return g; }
+  function genTargets(P) { return P.trk.tier === 'C' ? ['C', 'D', 'E', 'F', 'G'] : ['A*', 'A', 'B', 'C', 'D', 'E', 'F', 'G']; }
+  function genCalc(st, P) {
+    var t = P.trk, a = pl(t), sp = t.spec, tier = t.tier, tgt = P.goals.target, out = { rows: [], err: '' }, picks = [], mk = {}, wt = {}, nm = {}, useSpec = !!(sp && Object.keys(sp.papers || {}).length && sp.qual !== 'AS & A Level');
+    if (useSpec) {
+      routeOf(t).forEach(function (sl) { var c = sl.filter(function (n) { return sp.papers[n]; }), pk = c.filter(function (n) { return (t.papers || []).indexOf(n) >= 0; })[0] || c[0]; if (pk) picks.push(pk); });
+      picks.forEach(function (n) { var q = pm(t, n); mk[n] = q[0]; wt[n] = q[1]; nm[n] = q[2]; });
+    } else { picks = ['T']; mk.T = +a.tot > 0 ? +a.tot : 100; wt.T = 100; nm.T = 'Test or paper'; }
+    var sits = plSittings(t), key = a.gk !== undefined ? a.gk : '', opts = (key && t.th[key] && t.th[key].opts || []).filter(function (o) { return !useSpec || !(o.papers || []).length || (o.papers || []).map(Number).filter(function (n) { return n < 7; }).sort().join() === picks.slice().sort().join(); });
+    if (key && !opts.length) opts = t.th[key].opts || [];
+    var opt = useSpec && opts.length ? opts[Math.min(+a.go || 0, opts.length - 1)] : null, sum = 0; picks.forEach(function (n) { sum += mk[n]; });
+    var ovN = a.need !== '' && a.need != null && isFinite(a.need) && +a.need > 0 ? +a.need : null, ovM = a.wmax !== '' && a.wmax != null && isFinite(a.wmax) && +a.wmax > 0 ? +a.wmax : null;
+    var Wmax = ovM || (opt ? +opt.max : useSpec ? 100 : sum), raw = Math.abs(Wmax - sum) < 0.5;
+    function f(n) { return raw ? 1 : (wt[n] / 100 * Wmax) / mk[n]; }
+    var A = opt ? { max: Wmax, g: JSON.parse(JSON.stringify(opt.g || {})) } : null; if (A && ovN != null && tgt) A.g[tgt] = ovN;
+    var maxW = 0; picks.forEach(function (n) { maxW += f(n) * mk[n]; });
+    var need = null;
+    if (tgt) { if (ovN != null) need = ovN; else if (A && A.g[tgt] !== '' && A.g[tgt] != null) need = +A.g[tgt]; else { var b = cfg()[tier === 'C' ? 'C' : 'E'][tgt]; if (b != null) need = b / 100 * maxW; } }
+    var sug = {}; if (need != null) { var r = Math.min(1, Math.max(0, need / maxW)); out.reach = need <= maxW + 1e-9; picks.forEach(function (n) { sug[n] = Math.min(mk[n], Math.ceil(r * mk[n] - 1e-9)); }); }
+    out.rows = picks.map(function (n) { var man = a.ov[n] !== '' && a.ov[n] != null && isFinite(a.ov[n]); return { n: n, l: n === 'T' ? 'Test' : 'P' + n, max: mk[n], name: nm[n], f: f(n), v: man ? +a.ov[n] : (need != null ? sug[n] : null) }; });
+    out.useSpec = useSpec; out.opt = A; out.Wmax = maxW; out.target = tgt || ''; out.need = need; out.sits = sits; out.key = key; out.nopts = opts.length; out.optIdx = opt ? Math.min(+a.go || 0, opts.length - 1) : 0; out.over = ovN != null;
+    if (out.rows.every(function (x) { return x.v != null; })) { var tot = 0; out.rows.forEach(function (x) { tot += x.v * x.f; }); out.total = tot; out.pct = maxW ? tot / maxW * 100 : 0; if (A) { out.pum = pumOfMark(A, tot); out.grade = pumGradeG(out.pum, tier); } else out.grade = gradeOf(out.pct, tier); }
+    return out;
+  }
+  function genHtml(sid, P, st) {
+    var t = P.trk, a = pl(t), c = genCalc(st, P), sits = c.sits;
+    if (a.gk === undefined) { var d = /^\d\d$/.test(st.sitYear || '') && st.sitting ? (2000 + +st.sitYear) + '|' + st.sitting : ''; if (sits.indexOf(d) >= 0) { a.gk = d; c = genCalc(st, P); } }
+    var h = '<div class="sub" style="margin:4px 0 8px">Works out the raw marks needed for the expected grade, from the paper marks and weights of the syllabus and the grade threshold of the sitting. Without a threshold it uses the percentage boundaries from Grades and Test results.</div>';
+    if (!c.useSpec) h += '<div class="hint">' + (window.rs && rs.find && rs.find(st.board, window.resLevel ? resLevel(st.syllabus) : st.syllabus, t.subj, examYears(st)[0]) ? 'A syllabus is uploaded for ' + eh(sylLabel(st, t.subj)) + '. ' + btn('Read from syllabus', 'pf.readSpec(false,\'\',true)') : 'No syllabus is linked, so this works on one test or paper. Upload the syllabus in Resources and read it in the Past Year Paper Tracker to use its papers and weights.') + '</div>';
+    h += '<div class="row2">' + (sits.length && c.useSpec ? '<div><label>Sitting (thresholds)</label><select onchange="pf.plSet(\'gk\',this.value)"><option value="">No threshold</option>' + sits.map(function (k) { return '<option value="' + k + '"' + (k === c.key ? ' selected' : '') + '>' + k.replace('|', ' ') + '</option>'; }).join('') + '</select></div>' : '<div></div>')
+      + '<div><label>Expected grade</label><select onchange="pf.plTarget(this.value)"><option value="">Choose</option>' + genTargets(P).map(function (g) { return '<option' + (P.goals.target === g ? ' selected' : '') + '>' + g + '</option>'; }).join('') + '</select></div></div>';
+    if (!c.useSpec) h += '<div style="margin-top:8px"><label>Total marks of the test or paper</label><input type="number" style="width:120px" value="' + eh(a.tot == null || a.tot === '' ? 100 : a.tot) + '" onchange="pf.plSet(\'tot\',this.value)"></div>';
+    h += '<div class="row2" style="margin-top:8px"><div><label>Total marks needed for ' + eh(P.goals.target || 'the grade') + ' <span class="sub">(optional)</span></label><input type="number" step="0.5" value="' + eh(a.need == null ? '' : a.need) + '" onchange="pf.plSet(\'need\',this.value)" placeholder="from the grade threshold"></div><div><label>out of <span class="sub">(optional)</span></label><input type="number" step="0.5" value="' + eh(a.wmax == null ? '' : a.wmax) + '" onchange="pf.plSet(\'wmax\',this.value)" placeholder="maximum"></div></div><div class="hint">When filled, these marks replace the grade threshold for this calculation.</div>';
+    h += '<div style="margin-top:10px"><b>Raw marks</b> <span class="sub">' + (c.need != null ? (c.reach ? 'filled in for grade ' + eh(c.target) + ' (' + rd(c.need) + ' of ' + rd(c.Wmax) + '). Change a number to see the new result.' : 'Even full marks do not reach grade ' + eh(c.target) + '.') : 'Choose the expected grade to fill these in.') + '</span></div><div style="display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-top:4px">'
+      + c.rows.map(function (x) { return '<div><label>' + eh(x.l) + (x.n !== 'T' ? ' ' + eh(x.name) : '') + ' <span class="sub">/ ' + x.max + '</span></label><input type="number" step="1" min="0" max="' + x.max + '" style="width:90px" value="' + eh(x.v == null ? '' : x.v) + '" onchange="pf.plOv(\'' + x.n + '\',this.value)"></div>'; }).join('') + '<div>' + btn('Reset to the suggested marks', 'pf.plReset()') + '</div></div>';
+    if (c.grade != null) h += '<div class="pfkpi" style="margin-top:10px">' + (c.pum != null ? '<div class="pft"><span>PUM</span><b>' + rd(c.pum) + '</b></div>' : '') + '<div class="pft"><span>Grade</span><b>' + gbadge(c.grade) + '</b></div><div class="pft"><span>Percentage</span><b>' + rd(c.pct) + '%</b></div></div><div style="margin-top:8px">' + btn(P.trk.plan ? 'Confirm and update the card' : 'Confirm these marks', 'pf.plConfirm()', 'pri') + '</div>';
+    return '<div id="plBox">' + h + '</div>';
+  }
   function rd(x) { return Math.round(x * 10) / 10; }
   function plHtml(sid, P, st) {
-    var t = P.trk, sp = t.spec; if (!sp || sp.qual !== 'AS & A Level') return '<div class="sub">Read the A Level syllabus first: open Past Year Paper Tracker, set it up and press Read from syllabus. Then the marks and weights are known.</div>';
+    if (!isAL(st)) return genHtml(sid, P, st);
+    var t = P.trk, sp = t.spec; if (!sp || sp.qual !== 'AS & A Level') return '<div class="sub">The A Level marks and weights come from the syllabus. ' + (window.rs && rs.find && rs.find(st.board, window.resLevel ? resLevel(st.syllabus) : st.syllabus, t.subj, examYears(st)[0]) ? btn('Read from syllabus', 'pf.readSpec(false,\'\',true)') : 'Upload the ' + eh(sylLabel(st, t.subj)) + ' syllabus in Resources first.') + '</div>';
     var a = pl(t), sits = plSittings(t), c = plCalc(st, P);
     var ks = plKeys(t, st);
     function sel(id, cur, lv) { var ks = sits; return '<select onchange="pf.plSet(\'' + id + '\',this.value)">' + '<option value="">No threshold</option>' + ks.map(function (k) { return '<option value="' + k + '"' + (k === cur ? ' selected' : '') + '>' + k.replace('|', ' ') + '</option>'; }).join('') + '</select>'; }
@@ -214,6 +255,19 @@
     function card2(inner) { return '<div id="plBox">' + inner + '</div>'; }
   }
   /* ---- progress notes ---- */
+  function outlineFor2(P, st, subj) {   // topics from the syllabus read for THIS student (board, level, subject); the built-in outline only fits IGCSE
+    var e = P.sylBy && P.sylBy[sylKey(subj)], tp = e && e.topics;
+    if ((!tp || !tp.length) && P.trk.spec && P.trk.spec.topics && sylKey(P.trk.subj) === sylKey(subj)) tp = P.trk.spec.topics;
+    if (tp && tp.length) {
+      var as = st.syllabus === 'AS', a2 = st.syllabus === 'A2';
+      var f = tp.filter(function (x) { var lv = x.levels || []; if (!lv.length) return true; if (as) return lv.indexOf('as') >= 0; if (a2) return lv.indexOf('as') < 0; return true; });
+      if (!f.length) f = tp;
+      return { blocks: f.map(function (x) { return [(x.no + ' ' + x.title).trim()].concat(x.subs && x.subs.length ? x.subs : [x.title]); }) };
+    }
+    if (st.syllabus === 'IGCSE' && outlineFor(subj)) return { blocks: outlineFor(subj) };
+    return null;
+  }
+  function sylLabel(st, subj) { return [st.board, st.syllabus, subj].filter(Boolean).join(' '); }
   function subjectsOf(st) { var a = String(st.subject || '').split(/[,/&]|\band\b/i).map(function (x) { return x.trim(); }).filter(Boolean); return a.length ? a : ['General']; }
   function progOf(P, subj) { P.prog = P.prog || {}; return (P.prog[subj] = P.prog[subj] || { blocks: [] }); }
   function progCount(pg) { var a = 0, b = 0; pg.blocks.forEach(function (bl) { bl.s.forEach(function (s) { b += 2; a += (s.c ? 1 : 0) + (s.w ? 1 : 0); }); }); return [a, b]; }
@@ -312,7 +366,7 @@
     var h = '';
     if (subs.length > 1) h += '<div style="margin-bottom:8px"><select onchange="ui.pf.sub=this.selectedIndex;render()" aria-label="Subject">' + subs.map(function (x, k) { return '<option' + (k === i ? ' selected' : '') + '>' + eh(x) + '</option>'; }).join('') + '</select></div>';
     if (!pg.blocks.length) {
-      h += '<div class="sub" style="margin-bottom:8px">No topics for ' + eh(subj) + ' yet.</div>' + (outlineFor(subj) ? btn('Load the ' + eh(subj) + ' syllabus outline', 'pf.loadOutline()', 'pri') + ' ' : '') + btn('+ Add block', 'pf.addBlock()');
+      h += '<div class="sub" style="margin-bottom:8px">No topics for ' + eh(subj) + ' yet.</div>' + (outlineFor2(P, st, subj) ? btn('Load the ' + eh(sylLabel(st, subj)) + ' syllabus outline', 'pf.loadOutline()', 'pri') + ' ' : (window.rs && rs.find && rs.find(st.board, window.resLevel ? resLevel(st.syllabus) : st.syllabus, subj, examYears(st)[0]) ? btn('Read the ' + eh(sylLabel(st, subj)) + ' syllabus for the topics', 'pf.readTopics()', 'pri') + ' ' : '<div class="hint">Upload the ' + eh(sylLabel(st, subj)) + ' syllabus in Resources and the topics are read from it.</div>')) + btn('+ Add block', 'pf.addBlock()');
     } else {
       h += '<div class="sub" style="margin-bottom:8px" id="pgt">' + c[0] + ' of ' + c[1] + ' ticks done (' + (c[1] ? Math.round(c[0] / c[1] * 100) : 0) + '%)</div>';
       h += pg.blocks.map(function (b) {
@@ -341,7 +395,7 @@
       var rep = /^Replacement class for/.test(l.note || '');
       if (l.status === 'Cancelled') {
         if (l.note === 'Replaced') return;
-        var n = l.note || ''; d.cancelled.push(fd(l.date) + (l.extra ? ' (extra class)' : '') + (n ? ' - ' + n : '')); d.raw.push({ d: fd(l.date) + (l.extra ? ' (extra class)' : ''), r: n }); return;
+        var n = l.note || ''; var rg0 = lessonRange(l), rg = rg0 ? ', ' + rg0.replace('–', ' - ') : ''; d.cancelled.push(fd(l.date) + rg + (l.extra ? ' (extra class)' : '') + (n ? ' - ' + n : '')); d.raw.push({ d: fd(l.date) + rg + (l.extra ? ' (extra class)' : ''), r: n }); return;
       }
       if (l.extra) {
         var tm = l.time ? ', ' + l.time + ' - ' + endHM(l.time, l.hours) : '', up = '';
@@ -351,7 +405,7 @@
         } else d.additional.push(fd(l.date) + tm + up);
         return;
       }
-      if (l.status === 'Present') d.conducted.push(fd(l.date));
+      if (l.status === 'Present') { var rc = lessonRange(l); d.conducted.push(fd(l.date) + (rc ? ', ' + rc.replace('–', ' - ') : '')); }
     });
     return d;
   }
@@ -431,15 +485,22 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   + '#pfroot .btn.pri{background:var(--teal);border-color:var(--teal)}';
   document.head.appendChild(st);
   /* ---- group classes: one overview and a folder with a tab for each student ---- */
-  function gkey(st) { return String(st && st.grp || '').trim().toLowerCase(); }
+  function gKeys(st) { return (window.groupsOf ? groupsOf(st) : []).map(function (g) { return g.toLowerCase(); }); }
+  function showsAlone(st) {   // a student in group classes also has an own portfolio only when some time slot is for a subject, not a group
+    if (!gKeys(st).length) return true; var sf = {}; try { sf = JSON.parse(st.slotFor || '{}') || {}; } catch (e) { }
+    return Object.keys(sf).some(function (d) { return /^s:/.test(sf[d]); });
+  }
   function byName(a, b) { return String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : String(a.name).toLowerCase() > String(b.name).toLowerCase() ? 1 : 0; }
-  function entriesOf(list) {   // single students and groups, in alphabetical order
+  function entriesOf(list) {   // single students and every group class, in alphabetical order
     var out = [], gs = {};
-    list.forEach(function (x) { var k = gkey(x); if (!k) { out.push({ v: x.id, label: x.name }); return; } if (!gs[k]) { gs[k] = { v: 'grp:' + k, label: 'Group: ' + String(x.grp).trim(), m: [] }; out.push(gs[k]); } gs[k].m.push(x); });
+    list.forEach(function (x) {
+      if (showsAlone(x)) out.push({ v: x.id, label: x.name });
+      groupsOf(x).forEach(function (g) { var k = g.toLowerCase(); if (!gs[k]) { gs[k] = { v: 'grp:' + k, label: 'Group: ' + g }; out.push(gs[k]); } });
+    });
     return out.sort(function (a, b) { return a.label.toLowerCase() < b.label.toLowerCase() ? -1 : 1; });
   }
   function entrySel(list, sid) {
-    var st = stuOf(sid), cur = st && gkey(st) ? 'grp:' + gkey(st) : sid;
+    var cur = ui.pf.gk ? 'grp:' + ui.pf.gk : sid;
     return '<select class="pfnamesel" onchange="pf.pickEntry(this.value)" aria-label="Student or group">' + entriesOf(list).map(function (e) { return '<option value="' + eh(e.v) + '"' + (e.v === cur ? ' selected' : '') + '>' + eh(e.label) + '</option>'; }).join('') + '</select>';
   }
   var FCOL = ['#C7679A', '#E39B93', '#5FAFBB', '#8E7CC3', '#E2B04A', '#6FAE74'];
@@ -485,7 +546,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     return gcard('Exam', '📝', exH) + gcard('Progress Notes', '✅', prH) + gcard('Attendance Summary', '📅', atH) + gcard('Documents', '📁', dcH) + gcard('Grade progress of each student', '📈', groupChart(ms));
   }
   function groupPage(sid, list) {
-    var st = stuOf(sid), k = gkey(st), ms = list.filter(function (x) { return gkey(x) === k; }).sort(byName);
+    var k = ui.pf.gk, ms = list.filter(function (x) { return gKeys(x).indexOf(k) >= 0; }).sort(byName);
     var head = '<div class="pfhero" style="gap:10px"><div class="pfid">' + entrySel(list, sid) + '<div><span class="pfsyl">Group class</span> <span class="sub">' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</span></div></div></div>';
     var ov = ui.pf.gov !== false;
     var tabs = '<button class="pftab' + (ov ? ' on' : '') + '" style="--c:' + FCOL[0] + '" onclick="pf.gOverview()">Overview</button>' + ms.map(function (m, i) { return '<button class="pftab' + (!ov && m.id === sid ? ' on' : '') + '" style="--c:' + FCOL[(i + 1) % FCOL.length] + '" onclick="pf.gTab(\'' + m.id + '\')">' + eh(m.name) + '</button>'; }).join('');
@@ -501,12 +562,12 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     var sched = days.map(function (d) { return d + (tm[d] ? ' ' + tm[d] : ''); }).join(' · ');
     function kv2(k, v) { return v ? '<div><span class="sub">' + k + '</span><div>' + eh(v) + '</div></div>' : ''; }
     var tierCell = '<div><span class="sub">Tier</span><div>' + (P.tier ? (P.tier === 'C' ? 'Core' : 'Extended') : '<div style="display:flex;gap:14px;flex-wrap:wrap"><label class="chk"><input type="checkbox" onchange="pf.setTier(\'C\')"> Core</label><label class="chk"><input type="checkbox" onchange="pf.setTier(\'E\')"> Extended</label></div>') + '</div></div>';
-    var info = kv2('Exam board', st.board || '–') + tierCell + kv2('School', p.school) + kv2('Parent / guardian', parentOf(st, P)) + kv2('Contact', phoneOf(sid, P)) + kv2('Tuition started', p.start ? ddmy(p.start) : '') + kv2('Notes', p.notes) + kv2('Goals', g.notes);
-    var grpKey = gkey(st), nameSel = grpKey ? '<div class="pfgname">' + eh(st.name) + '</div>' : entrySel(list, sid);
+    var info = kv2('Exam board', st.board || '–') + (isAL(st) ? '' : tierCell) + kv2('School', p.school) + kv2('Parent / guardian', parentOf(st, P)) + kv2('Contact', phoneOf(sid, P)) + kv2('Tuition started', p.start ? ddmy(p.start) : '') + kv2('Notes', p.notes) + kv2('Goals', g.notes);
+    var grpKey = ui.pf.gk, nameSel = grpKey ? '<div class="pfgname">' + eh(st.name) + '</div>' : entrySel(list, sid);
     var inner = '<div class="pftop"><div class="pfid">' + nameSel + '<div>' + (st.syllabus || st.board ? '<span class="pfsyl">' + eh([st.board, sylTxt(st)].filter(Boolean).join(' ')) + '</span> ' : '') + '<span class="sub">' + eh([st.subject, st.level || p.form].filter(Boolean).join(' · ')) + '</span></div></div><div class="pfbtns">' + btn('Download', 'pf.pdf()', 'pri') + btn('Student Report', 'pf.report()', 'pri') + btn('Resources', 'rs.openFor(\'' + eh(st.board || '').replace(/\'/g, '') + '\',\'' + eh(st.syllabus || '').replace(/\'/g, '') + '\')') + '</div></div>'
-      + ((sched || isAL(st)) ? '<div class="pfsched" style="display:flex;align-items:center;gap:8px">' + (sched ? '<span class="sub">Weekly class</span> <b>' + eh(sched) + '</b>' : '') + (isAL(st) ? '<button class="pfcalc" style="margin-left:auto" title="AS to A2 calculator" aria-label="AS to A2 calculator" onclick="pf.planOpen()"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><rect x="8" y="6" width="8" height="3"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/></svg></button>' : '') + '</div>' : '')
+      + (true ? '<div class="pfsched" style="display:flex;align-items:center;gap:8px">' + (sched ? '<span class="sub">Weekly class</span> <b>' + eh(sched) + '</b>' : '') + ('<button class="pfcalc" style="margin-left:auto" title="AS to A2 calculator" aria-label="AS to A2 calculator" onclick="pf.planOpen()"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="18" rx="2"/><rect x="8" y="6" width="8" height="3"/><path d="M8.5 13h.01M12 13h.01M15.5 13h.01M8.5 16.5h.01M12 16.5h.01M15.5 16.5h.01"/></svg></button>') + '</div>' : '')
       + (info ? '<div class="pfinfo">' + info + '</div>' : '<div class="sub" style="margin:6px 0">Press Edit to add the school, parent, contact number and notes.</div>')
-      + '<div class="pfkpi">' + (P.trk.plan ? '<div class="pft"><span>AS Level</span><b>' + rd(P.trk.plan.as.raw) + ' / ' + P.trk.plan.as.rawMax + '</b><small>PUM ' + rd(P.trk.plan.as.pum) + '</small></div><div class="pft"><span>A2 Target - ' + eh(P.trk.plan.target) + '</span>' + P.trk.plan.rows.map(function (x) { return '<div style="font-size:14px;font-weight:700">P' + x.n + ' ' + x.v + '/' + x.max + '</div>'; }).join('') + '<small>PUM ' + rd(P.trk.plan.pum) + ' · ' + eh(P.trk.plan.grade) + '</small></div>' : '<div class="pft"><span>Initial grade</span><b>' + (g.initial ? eh(g.initial) : '–') + '</b></div><div class="pft"><span>Target grade</span><b>' + (g.target ? eh(g.target) : '–') + '</b></div>') + '<div class="pft"><span>Next exam</span><b>' + (up ? diffDays(t, up.date) + ' d' : '–') + '</b>' + (up ? '<small>' + ddmy(up.date) + '</small>' : '') + '</div><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) + ' <small>' + latest.p + '%</small>' : '–') + '</b></div><div class="pft"><span>Total classes</span><b>' + total + '</b></div><div class="pft"><span>Cancelled classes</span><b>' + canc + '</b></div></div>';
+      + '<div class="pfkpi">' + (P.trk.plan && P.trk.plan.mode === 'gen' ? '<div class="pft"><span>Initial grade</span><b>' + (g.initial ? eh(g.initial) : '–') + '</b></div><div class="pft"><span>Target grade - ' + eh(P.trk.plan.target) + '</span>' + P.trk.plan.rows.map(function (x) { return '<div style="font-size:14px;font-weight:700">' + eh(x.l) + ' ' + x.v + '/' + x.max + '</div>'; }).join('') + '<small>' + (P.trk.plan.pum != null ? 'PUM ' + rd(P.trk.plan.pum) + ' · ' : '') + eh(P.trk.plan.grade) + '</small></div>' : P.trk.plan ? '<div class="pft"><span>AS Level</span><b>' + rd(P.trk.plan.as.raw) + ' / ' + P.trk.plan.as.rawMax + '</b><small>PUM ' + rd(P.trk.plan.as.pum) + '</small></div><div class="pft"><span>A2 Target - ' + eh(P.trk.plan.target) + '</span>' + P.trk.plan.rows.map(function (x) { return '<div style="font-size:14px;font-weight:700">P' + x.n + ' ' + x.v + '/' + x.max + '</div>'; }).join('') + '<small>PUM ' + rd(P.trk.plan.pum) + ' · ' + eh(P.trk.plan.grade) + '</small></div>' : '<div class="pft"><span>Initial grade</span><b>' + (g.initial ? eh(g.initial) : '–') + '</b></div><div class="pft"><span>Target grade</span><b>' + (g.target ? eh(g.target) : '–') + '</b></div>') + '<div class="pft"><span>Next exam</span><b>' + (up ? diffDays(t, up.date) + ' d' : '–') + '</b>' + (up ? '<small>' + ddmy(up.date) + '</small>' : '') + '</div><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) + ' <small>' + latest.p + '%</small>' : '–') + '</b></div><div class="pft"><span>Total classes</span><b>' + total + '</b></div><div class="pft"><span>Cancelled classes</span><b>' + canc + '</b></div></div>';
     return card('Student Information', inner, btn('Edit', 'pf.editProfile()')).replace('@@N@@', '01');
   }
   function fullOrder(P) { var o = (P.layout.order || []).filter(function (k, i, a) { return DEF_ORDER.indexOf(k) >= 0 && a.indexOf(k) === i; }); DEF_ORDER.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); }); return o; }
@@ -529,7 +590,11 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     var list = activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; });
     if (!ui.pf.sid || !stuOf(ui.pf.sid)) ui.pf.sid = list.length ? list[0].id : '';
     if (!ui.pf.sid) return tabs() + '<div class="card empty">Add a student first.</div>';
-    return tabs() + '<div id="pfroot">' + (gkey(stuOf(ui.pf.sid)) ? groupPage(ui.pf.sid, list) : body(ui.pf.sid, list)) + '</div>';
+    var gk = ui.pf.gk || '', cur = stuOf(ui.pf.sid);
+    if (gk && gKeys(cur).indexOf(gk) < 0) gk = '';   // the chosen student is not in that group any more
+    if (!gk && cur && !showsAlone(cur)) gk = gKeys(cur)[0];
+    ui.pf.gk = gk;
+    return tabs() + '<div id="pfroot">' + (gk ? groupPage(ui.pf.sid, list) : body(ui.pf.sid, list)) + '</div>';
   };
 
   /* ---- actions ---- */
@@ -537,7 +602,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   function listNow() { return activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; }); }
   function resetNav() { ui.pf.y = ''; ui.pf.sit = ''; ui.pf.sub = 0; }
   P_.pickEntry = function (v) {
-    if (String(v).indexOf('grp:') === 0) { var ms = listNow().filter(function (x) { return 'grp:' + gkey(x) === v; }).sort(byName); if (ms.length) ui.pf.sid = ms[0].id; } else ui.pf.sid = v;
+    if (String(v).indexOf('grp:') === 0) { var k = v.slice(4), ms = listNow().filter(function (x) { return gKeys(x).indexOf(k) >= 0; }).sort(byName); if (ms.length) { ui.pf.sid = ms[0].id; ui.pf.gk = k; } } else { ui.pf.sid = v; ui.pf.gk = ''; }
     ui.pf.gov = true; resetNav(); render();
   };
   P_.plSet = function (k, v) { mut(function (P) { var a = pl(P.trk); if (/^r\d$/.test(k)) a.r[k.slice(1)] = v; else a[k] = v; if (k !== 'pum' || v !== '') { } a.ov = {}; if (/^r\d$/.test(k) && v !== '') a.pum = ''; if (k === 'pum' && v !== '') a.r = {}; }); plRefresh(); };
@@ -548,10 +613,16 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   function plRefresh() { render(); if (ui.plOpen && $('plBox')) $('dbody').innerHTML = plHtml(ui.pf.sid, get(ui.pf.sid), stuOf(ui.pf.sid)); }
   P_.planOpen = function () {
     ui.plOpen = true;
-    openDrawer('AS to A2 calculator', plHtml(ui.pf.sid, get(ui.pf.sid), stuOf(ui.pf.sid)), '<span style="flex:1"></span><button class="btn" onclick="ui.plOpen=false;closeDrawer()">Close</button>');
+    openDrawer(isAL(stuOf(ui.pf.sid)) ? 'AS to A2 calculator' : 'Grade calculator', plHtml(ui.pf.sid, get(ui.pf.sid), stuOf(ui.pf.sid)), '<span style="flex:1"></span><button class="btn" onclick="ui.plOpen=false;closeDrawer()">Close</button>');
   };
   P_.plConfirm = function () {
-    var sid = ui.pf.sid, P = get(sid), st = stuOf(sid), c = plCalc(st, P);
+    var sid = ui.pf.sid, P = get(sid), st = stuOf(sid);
+    if (!isAL(st)) {
+      var g = genCalc(st, P); if (g.grade == null || !g.target) { toast('Choose the expected grade first.', true); return; }
+      var gp = { mode: 'gen', target: g.target, grade: g.grade, pum: g.pum == null ? null : g.pum, pct: g.pct, total: g.total, max: g.Wmax, rows: g.rows.map(function (x) { return { n: x.n, l: x.l, v: x.v, max: x.max }; }), at: todayISO() };
+      mut(function (Q) { Q.trk.plan = gp; Q.goals.target = g.target; }); ui.plOpen = false; closeDrawer(); toast('Saved. The Target grade card now shows the marks needed.'); render(); return;
+    }
+    var c = plCalc(st, P);
     if (c.pum == null || !c.target) { toast('Choose the expected grade and fill in the AS result first.', true); return; }
     var plan = { target: c.target, grade: c.grade, pum: c.pum, total: c.total, max: c.A.max, need: c.need, as: { raw: c.asRaw, rawMax: c.asRawMax, pum: c.asPum }, asW: c.asW, opt: { max: c.A.max, g: c.A.g }, rows: c.rows.map(function (x) { return { n: x.n, v: x.v, max: x.max, name: x.name, f: x.f }; }), at: todayISO() };
     mut(function (Q) { Q.trk.plan = plan; Q.goals.target = c.target; }); ui.plOpen = false; closeDrawer(); toast('Saved. The first two cards at the top now show the AS result and the A2 target.'); render();
@@ -636,7 +707,8 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   function curSub() { var st = stuOf(ui.pf.sid), s = subjectsOf(st); return s[Math.min(ui.pf.sub || 0, s.length - 1)]; }
   function ask(title, label, val, cb) { window._pfCb = cb; openDrawer(title, '<div><label>' + label + '</label><input id="pfAsk" value="' + eh(val || '') + '" onkeydown="if(event.key===\'Enter\')pf.askOk()"></div>', '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.askOk()">Save</button>'); setTimeout(function () { var e = $('pfAsk'); if (e) e.focus(); }, 80); }
   P_.askOk = function () { var v = V('pfAsk'); if (!v) { toast('Type a name.', true); return; } var cb = window._pfCb; closeDrawer(); if (cb) cb(v); render(); };
-  P_.loadOutline = function () { var sj = curSub(), o = outlineFor(sj); mut(function (P) { var pg = progOf(P, sj); pg.blocks = o.map(function (b) { return { id: uid(), t: b[0], s: b.slice(1).map(function (x) { return { id: uid(), t: x, c: 0, w: 0 }; }) }; }); }); render(); };
+  P_.loadOutline = function () { var sid = ui.pf.sid, sj = curSub(), ol = outlineFor2(get(sid), stuOf(sid), sj); if (!ol) return; mut(function (P) { var pg = progOf(P, sj); pg.blocks = ol.blocks.map(function (b) { return { id: uid(), t: b[0], s: b.slice(1).map(function (x) { return { id: uid(), t: x, c: 0, w: 0 }; }) }; }); }); render(); };
+  P_.readTopics = async function () { var sj = curSub(), sp = await P_.readSpec(false, sj); if (sp) P_.loadOutline(); };
   P_.tick = function (bid, sid2, f, on) {
     var sj = curSub(), tot;
     mut(function (P) { var pg = progOf(P, sj), b = pg.blocks.filter(function (x) { return x.id === bid; })[0], s = b && b.s.filter(function (x) { return x.id === sid2; })[0]; if (s) s[f] = on ? 1 : 0; });
@@ -744,20 +816,25 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
         if (slots.length) sp.routes[lv[1]] = slots;
       });
     }
-    sp.topics = (j.topics || []).map(function (x) { return { no: String(x.no), title: String(x.title || '').slice(0, 80), levels: x.levels || [] }; });
+    sp.topics = (j.topics || []).map(function (x) { return { no: String(x.no), title: String(x.title || '').slice(0, 80), levels: x.levels || [], subs: (x.subtopics || []).map(function (u) { return String(u).slice(0, 90); }).slice(0, 40) }; });
     sp.warnings = (j.warnings || []).map(String).slice(0, 12);
     return Object.keys(sp.papers).length ? sp : null;
   }
-  P_.readSpec = async function (auto) {
-    var sid = ui.pf.sid, st = stuOf(sid), t = get(sid).trk, f = window.rs && rs.find ? rs.find(st.board, window.resLevel ? resLevel(st.syllabus) : st.syllabus, t.subj, examYears(st)[0]) : null;
-    if (!f) { if (!auto) toast('Upload the ' + [st.board, window.resLevel ? resLevel(st.syllabus) : st.syllabus, t.subj].filter(Boolean).join(' ') + ' syllabus in Resources first.', true); return; }
+  function sylKey(x) { return String(x || '').toLowerCase().trim(); }
+  P_.readSpec = async function (auto, subjIn, fromCalc) {
+    var sid = ui.pf.sid, st = stuOf(sid), t = get(sid).trk, subj = subjIn || t.subj, lvl = window.resLevel ? resLevel(st.syllabus) : st.syllabus;
+    var f = window.rs && rs.find ? rs.find(st.board, lvl, subj, examYears(st)[0]) : null;
+    if (!f) { if (!auto || subjIn) toast('Upload the ' + [st.board, lvl, subj].filter(Boolean).join(' ') + ' syllabus in Resources first.', true); return null; }
     try {
-      toast('Reading the syllabus for marks and weights…');
-      var j = await post('readDoc', { id: f.id, kind: 'syllabus', subject: t.subj, board: st.board || '', level: st.syllabus || '' }, 240000), sp = specFrom(j.result || {}, f.name, st.syllabus === 'AS' ? examYears(st)[0] : 0);
+      toast('Reading the syllabus…');
+      var j = await post('readDoc', { id: f.id, kind: 'syllabus', subject: subj, board: st.board || '', level: st.syllabus || '' }, 240000), sp = specFrom(j.result || {}, f.name, st.syllabus === 'AS' ? examYears(st)[0] : 0);
       if (!sp) throw new Error('The syllabus did not list paper marks I could read. You can type them in under Review.');
-      if (ui.pf.sid !== sid) return;
-      mut(function (P) { P.trk.spec = sp; }); render(); P_.specEdit(true);
-    } catch (x) { var m = String(x.message || x); if (/Unknown action/.test(m)) m = 'Your Google Apps Script is not the latest version. Paste in the newest Code.gs and redeploy it (Deploy > Manage deployments > Edit > New version), then try again.'; toast(auto ? 'Could not read the syllabus yet: ' + m : m, true); }
+      if (ui.pf.sid !== sid) return null;
+      var own = !subjIn || sylKey(subj) === sylKey(t.subj);
+      mut(function (P) { P.sylBy = P.sylBy || {}; P.sylBy[sylKey(subj)] = { qual: sp.qual || '', topics: sp.topics || [], src: sp.src }; if (own) P.trk.spec = sp; });
+      render(); if (fromCalc) { if (ui.plOpen && $('plBox')) $('dbody').innerHTML = plHtml(sid, get(sid), stuOf(sid)); toast('Syllabus read: the calculator and Progress Notes now use its marks, weights and topics.'); } else if (own && !subjIn) P_.specEdit(true); else toast('Syllabus read: marks, weights and topics are now linked to the calculator and Progress Notes.');
+      return sp;
+    } catch (x) { var m = String(x.message || x); if (/Unknown action/.test(m)) m = 'Your Google Apps Script is not the latest version. Paste in the newest Code.gs and redeploy it (Deploy > Manage deployments > Edit > New version), then try again.'; toast(auto && !subjIn ? 'Could not read the syllabus yet: ' + m : m, true); return null; }
   };
   function routeTxt(r) { return (r || []).map(function (sl) { return sl.join('|'); }).join(', '); }
   function routeParse(v) { return String(v || '').split(',').map(function (x) { return x.split('|').map(function (n) { return +n.trim(); }).filter(function (n) { return n > 0; }); }).filter(function (sl) { return sl.length; }); }

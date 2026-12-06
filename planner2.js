@@ -78,8 +78,8 @@
     var dw = dowOf(iso), out = [], ls = null;
     (S.students || []).forEach(function (s) {
       if (!isActiveOn(s, iso) || schedDays(s).indexOf(dw) < 0) return;
-      var tm = studentTimes(s)[dw]; if (!tm) return;
-      var st = t2m(tm), en = st + Math.round((+s.defaultHours || 1) * 60);
+      var sa = window.schedAt ? schedAt(s, iso) : { t: studentTimes(s), h: +s.defaultHours || 1 }, tm = sa.t[dw]; if (!tm) return;
+      var st = t2m(tm), en = st + Math.round(sa.h * 60);
       if (!ls) ls = (S.lessons || []).filter(function (l) { return l.date === iso && !l.extra; });
       var les = ls.filter(function (l) { return l.studentId === s.id; })[0];
       var rpl = !!les && les.status === 'Cancelled' && les.note === 'Replaced';   // swapped for a replacement class: not shown
