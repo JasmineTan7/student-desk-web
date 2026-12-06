@@ -402,8 +402,9 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   function groupPage(sid, list) {
     var st = stuOf(sid), k = gkey(st), ms = list.filter(function (x) { return gkey(x) === k; }).sort(byName);
     var head = '<div class="pfhero" style="gap:10px"><div class="pfid">' + entrySel(list, sid) + '<div><span class="pfsyl">Group class</span> <span class="sub">' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</span></div></div></div>';
-    var tabs = ms.map(function (m, i) { return '<button class="pftab' + (m.id === sid ? ' on' : '') + '" style="--c:' + FCOL[i % FCOL.length] + '" onclick="pf.gTab(\'' + m.id + '\')">' + eh(m.name) + '</button>'; }).join('');
-    return head + groupOverview(ms) + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + body(sid, list) + '</div></div></div>';
+    var ov = ui.pf.gov !== false;
+    var tabs = '<button class="pftab' + (ov ? ' on' : '') + '" style="--c:' + FCOL[0] + '" onclick="pf.gOverview()">Overview</button>' + ms.map(function (m, i) { return '<button class="pftab' + (!ov && m.id === sid ? ' on' : '') + '" style="--c:' + FCOL[(i + 1) % FCOL.length] + '" onclick="pf.gTab(\'' + m.id + '\')">' + eh(m.name) + '</button>'; }).join('');
+    return head + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + (ov ? groupOverview(ms) : body(sid, list)) + '</div></div></div>';
   }
   /* ---- the page ---- */
   function hero(sid, P, st, list) {
@@ -452,9 +453,10 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   function resetNav() { ui.pf.y = ''; ui.pf.sit = ''; ui.pf.sub = 0; }
   P_.pickEntry = function (v) {
     if (String(v).indexOf('grp:') === 0) { var ms = listNow().filter(function (x) { return 'grp:' + gkey(x) === v; }).sort(byName); if (ms.length) ui.pf.sid = ms[0].id; } else ui.pf.sid = v;
-    resetNav(); render();
+    ui.pf.gov = true; resetNav(); render();
   };
-  P_.gTab = function (id) { ui.pf.sid = id; resetNav(); render(); };
+  P_.gTab = function (id) { ui.pf.sid = id; ui.pf.gov = false; resetNav(); render(); };
+  P_.gOverview = function () { ui.pf.gov = true; render(); };
   function field(id, label, val, type, extra) { return '<div><label>' + label + '</label><input id="' + id + '" type="' + (type || 'text') + '" value="' + eh(val) + '" ' + (extra || '') + '></div>'; }
   function V(id) { return ($(id).value || '').trim(); }
   function mut(fn) { var sid = ui.pf.sid, P = get(sid); fn(P); save(sid, P); }
