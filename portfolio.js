@@ -65,6 +65,16 @@
   }
   function eh(s) { return esc(s == null ? '' : s); }
   function activeStudents() { return (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) !== 'removed'; }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
+  /* every student taking an exam: its owner plus each student who ticked it in Select Exams */
+  window.examTakers = function (e) {
+    var out = e.studentId ? [e.studentId] : [];
+    (S.portfolio || []).forEach(function (r) {
+      var id = r.studentId; if (!id || id.indexOf('::') >= 0 || id.indexOf('_') === 0 || out.indexOf(id) >= 0) return;
+      var o = {}; try { o = JSON.parse(r.data || '{}') || {}; } catch (x) { }
+      if ((o.examSel || []).indexOf(e.id) >= 0) out.push(id);
+    });
+    return out;
+  };
   function rowOf(id) { return (S.portfolio || []).filter(function (r) { return r.studentId === id; })[0]; }
   function defP() { return { examSel: [], layout: { hidden: [], order: [] }, tier: '', profile: { school: '', form: '', parent: '', phone: '', start: '', notes: '' }, goals: { initial: '', target: '', notes: '' }, tests: [], trk: { setup: 0, papers: [], tier: 'E', subj: 'Physics', years: [], items: {}, del: {}, th: {}, spec: null }, prog: {}, docs: [], sylBy: {} }; }
   function get(sid) {
@@ -605,6 +615,10 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   }
   var GSEC = [{ k: 'g_exams', t: 'Exam', i: '📝' }, { k: 'g_progress', t: 'Progress Notes', i: '✅' }, { k: 'g_att', t: 'Attendance Summary', i: '📅' }, { k: 'g_docs', t: 'Documents', i: '📁' }, { k: 'g_grades', t: 'Grade progress', i: '📈' }, { k: 'g_bill', t: 'Billing Summary', i: '💳' }];
   GSEC.forEach(function (q) { KTITLE[q.k] = q.t; });
+  function gAct(key, gid, sj) {   // the buttons in the top right of a section, like Add Exam and Select Exams
+    if (key !== 'g_bill') return '';
+    return (sj ? '' : btn('Group billing', 'gbForm(\'' + String(gid).slice(3).replace(/'/g, "\\'") + '\')')) + btn('Open Billings', "go('billing')");
+  }
   function groupSec(key, ms, gid, mode) {
     var t = todayISO(), sj = mode === 'subj', who = sj ? 'Subject' : 'Student';
     if (key === 'g_exams') {
@@ -620,7 +634,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
         var tot = its.reduce(function (a, x) { return a + x.amount; }, 0), paid = its.every(function (x) { return x.paid; });
         return '<tr><td>' + monthLabel(mo) + '</td><td class="num">' + its[0].count + '</td><td class="num mono">' + r2h(its[0].hours) + '</td><td>' + its.map(function (x) { return eh(x.st.billTo); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ') + (its.length > 1 ? ' <span class="sub">split ' + its.length + ' ways</span>' : '') + '</td><td class="num mono">' + rm(tot) + '</td><td>' + (its[0].missing ? '<span class="badge b-a">no rate</span>' : paid ? '<span class="badge b-g">Paid</span>' : '<span class="badge b-a">Unpaid</span>') + '</td></tr>';
       }).join('');
-      return (rows ? '<div class="tw"><table><thead><tr><th>Month</th><th class="num">Classes</th><th class="num">Hours</th><th>Bill to</th><th class="num">Fee</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="sub" style="margin-top:6px">Billed once per class, whatever the number of students.</div>' : '<div class="sub">No billed classes yet.' + (function () { var n = 0; ms.forEach(function (m) { lessonsOf(m.id).forEach(function (l) { if (!l.extra && l.status === 'Present') n++; }); }); return n ? ' ' + n + ' attended lessons of these students are not linked to this class. In each student\'s time slots, choose this group class for the class day.' : ''; })() + '</div>') + '<div style="margin-top:8px">' + btn('Group billing', 'gbForm(\'' + gk.replace(/'/g, "\\'") + '\')') + btn('Open Billings', "go('billing')") + '</div>';
+      return (rows ? '<div class="tw"><table><thead><tr><th>Month</th><th class="num">Classes</th><th class="num">Hours</th><th>Bill to</th><th class="num">Fee</th><th>Status</th></tr></thead><tbody>' + rows + '</tbody></table></div><div class="sub" style="margin-top:6px">Billed once per class, whatever the number of students.</div>' : '<div class="sub">No billed classes yet.' + (function () { var n = 0; ms.forEach(function (m) { lessonsOf(m.id).forEach(function (l) { if (!l.extra && l.status === 'Present') n++; }); }); return n ? ' ' + n + ' attended lessons of these students are not linked to this class. In each student\'s time slots, choose this group class for the class day.' : ''; })() + '</div>') ; 
     }
     if (key === 'g_progress' && sj) {
       var pr = ms.map(function (m) { var P = get(m.id), kk = Object.keys(P.prog || {}).filter(function (x) { return x.toLowerCase() === m.name.toLowerCase(); })[0], pg = kk ? P.prog[kk] : null; if (!pg || !pg.blocks.length) return '<tr><td>' + gLink(m) + '</td><td class="sub" colspan="3">No topics yet</td></tr>'; var c = progCount(pg), pc = c[1] ? Math.round(c[0] / c[1] * 100) : 0; return '<tr><td>' + gLink(m) + '</td><td class="num">' + c[0] + ' of ' + c[1] + ' ticks</td><td style="min-width:120px"><div style="height:8px;border-radius:6px;background:rgba(0,0,0,.08);overflow:hidden"><div style="height:8px;width:' + pc + '%;background:#2E9D5B"></div></div></td><td class="num">' + pc + '%</td></tr>'; });
@@ -656,7 +670,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     if (ov) {
       var shown = fullOrder(GP).filter(function (q) { return GP.layout.hidden.indexOf(q) < 0; }), n = 0, nh = GP.layout.hidden.length;
       inner = (nh ? '<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px">' + btn('Hidden sections (' + nh + ')', 'pf.hidden()') + '</div>' : '')
-        + (shown.length ? shown.map(function (key) { var q = GSEC.filter(function (x) { return x.k === key; })[0]; return card(q.t, groupSec(key, ms, gid), '', false, key).replace(/@@N@@/g, function () { return pad(++n); }); }).join('') : '<div class="sub">All sections are hidden. Press Hidden sections to show them again.</div>');
+        + (shown.length ? shown.map(function (key) { var q = GSEC.filter(function (x) { return x.k === key; })[0]; return card(q.t, groupSec(key, ms, gid), gAct(key, gid, false), false, key).replace(/@@N@@/g, function () { return pad(++n); }); }).join('') : '<div class="sub">All sections are hidden. Press Hidden sections to show them again.</div>');
     } else inner = ms.some(function (m) { return m.id === sid; }) ? personPage(sid, list, (stuOf(gid).subject || '').split(',')[0].trim()) : '<div class="sub">No students in this class.</div>';
     return head + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + inner + '</div></div></div>';
   }
@@ -669,7 +683,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
       var shown = fullOrder(Pb0).filter(function (q) { return Pb0.layout.hidden.indexOf(q) < 0; }), n0 = 0, nh = Pb0.layout.hidden.length;
       var tabs0 = '<button class="pftab on" style="--c:' + FCOL[0] + '" onclick="pf.sOv()">Overview</button>' + tl.map(function (x, i) { return '<button class="pftab" style="--c:' + FCOL[(i + 1) % FCOL.length] + '" onclick="pf.sTab(\'' + keys[i].replace(/'/g, '') + '\')">' + eh(x) + '</button>'; }).join('');
       var inner0 = (nh ? '<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px">' + btn('Hidden sections (' + nh + ')', 'pf.hidden()') + '</div>' : '')
-        + (shown.length ? shown.map(function (k2) { var q = GSEC.filter(function (x) { return x.k === k2; })[0]; return card(q.t, groupSec(k2, ms, sid, 'subj'), '', false, k2).replace(/@@N@@/g, function () { return pad(++n0); }); }).join('') : '<div class="sub">All sections are hidden. Press Hidden sections to show them again.</div>');
+        + (shown.length ? shown.map(function (k2) { var q = GSEC.filter(function (x) { return x.k === k2; })[0]; return card(q.t, groupSec(k2, ms, sid, 'subj'), gAct(k2, sid, true), false, k2).replace(/@@N@@/g, function () { return pad(++n0); }); }).join('') : '<div class="sub">All sections are hidden. Press Hidden sections to show them again.</div>');
       return hero(sid, Pb0, st, list) + '<div class="pffold"><div class="pftabs">' + tabs0 + '</div><div class="pfframe"><div class="pfsheet">' + inner0 + '</div></div></div>';
     }
     var gid = sid + '::' + key;
@@ -873,6 +887,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     openDrawer('Shareable report', '<div class="hint">Choose what the parent will see.</div>' + RO.map(function (r) { return '<label class="chk" style="margin:6px 0"><input type="checkbox" class="pfRo" value="' + r[0] + '"' + (r[2] ? ' checked' : '') + '> ' + r[1] + '</label>'; }).join(''),
       '<button class="btn" onclick="pf.repCopy()">Copy as message</button><button class="btn" onclick="pf.repWa()">WhatsApp</button><span style="flex:1"></span><button class="btn pri" onclick="pf.repPdf()">Download PDF</button>');
   };
+  function rid() { var g = ui.pf.gd || ''; return (g && isSubId(g) && !isGrpId(g)) ? g : ui.pf.sid; }
   function picks() { var o = {}; Array.prototype.slice.call(document.querySelectorAll('.pfRo')).forEach(function (c) { o[c.value] = c.checked; }); return o; }
   function reportData(sid, o) {
     var st = stuOf(sid), P = get(sid), t = P.trk, sec = [], today = todayISO();
@@ -887,24 +902,33 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
             (t.papers || []).slice().sort().forEach(function (n) { var pts = trendPoints(t, n); if (pts.length) l2.push('Paper ' + n + ' in the order done: ' + pts.map(function (p) { return Math.round(p.v) + '%'; }).join(' → ')); });
       if (l2.length) sec.push({ h: 'Past year papers', l: l2 });
     }
-    if (o.prog) { var l3 = []; subjectsOf(st).forEach(function (sj) { var pg = P.prog[sj]; if (pg && pg.blocks.length) { var c = progCount(pg); l3.push(sj + ': ' + (c[1] ? Math.round(c[0] / c[1] * 100) : 0) + '% of class and worksheet ticks done'); pg.blocks.forEach(function (b) { var n = b.s.reduce(function (a, s) { return a + (s.c ? 1 : 0) + (s.w ? 1 : 0); }, 0); if (n) l3.push('  ' + b.t + ': ' + n + '/' + b.s.length * 2); }); } }); if (l3.length) sec.push({ h: 'Syllabus progress', l: l3 }); }
+    var gP = ui.pf.gdg === sid && ui.pf.gk ? get('_g:' + ui.pf.gk) : null;
+    if (o.prog && gP) {   // a group class: the progress notes are the class's, taken from the group Overview
+      var l4 = [], kk = Object.keys(gP.prog || {}).filter(function (x) { return x.toLowerCase() === String(st.subject || '').toLowerCase(); })[0], pg4 = kk ? gP.prog[kk] : null;
+      if (pg4 && pg4.blocks.length) { var c4 = progCount(pg4); l4.push(st.subject + ': ' + (c4[1] ? Math.round(c4[0] / c4[1] * 100) : 0) + '% of class and worksheet ticks done'); pg4.blocks.forEach(function (b) { var n = b.s.reduce(function (a, s) { return a + (s.c ? 1 : 0) + (s.w ? 1 : 0); }, 0); l4.push(b.t + ': ' + n + '/' + b.s.length * 2); b.s.forEach(function (x) { if (x.c || x.w) l4.push('  - ' + x.t + (x.c ? ' (class done' + (x.w ? ', worksheets done)' : ')') : ' (worksheets done)')); }); }); }
+      if (l4.length) sec.push({ h: 'Progress notes', l: l4 });
+    } else if (o.prog) { var l3 = []; subjectsOf(st).forEach(function (sj) { var pg = P.prog[sj]; if (pg && pg.blocks.length) { var c = progCount(pg); l3.push(sj + ': ' + (c[1] ? Math.round(c[0] / c[1] * 100) : 0) + '% of class and worksheet ticks done'); pg.blocks.forEach(function (b) { var n = b.s.reduce(function (a, s) { return a + (s.c ? 1 : 0) + (s.w ? 1 : 0); }, 0); if (n) l3.push('  ' + b.t + ': ' + n + '/' + b.s.length * 2); }); } }); if (l3.length) sec.push({ h: 'Syllabus progress', l: l3 }); }
     if (o.ex) { var up = upcomingExams(sid); if (up.length) sec.push({ h: 'Upcoming exams', l: up.map(function (e) { return ddmy(e.date) + (e.time ? ' ' + e.time : '') + ' ' + [e.board, e.level, e.subject].filter(Boolean).join(' ') + (e.paper ? ' (' + e.paper + ')' : '') + ' · ' + diffDays(today, e.date) + ' days'; }) }); }
-    if (o.att) { var ls = lessonsOf(sid).filter(function (x) { return x.date <= today && x.status === 'Present'; }), hrs = ls.reduce(function (a, x) { return a + (+x.hours || 0); }, 0); sec.push({ h: 'Attendance', l: [ls.length + ' classes attended, ' + (Math.round(hrs * 100) / 100) + ' hours'] }); }
-    if (o.bill) { var by = {}; lessonsOf(sid).filter(billable).forEach(function (x) { var m = String(x.date).slice(0, 7); by[m] = (by[m] || 0) + (+x.hours || 0) * (rateFor(baseId(sid), x.date) || 0); }); sec.push({ h: 'Billing', l: Object.keys(by).sort().reverse().slice(0, 6).map(function (m) { return monthLabel(m) + ': ' + rm(by[m]) + (isPaid(baseId(sid), m) ? ' (paid)' : ' (unpaid)'); }) }); }
+    if (o.att) { var ls = lessonsOf(sid).filter(function (x) { return x.date <= today && x.status === 'Present'; }), hrs = ls.reduce(function (a, x) { return a + (+x.hours || 0); }, 0); if (ls.length) sec.push({ h: 'Attendance', l: [ls.length + ' classes attended, ' + (Math.round(hrs * 100) / 100) + ' hours'] }); }
+    if (o.bill && gP) {
+      var gm = {}; (S.lessons || []).forEach(function (x) { if (x.studentId === baseId(sid)) gm[String(x.date).slice(0, 7)] = 1; });
+      var lb = Object.keys(gm).sort().reverse().slice(0, 6).map(function (mo) { var its = groupItems(mo).filter(function (x) { return String(x.st.id).split('|')[0] === '_g:' + ui.pf.gk; }); if (!its.length) return ''; var mine = its.filter(function (x) { return String(x.st.id).split('|')[1] === baseId(sid); })[0] || its[0]; return monthLabel(mo) + ': ' + rm(mine.amount) + (mine.paid ? ' (paid)' : ' (unpaid)'); }).filter(Boolean);
+      if (lb.length) sec.push({ h: 'Billing', l: lb });
+    } else if (o.bill) { var by = {}; lessonsOf(sid).filter(billable).forEach(function (x) { var m = String(x.date).slice(0, 7); by[m] = (by[m] || 0) + (+x.hours || 0) * (rateFor(baseId(sid), x.date) || 0); }); var lb2 = Object.keys(by).sort().reverse().slice(0, 6).map(function (m) { return monthLabel(m) + ': ' + rm(by[m]) + (isPaid(baseId(sid), m) ? ' (paid)' : ' (unpaid)'); }); if (lb2.length) sec.push({ h: 'Billing', l: lb2 }); }
     return { name: st.name, sec: sec };
   }
   function repText(d) { return ['*Progress report: ' + d.name + '*', ddmy(todayISO())].concat(d.sec.reduce(function (a, s) { return a.concat([''], ['*' + s.h + '*'], s.l); }, [])).join('\n'); }
   P_.repCopy = function () {
-    var tx = repText(reportData(ui.pf.sid, picks()));
+    var tx = repText(reportData(rid(), picks()));
     function done() { toast('Report copied. Paste it into your message.'); }
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(tx).then(done, function () { fb(); }); else fb();
     function fb() { var a = document.createElement('textarea'); a.value = tx; document.body.appendChild(a); a.select(); try { document.execCommand('copy'); done(); } catch (e) { toast('Could not copy.', true); } a.remove(); }
   };
-  P_.repWa = function () { window.open('https://wa.me/?text=' + encodeURIComponent(repText(reportData(ui.pf.sid, picks()))), '_blank'); };
+  P_.repWa = function () { window.open('https://wa.me/?text=' + encodeURIComponent(repText(reportData(rid(), picks()))), '_blank'); };
   P_.repPdf = async function () {
     try {
-      var d = reportData(ui.pf.sid, picks()), R = new L.Report({ title: 'Progress report', subtitle: d.name, right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk' });
-      d.sec.forEach(function (s) { R.space(6); R.heading(s.h, { size: 12 }); s.l.forEach(function (x) { R.para(x, { size: 10 }); }); });
+      var d = reportData(rid(), picks()), R = new L.Report({ title: 'Progress report', subtitle: d.name, right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk' });
+      d.sec.forEach(function (s, i) { if (i) R.newPage(false); else R.space(6); R.heading(s.h, { size: 12 }); s.l.forEach(function (x) { R.para(x, { size: 10 }); }); });
       await L.saveBlob(L.safeName('Progress report ' + d.name + ' ' + todayISO()) + '.pdf', R.finish().blob()); toast('Report ready');
     } catch (x) { toast(x.message || String(x), true); }
   };

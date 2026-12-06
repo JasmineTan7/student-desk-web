@@ -16,6 +16,7 @@
   function diffDays(a, b) { return Math.round((dOf(b) - dOf(a)) / 86400000); }
   function ddmy(iso) { return iso.slice(8) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4); }
   function stuOf(id) { return (S.students || []).filter(function (x) { return x.id === id; })[0]; }
+  function takers(e) { var l = window.examTakers ? examTakers(e) : [e.studentId]; return l.map(stuName).filter(Boolean).join(', '); }
   function stuName(id) { if (!id) return ''; var s = stuOf(id); return s ? s.name : '(deleted student)'; }
   function examName(e) { return [e.board, e.level, e.subject].filter(Boolean).join(' '); }
   function session(t) { if (!t) return ''; var h = +String(t).slice(0, 2); return h < 12 ? 'AM' : h < 18 ? 'PM' : 'EV'; }
@@ -33,8 +34,8 @@
     var f = ui.ex, q = (f.q || '').trim().toLowerCase();
     return examsAll().filter(function (e) {
       if (f.lvl && e.level !== f.lvl) return false;
-      if (f.sid && e.studentId !== f.sid) return false;
-      if (q && (e.subject + ' ' + e.paper + ' ' + stuName(e.studentId) + ' ' + e.level + ' ' + (e.board || '') + ' ' + (e.venue || '') + ' ' + (e.note || '')).toLowerCase().indexOf(q) < 0) return false;
+      if (f.sid && (window.examTakers ? examTakers(e) : [e.studentId]).indexOf(f.sid) < 0) return false;
+      if (q && (e.subject + ' ' + e.paper + ' ' + takers(e) + ' ' + e.level + ' ' + (e.board || '') + ' ' + (e.venue || '') + ' ' + (e.note || '')).toLowerCase().indexOf(q) < 0) return false;
       return true;
     });
   }
@@ -73,7 +74,7 @@
     var t = e.time ? e.time + (e.hours ? '–' + endHM(e.time, e.hours) : '') : 'time not set';
     return '<div class="trow" style="cursor:pointer;' + (past ? 'opacity:.6' : '') + '" onclick="examForm(\'' + e.id + '\')">'
       + '<div style="min-width:78px"><b>' + WD[dOf(e.date).getDay()] + ' ' + e.date.slice(8) + '/' + e.date.slice(5, 7) + '</b><div class="sub">' + t + '</div></div>'
-      + '<div style="flex:1;min-width:0"><div style="font-weight:600;word-break:break-word">' + esc(e.subject) + (e.paper ? ' · ' + esc(e.paper) : '') + '</div><div class="sub">' + esc(joinDot([e.board, stuName(e.studentId), e.venue, e.note])) + '</div></div>'
+      + '<div style="flex:1;min-width:0"><div style="font-weight:600;word-break:break-word">' + esc(e.subject) + (e.paper ? ' · ' + esc(e.paper) : '') + '</div><div class="sub">' + esc(joinDot([e.board, takers(e), e.venue, e.note])) + '</div></div>'
       + '<div style="text-align:right"><span class="badge" style="background:' + lvlColor(e.level) + ';color:#fff">' + esc(e.level) + '</span><div class="sub">' + whenLabel(e) + '</div></div></div>';
   }
   function listView() {
@@ -127,7 +128,7 @@
     if (!l.length) return '<div class="card" style="margin-top:10px"><div class="sub">No upcoming exams' + (ui.ex.lvl || ui.ex.sid || ui.ex.q ? ' for these filters' : '') + '.</div></div>';
     var n = l[0];
     return '<div class="card" style="margin-top:10px;text-align:center;padding:22px 14px"><div class="sub">Next exam</div><div style="font-size:20px;font-weight:700;margin:4px 0">' + esc(n.subject) + (n.paper ? ' · ' + esc(n.paper) : '') + '</div>'
-      + '<div class="sub" style="margin-bottom:14px">' + esc(joinDot([n.board, stuName(n.studentId), n.level, ddmy(n.date) + (n.time ? ' ' + n.time : '')])) + '</div><div id="exCd" data-at="' + startMs(n) + '">' + cdBox(parts(startMs(n) - Date.now()), true) + '</div></div>'
+      + '<div class="sub" style="margin-bottom:14px">' + esc(joinDot([n.board, takers(n), n.level, ddmy(n.date) + (n.time ? ' ' + n.time : '')])) + '</div><div id="exCd" data-at="' + startMs(n) + '">' + cdBox(parts(startMs(n) - Date.now()), true) + '</div></div>'
       + (l.length > 1 ? '<div class="card" style="margin-top:10px;padding-top:4px">' + l.slice(1).map(function (e) { return row(e); }).join('') + '</div>' : '');
   }
   function tick() {
@@ -249,7 +250,7 @@
   };
   window.wgReset = function (k) { var all = {}; try { all = JSON.parse(localStorage.getItem('sd_wgs') || '{}') || {}; } catch (e) {} delete all[k]; try { localStorage.setItem('sd_wgs', JSON.stringify(all)); } catch (e) {} closeDrawer(); wgPush(); if (ui.page === 'dashboard') render(); };
   function compactRow(e) {
-    return '<div style="display:flex;gap:8px;padding:4px 0;cursor:pointer" onclick="go(\'exams\')"><b style="min-width:66px">' + WD[dOf(e.date).getDay()] + ' ' + e.date.slice(8) + '/' + e.date.slice(5, 7) + '</b><span style="flex:1;min-width:0;word-break:break-word">' + esc(e.subject) + (e.paper ? ' · ' + esc(e.paper) : '') + '<span class="sub"> · ' + esc(stuName(e.studentId)) + ' · ' + esc(e.level) + '</span></span><span class="sub">' + whenLabel(e) + '</span></div>';
+    return '<div style="display:flex;gap:8px;padding:4px 0;cursor:pointer" onclick="go(\'exams\')"><b style="min-width:66px">' + WD[dOf(e.date).getDay()] + ' ' + e.date.slice(8) + '/' + e.date.slice(5, 7) + '</b><span style="flex:1;min-width:0;word-break:break-word">' + esc(e.subject) + (e.paper ? ' · ' + esc(e.paper) : '') + '<span class="sub"> · ' + esc(takers(e)) + ' · ' + esc(e.level) + '</span></span><span class="sub">' + whenLabel(e) + '</span></div>';
   }
   function dayItems(iso) {
     try {
@@ -261,16 +262,28 @@
   /* a planner line follows the timetable template:  {Starting time to Ending time} {Subject} {Student name} (Syllabus) */
   function lineInfo(p) {
     var st = stuOf(p.sid || p.studentId), o = { t: p.time || '', e: p.endTime || '', n: (p.title || '').slice(0, 80) };
-    if (st) { o.c = 1; o.w = st.name; o.s = st.subject || ''; o.y = st.syllabus || ''; }
+    if (st) { o.c = 1; o.w = st.name; o.s = st.subject || ''; o.y = st.syllabus || ''; if (p.kind === 'extra') o.k = /replacement/i.test(p.title || '') ? 'R' : 'E'; }
     return o;
+  }
+  /* a group class is one line with the class name, not one line for each student */
+  function dayInfos(iso) {
+    var out = [], seen = {};
+    dayItems(iso).forEach(function (p) {
+      var st = p.kind === 'class' ? stuOf(p.sid || p.studentId) : null, g = '';
+      if (st && window.slotParts && window.groupsOf && groupsOf(st).length) { var pt = slotParts(st, { date: iso }); if (pt.length === 1 && /^g:/.test(pt[0].v)) g = pt[0].v.slice(2); }
+      if (!g) { out.push(lineInfo(p)); return; }
+      var k = g.toLowerCase() + '|' + p.time; if (seen[k]) return; seen[k] = 1;
+      out.push({ t: p.time || '', e: p.endTime || '', n: g, c: 2, g: g, y: st.syllabus || '' });
+    });
+    return out;
   }
   function lineText(o, c) {
     var time = o.t ? (o.e && c.end ? o.t + ' to ' + o.e : o.t) : '';
-    var txt = o.c ? [c.sub ? o.s : '', o.w, c.syl && o.y ? '(' + o.y + ')' : ''].filter(Boolean).join(' ') : o.n;
+    var txt = o.c === 2 ? [o.g, c.syl ? o.y : ''].filter(Boolean).join(' ') : o.c ? [o.k ? '(' + o.k + ')' : '', c.sub ? o.s : '', o.w, c.syl && o.y ? '(' + o.y + ')' : ''].filter(Boolean).join(' ') : o.n;
     return (time ? time + '  ' : '') + txt;
   }
   function dayHead(iso) { return WDF[dOf(iso).getDay()] + ' ' + (+iso.slice(8)) + '/' + (+iso.slice(5, 7)); }
-  function evLine(p, c) { return '<div style="padding:2px 0;word-break:break-word">' + esc(lineText(lineInfo(p), c)) + '</div>'; }
+  function evLine(o, c) { return '<div style="padding:2px 0;word-break:break-word">' + esc(lineText(o, c)) + '</div>'; }
   function wgBody(k) {
     var l = upcoming(examsAll());
     if (k === 'exlist') {   // {Date} {AM/PM/EV} {Exam board} {Level} {Subject}, with an empty line after each date
@@ -292,10 +305,10 @@
           : '<text x="60" y="68" text-anchor="middle" font-size="' + (String(dl).length >= 3 ? 34 : 44) + '" fill="#111">' + dl + '</text><text x="60" y="88" text-anchor="middle" font-size="12" fill="#111">' + (dl === 1 ? 'Day' : 'Days') + '</text>')
         + '</svg><div style="font-weight:600;margin-top:2px;word-break:break-word">' + esc(examName(n)) + '</div></div>';
     }
-    if (k === 'pday') { var t = todayISO(), it = dayItems(t), c0 = wgCfg(k); return '<div style="font-weight:700;margin-bottom:2px">' + dayHead(t) + '</div>' + (it.length ? it.map(function (p) { return evLine(p, c0); }).join('') : '<div class="sub">Nothing planned today.</div>'); }
+    if (k === 'pday') { var t = todayISO(), it = dayInfos(t), c0 = wgCfg(k); return '<div style="font-weight:700;margin-bottom:2px">' + dayHead(t) + '</div>' + (it.length ? it.map(function (p) { return evLine(p, c0); }).join('') : '<div class="sub">Nothing planned today.</div>'); }
     if (k === 'pweek') {
       var t0 = todayISO(), dow = (dOf(t0).getDay() + 6) % 7, ws = addDays(t0, -dow + 7 * (window._wgWk ? 1 : 0)), out = '<div class="sub" style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><b style="color:var(--teal)">' + (window._wgWk ? 'Next week' : 'This week') + '</b><button class="btn sm" style="padding:0 8px;font-size:16px;line-height:1.2" aria-label="' + (window._wgWk ? 'Back to this week' : 'Next week') + '" onclick="wgWeek()">' + (window._wgWk ? '‹' : '›') + '</button></div>';
-      var c1 = wgCfg(k); for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayItems(iso); out += '<div><b' + (iso === t0 ? ' style="color:#F26B2B"' : '') + '>' + dayHead(iso) + '</b>' + (it2.length ? it2.map(function (p) { return evLine(p, c1); }).join('') : '<div class="sub">Free</div>') + '</div><div style="height:1em"></div>'; }
+      var c1 = wgCfg(k); for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayInfos(iso); out += '<div><b' + (iso === t0 ? ' style="color:#F26B2B"' : '') + '>' + dayHead(iso) + '</b>' + (it2.length ? it2.map(function (p) { return evLine(p, c1); }).join('') : '<div class="sub">Free</div>') + '</div><div style="height:1em"></div>'; }
       return out;
     }
     return '';
@@ -341,8 +354,8 @@
   function doPush() {
     try {
       var t0 = todayISO(), days = {}, i;
-      for (i = 0; i < 35; i++) { var iso = addDays(t0, i - ((dOf(t0).getDay() + 6) % 7)); days[iso] = dayItems(iso).map(lineInfo); }
-      var ex = examsAll().map(function (e) { return { d: e.date, t: e.time || '', s: e.subject, b: e.board || '', p: e.paper || '', w: stuName(e.studentId), l: e.level, h: +e.hours || 0 }; });
+      for (i = 0; i < 35; i++) { var iso = addDays(t0, i - ((dOf(t0).getDay() + 6) % 7)); days[iso] = dayInfos(iso); }
+      var ex = examsAll().map(function (e) { return { i: e.id, d: e.date, t: e.time || '', s: e.subject, b: e.board || '', p: e.paper || '', w: takers(e), l: e.level, h: +e.hours || 0 }; });
       var js = JSON.stringify({ at: t0, ex: ex, days: days });
       if (js === lastW) return; lastW = js; AndroidAlarm.setWidgetData(js);
     } catch (e) {}
