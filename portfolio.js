@@ -319,6 +319,12 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   st.textContent = '.pfhero{display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 6px rgba(15,76,92,.06)}'
   + '.pfav{width:64px;height:64px;border-radius:50%;background:var(--sun,#F7E9A0);color:var(--teal);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;flex:none}'
   + '.pfname{font-size:24px;font-weight:700;color:var(--teal)}.pfsyl{display:inline-block;background:#E9E6FB;color:#4F46C8;border-radius:8px;padding:1px 10px;font-size:12px;font-weight:600}'
+  + '.pffold{margin:18px 0}.pftabs{display:flex;gap:3px;padding:0 22px;flex-wrap:wrap;align-items:flex-end;position:relative;z-index:1;margin-bottom:-3px}'
+  + '.pftab{border:3px solid #7A2F6B;border-bottom:0;border-radius:16px 16px 0 0;padding:7px 18px 6px;background:var(--c);color:#fff;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit}'
+  + '.pftab.on{background:var(--panel);color:var(--tx);padding-top:10px;border-bottom:3px solid var(--panel)}'
+  + '.pfframe{background:#A64A94;border:3px solid #7A2F6B;border-radius:22px;padding:14px}'
+  + '.pfsheet{background:var(--bg);border:2px solid #7A2F6B;border-radius:6px;padding:14px;background-image:repeating-linear-gradient(transparent 0 27px,rgba(122,47,107,.10) 27px 28px)}'
+  + '.pfgname{font-size:22px;font-weight:700;color:var(--teal)}'
   + '.pfid{flex:1 1 200px}.pfinfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;margin:10px 0;font-size:13.5px}'
   + '.pfkpi{display:flex;gap:8px;flex-wrap:wrap;width:100%}.pft{flex:1 1 90px;background:var(--panel2);border-radius:12px;padding:8px 12px;min-width:90px}.pft span{display:block;font-size:11.5px;color:var(--mut)}.pft b{font-size:20px;color:var(--teal)}.pft small{font-size:12px;font-weight:400;color:var(--mut)}'
   + '.pftiles{display:flex;gap:8px;flex-wrap:wrap}'
@@ -339,6 +345,66 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   + '.pfbars{display:flex;gap:5px;align-items:flex-end;height:64px;flex:1 1 160px;min-width:140px}.pfbar{flex:0 1 34px;display:flex;flex-direction:column;justify-content:flex-end;height:100%;align-items:center;font-size:9px;color:var(--mut)}.pfbar i{display:block;width:100%;max-width:26px;background:#2E9D5B;border-radius:3px 3px 0 0}'
   + '#pfroot .btn.pri{background:var(--teal);border-color:var(--teal)}';
   document.head.appendChild(st);
+  /* ---- group classes: one overview and a folder with a tab for each student ---- */
+  function gkey(st) { return String(st && st.grp || '').trim().toLowerCase(); }
+  function byName(a, b) { return String(a.name).toLowerCase() < String(b.name).toLowerCase() ? -1 : String(a.name).toLowerCase() > String(b.name).toLowerCase() ? 1 : 0; }
+  function entriesOf(list) {   // single students and groups, in alphabetical order
+    var out = [], gs = {};
+    list.forEach(function (x) { var k = gkey(x); if (!k) { out.push({ v: x.id, label: x.name }); return; } if (!gs[k]) { gs[k] = { v: 'grp:' + k, label: 'Group: ' + String(x.grp).trim(), m: [] }; out.push(gs[k]); } gs[k].m.push(x); });
+    return out.sort(function (a, b) { return a.label.toLowerCase() < b.label.toLowerCase() ? -1 : 1; });
+  }
+  function entrySel(list, sid) {
+    var st = stuOf(sid), cur = st && gkey(st) ? 'grp:' + gkey(st) : sid;
+    return '<select class="pfnamesel" onchange="pf.pickEntry(this.value)" aria-label="Student or group">' + entriesOf(list).map(function (e) { return '<option value="' + eh(e.v) + '"' + (e.v === cur ? ' selected' : '') + '>' + eh(e.label) + '</option>'; }).join('') + '</select>';
+  }
+  var FCOL = ['#C7679A', '#E39B93', '#5FAFBB', '#8E7CC3', '#E2B04A', '#6FAE74'];
+  function gcard(title, icon, inner) {
+    var k = 'G:' + title, col = ui.pf.col && ui.pf.col[k];
+    return '<div class="pfw"><details class="pfsec"' + (col ? '' : ' open') + ' ontoggle="ui.pf.col=ui.pf.col||{};ui.pf.col[\'' + k + '\']=!this.open"><summary><span class="pfpill"><span aria-hidden="true">' + icon + '</span> ' + title + '</span><span class="pfchev">⌄</span></summary><div class="pfbody">' + inner + '</div></details></div>';
+  }
+  function gLink(m) { return '<a href="#" onclick="pf.gTab(\'' + m.id + '\');return false">' + eh(m.name) + '</a>'; }
+  function groupChart(ms) {
+    var W = 640, H = 250, L0 = 32, R0 = 12, T0 = 12, B0 = 34, w = W - L0 - R0, h = H - T0 - B0, all = [], ser = [];
+    ms.forEach(function (m, i) {
+      var pts = get(m.id).tests.map(function (x) { return { d: x.date, v: testPct(x), n: x.name }; }).filter(function (q) { return q.v != null && q.d; }).sort(function (a, b) { return a.d < b.d ? -1 : 1; });
+      pts.forEach(function (q) { q.t = new Date(q.d + 'T12:00:00').getTime(); all.push(q.t); });
+      ser.push({ m: m, c: FCOL[i % FCOL.length], pts: pts });
+    });
+    if (!all.length) return '<div class="sub">No test results yet for anyone in this group.</div>';
+    var t0 = Math.min.apply(null, all), t1 = Math.max.apply(null, all);
+    function X(t) { return L0 + (t1 === t0 ? w / 2 : (t - t0) / (t1 - t0) * w); } function Y(v) { return T0 + (100 - v) / 100 * h; }
+    var sv = '<svg viewBox="0 0 ' + W + ' ' + H + '" style="width:100%;max-width:760px;height:auto" role="img" aria-label="Test results of each student over time">';
+    [0, 25, 50, 75, 100].forEach(function (g) { sv += '<line x1="' + L0 + '" x2="' + (W - R0) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="currentColor" stroke-opacity=".12"/><text x="' + (L0 - 4) + '" y="' + (Y(g) + 3) + '" font-size="9" text-anchor="end" fill="currentColor" fill-opacity=".6">' + g + '</text>'; });
+    var ticks = t1 === t0 ? [t0] : [0, 1, 2, 3, 4].map(function (i) { return t0 + (t1 - t0) * i / 4; });
+    ticks.forEach(function (t) { var d = new Date(t), lb = ('0' + d.getDate()).slice(-2) + '/' + ('0' + (d.getMonth() + 1)).slice(-2) + '/' + String(d.getFullYear()).slice(2); sv += '<text x="' + X(t) + '" y="' + (H - 14) + '" font-size="9" text-anchor="middle" fill="currentColor" fill-opacity=".7">' + lb + '</text>'; });
+    ser.forEach(function (q) {
+      if (q.pts.length > 1) sv += '<polyline fill="none" stroke="' + q.c + '" stroke-width="2.2" points="' + q.pts.map(function (p) { return X(p.t) + ',' + Y(p.v); }).join(' ') + '"/>';
+      q.pts.forEach(function (p) { sv += '<circle cx="' + X(p.t) + '" cy="' + Y(p.v) + '" r="4" fill="' + q.c + '"><title>' + eh(q.m.name + ' · ' + p.n + ' · ' + p.v + '%') + '</title></circle>'; });
+    });
+    sv += '</svg>';
+    return sv + '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">' + ser.map(function (q) { return '<span class="sub" style="display:inline-flex;align-items:center;gap:5px"><i style="width:12px;height:12px;border-radius:50%;background:' + q.c + ';display:inline-block"></i>' + eh(q.m.name) + (q.pts.length ? '' : ' (no tests)') + '</span>'; }).join('') + '</div>';
+  }
+  function groupOverview(ms) {
+    var t = todayISO(), ex = {}, exH, prH, atH, dcH;
+    ms.forEach(function (m) { upcomingExams(m.id).forEach(function (e) { (ex[e.id] = ex[e.id] || { e: e, n: [] }).n.push(m); }); });
+    var exs = Object.keys(ex).map(function (k) { return ex[k]; }).sort(function (a, b) { return a.e.date < b.e.date ? -1 : 1; });
+    exH = exs.length ? '<div class="tw"><table><thead><tr><th>Date</th><th>Exam</th><th>Students</th><th class="num">Countdown</th></tr></thead><tbody>' + exs.map(function (q) { var d = diffDays(t, q.e.date); return '<tr><td class="mono">' + ddmy(q.e.date) + (q.e.time ? ' ' + eh(q.e.time) : '') + '</td><td>' + eh([q.e.board, q.e.level, q.e.subject].filter(Boolean).join(' ')) + (q.e.paper ? ' <span class="sub">' + eh(q.e.paper) + '</span>' : '') + '</td><td>' + q.n.map(function (m) { return eh(m.name); }).join(', ') + '</td><td class="num">' + (d === 0 ? 'Today' : d + ' day' + (d === 1 ? '' : 's')) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '<div class="sub">No upcoming exams for this group.</div>';
+    var pr = [];
+    ms.forEach(function (m) { var P = get(m.id); subjectsOf(m).forEach(function (sj) { var pg = P.prog && P.prog[sj]; if (!pg || !pg.blocks.length) return; var c = progCount(pg), pc = c[1] ? Math.round(c[0] / c[1] * 100) : 0; pr.push('<tr><td>' + gLink(m) + '</td><td>' + eh(sj) + '</td><td class="num">' + c[0] + ' of ' + c[1] + ' ticks</td><td style="min-width:120px"><div style="height:8px;border-radius:6px;background:rgba(0,0,0,.08);overflow:hidden"><div style="height:8px;width:' + pc + '%;background:#2E9D5B"></div></div></td><td class="num">' + pc + '%</td></tr>'); }); });
+    prH = pr.length ? '<div class="tw"><table><thead><tr><th>Student</th><th>Subject</th><th class="num">Done</th><th></th><th class="num">%</th></tr></thead><tbody>' + pr.join('') + '</tbody></table></div>' : '<div class="sub">No progress notes yet. Open a student tab to add topics.</div>';
+    atH = '<div class="tw"><table><thead><tr><th>Student</th><th class="num">Classes attended</th><th class="num">Hours</th><th class="num">Cancelled</th></tr></thead><tbody>' + ms.map(function (m) {
+      var ls = lessonsOf(m.id).filter(function (l) { return l.date <= t; }), pres = ls.filter(function (l) { return l.status === 'Present'; }), hrs = pres.reduce(function (a, l) { return a + (+l.hours || 0); }, 0), canc = ls.filter(function (l) { return l.status === 'Cancelled' && l.note !== 'Replaced'; }).length;
+      return '<tr><td>' + gLink(m) + '</td><td class="num">' + pres.length + '</td><td class="num mono">' + (Math.round(hrs * 100) / 100) + '</td><td class="num">' + canc + '</td></tr>'; }).join('') + '</tbody></table></div>';
+    var dc = []; ms.forEach(function (m) { get(m.id).docs.forEach(function (d) { dc.push('<div style="display:flex;gap:10px;padding:4px 0;border-top:1px solid var(--bd)"><span class="sub" style="min-width:110px">' + eh(m.name) + '</span><a href="' + eh(d.url) + '" target="_blank" rel="noopener" style="word-break:break-all">' + eh(d.name || d.url) + '</a></div>'); }); });
+    dcH = dc.length ? dc.join('') : '<div class="sub">No documents yet. Add links inside a student tab.</div>';
+    return gcard('Exam', '📝', exH) + gcard('Progress Notes', '✅', prH) + gcard('Attendance Summary', '📅', atH) + gcard('Documents', '📁', dcH) + gcard('Grade progress of each student', '📈', groupChart(ms));
+  }
+  function groupPage(sid, list) {
+    var st = stuOf(sid), k = gkey(st), ms = list.filter(function (x) { return gkey(x) === k; }).sort(byName);
+    var head = '<div class="pfhero" style="gap:10px"><div class="pfid">' + entrySel(list, sid) + '<div><span class="pfsyl">Group class</span> <span class="sub">' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</span></div></div></div>';
+    var tabs = ms.map(function (m, i) { return '<button class="pftab' + (m.id === sid ? ' on' : '') + '" style="--c:' + FCOL[i % FCOL.length] + '" onclick="pf.gTab(\'' + m.id + '\')">' + eh(m.name) + '</button>'; }).join('');
+    return head + groupOverview(ms) + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + body(sid, list) + '</div></div></div>';
+  }
   /* ---- the page ---- */
   function hero(sid, P, st, list) {
     var t = todayISO(), p = P.profile, g = P.goals || {};
@@ -350,7 +416,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     function kv2(k, v) { return v ? '<div><span class="sub">' + k + '</span><div>' + eh(v) + '</div></div>' : ''; }
     var tierCell = '<div><span class="sub">Tier</span><div>' + (P.tier ? (P.tier === 'C' ? 'Core' : 'Extended') : '<div style="display:flex;gap:14px;flex-wrap:wrap"><label class="chk"><input type="checkbox" onchange="pf.setTier(\'C\')"> Core</label><label class="chk"><input type="checkbox" onchange="pf.setTier(\'E\')"> Extended</label></div>') + '</div></div>';
     var info = kv2('Exam board', st.board || '–') + tierCell + kv2('School', p.school) + kv2('Parent / guardian', parentOf(st, P)) + kv2('Contact', phoneOf(sid, P)) + kv2('Tuition started', p.start ? ddmy(p.start) : '') + kv2('Notes', p.notes) + kv2('Goals', g.notes);
-    var nameSel = '<select class="pfnamesel" onchange="ui.pf.sid=this.value;ui.pf.y=\'\';ui.pf.sit=\'\';ui.pf.sub=0;render()" aria-label="Student">' + list.map(function (x) { return '<option value="' + x.id + '"' + (x.id === sid ? ' selected' : '') + '>' + eh(x.name) + '</option>'; }).join('') + '</select>';
+    var grpKey = gkey(st), nameSel = grpKey ? '<div class="pfgname">' + eh(st.name) + '</div>' : entrySel(list, sid);
     var inner = '<div class="pftop"><div class="pfid">' + nameSel + '<div>' + (st.syllabus || st.board ? '<span class="pfsyl">' + eh([st.board, sylTxt(st)].filter(Boolean).join(' ')) + '</span> ' : '') + '<span class="sub">' + eh([st.subject, st.level || p.form].filter(Boolean).join(' · ')) + '</span></div></div><div class="pfbtns">' + btn('Download', 'pf.pdf()', 'pri') + btn('Student Report', 'pf.report()', 'pri') + btn('Resources', 'rs.openFor(\'' + eh(st.board || '').replace(/\'/g, '') + '\',\'' + eh(st.syllabus || '').replace(/\'/g, '') + '\')') + '</div></div>'
       + (sched ? '<div class="pfsched"><span class="sub">Weekly class</span> <b>' + eh(sched) + '</b></div>' : '')
       + (info ? '<div class="pfinfo">' + info + '</div>' : '<div class="sub" style="margin:6px 0">Press Edit to add the school, parent, contact number and notes.</div>')
@@ -376,14 +442,22 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     if (ui.stTab !== 'pf') return tabs() + prevStudents();
     var list = activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; });
     if (!ui.pf.sid || !stuOf(ui.pf.sid)) ui.pf.sid = list.length ? list[0].id : '';
-    return tabs() + (ui.pf.sid ? '<div id="pfroot">' + body(ui.pf.sid, list) + '</div>' : '<div class="card empty">Add a student first.</div>');
+    if (!ui.pf.sid) return tabs() + '<div class="card empty">Add a student first.</div>';
+    return tabs() + '<div id="pfroot">' + (gkey(stuOf(ui.pf.sid)) ? groupPage(ui.pf.sid, list) : body(ui.pf.sid, list)) + '</div>';
   };
 
   /* ---- actions ---- */
+  var P_ = window.pf = {};
+  function listNow() { return activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; }); }
+  function resetNav() { ui.pf.y = ''; ui.pf.sit = ''; ui.pf.sub = 0; }
+  P_.pickEntry = function (v) {
+    if (String(v).indexOf('grp:') === 0) { var ms = listNow().filter(function (x) { return 'grp:' + gkey(x) === v; }).sort(byName); if (ms.length) ui.pf.sid = ms[0].id; } else ui.pf.sid = v;
+    resetNav(); render();
+  };
+  P_.gTab = function (id) { ui.pf.sid = id; resetNav(); render(); };
   function field(id, label, val, type, extra) { return '<div><label>' + label + '</label><input id="' + id + '" type="' + (type || 'text') + '" value="' + eh(val) + '" ' + (extra || '') + '></div>'; }
   function V(id) { return ($(id).value || '').trim(); }
   function mut(fn) { var sid = ui.pf.sid, P = get(sid); fn(P); save(sid, P); }
-  var P_ = window.pf = {};
   P_.attMonth = _attMonth; P_.billMonth = _billMonth;
   P_.editProfile = function () {
     var p = get(ui.pf.sid).profile;
