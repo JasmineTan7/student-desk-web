@@ -290,8 +290,8 @@
   var DEF_ORDER = ['attendance', 'progress', 'exams', 'grades', 'tracker', 'billing', 'docs'];   // the order when everything is filled in
   var EYE = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 8.5 4.2 9.5 6-.4.8-1.3 2.100-2.600 3.300M6.500 7.500C4.500 8.900 3.200 10.800 2.500 12c1 1.800 4.500 6 9.500 6 1.600 0 3-.4 4.200-1M9.900 9.900a3 3 0 0 0 4.200 4.200"/></svg>';
   var FLT = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></svg>';
-  function card(title, body, act, noNum) {
-    var col = ui.pf.col && ui.pf.col[title], k = String(title).replace(/'/g, ''), key = TKEY[title] || '', side = key && key !== 'info';
+  function card(title, body, act, noNum, keyOv) {
+    var col = ui.pf.col && ui.pf.col[title], k = String(title).replace(/'/g, ''), key = keyOv || TKEY[title] || '', side = key && key !== 'info';
     return '<div class="pfw" data-k="' + key + '"><details class="pfsec"' + (col ? '' : ' open') + ' ontoggle="ui.pf.col=ui.pf.col||{};ui.pf.col[\'' + k + '\']=!this.open"><summary><span class="pfpill">' + (noNum ? '' : '<i>@@N@@</i>') + '<span aria-hidden="true">' + (ICON[title] || '') + '</span> ' + title + '</span><span class="pfact" onclick="event.stopPropagation()">' + (act || '') + (side ? '<button class="btn pfhide" title="Hide this section" aria-label="Hide this section" onclick="pf.hide(\'' + key + '\')">' + EYE + '</button>' : '') + '</span><span class="pfchev">⌄</span></summary><div class="pfbody">' + body + '</div></details>'
       + (side ? '<div class="pfzr"><button class="pfmv" title="Move this section" aria-label="Move this section" onpointerdown="pf.dragSec(event,\'' + key + '\')">✥</button></div>' : '<div class="pfzl"><button class="pfmv" title="Hidden sections" aria-label="Hidden sections" onclick="pf.hidden()">' + FLT + '</button></div>') + '</div>';
   }
@@ -542,6 +542,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     return sv + '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">' + ser.map(function (q) { return '<span class="sub" style="display:inline-flex;align-items:center;gap:5px"><i style="width:12px;height:12px;border-radius:50%;background:' + q.c + ';display:inline-block"></i>' + eh(q.m.name) + (q.pts.length ? '' : ' (no tests)') + '</span>'; }).join('') + '</div>';
   }
   var GSEC = [{ k: 'g_exams', t: 'Exam', i: '📝' }, { k: 'g_progress', t: 'Progress Notes', i: '✅' }, { k: 'g_att', t: 'Attendance Summary', i: '📅' }, { k: 'g_docs', t: 'Documents', i: '📁' }, { k: 'g_grades', t: 'Grade progress', i: '📈' }];
+  GSEC.forEach(function (q) { KTITLE[q.k] = q.t; });
   function groupSec(key, ms, gid) {
     var t = todayISO();
     if (key === 'g_exams') {
@@ -559,27 +560,28 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     }
     return groupChart(ms);
   }
-  function groupInfo(ms, k) {
+  function groupInfoHtml(ms, k) {
     var st = stuOf('_g:' + k), m0 = ms[0], sf = {}; try { sf = JSON.parse(m0.slotFor || '{}') || {}; } catch (e) { }
     var tm = typeof schedAt === 'function' ? schedAt(m0, todayISO()) : { t: {}, h: +m0.defaultHours || 1 };
     var days = Object.keys(sf).filter(function (d) { return String(sf[d]).toLowerCase() === 'g:' + k; });
     var wk = days.map(function (d) { return d + (tm.t[d] ? ' ' + tm.t[d] + '–' + endHM(tm.t[d], tm.h) : ''); }).join(' · ');
     function kv2(a, v) { return v ? '<div><span class="sub">' + a + '</span><div>' + v + '</div></div>' : ''; }
     var info = kv2('Exam board', eh(st.board || '')) + kv2('Level', eh(sylTxt(st) || st.level || '')) + kv2('Subject', eh(st.subject)) + kv2('Students (' + ms.length + ')', ms.map(gLink).join(', ')) + kv2('Location', eh(st.location || ''));
-    return card('Student Information', '<div class="pfsched" style="display:flex;gap:8px;align-items:center;margin-bottom:6px">' + (wk ? '<span class="sub">Weekly class</span> <b>' + eh(wk) + '</b>' : '<span class="sub">Choose this class for a day in each student\'s time slots to show its weekly time here.</span>') + '</div><div class="pfinfo">' + info + '</div>', '', true).replace('@@N@@', '01').replace(/<div class="pfzl">[\s\S]*?<\/div>/, '');
+    return (wk ? '<div class="pfsched" style="margin:8px 0"><span class="sub">Weekly class</span> <b>' + eh(wk) + '</b></div>' : '<div class="sub" style="margin:8px 0">Choose this class for a day in each student\'s time slots to show its weekly time here.</div>') + '<div class="pfinfo">' + info + '</div>';
   }
   function groupPage(sid, list) {
     var k = ui.pf.gk, ms = list.filter(function (x) { return gKeys(x).indexOf(k) >= 0; }).sort(byName), gid = '_g:' + k, GP = get(gid);
-    var secs = GSEC.filter(function (q) { return GP.layout.hidden.indexOf(q.k) < 0; }), ov = ui.pf.gov !== false && secs.length > 0;
-    var cur = secs.filter(function (q) { return q.k === ui.pf.gsec; })[0] || secs[0];
+    var ov = ui.pf.gov !== false;
     ui.pf.gd = ov ? gid : '';
-    var head = '<div class="pfhero" style="gap:10px"><div class="pfid">' + entrySel(list, sid) + '<div><span class="pfsyl">Group class</span> <span class="sub">' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</span></div></div></div>';
-    var tabs = secs.map(function (q, i) { return '<button class="pftab' + (ov && cur === q ? ' on' : '') + '" style="--c:' + FCOL[i % FCOL.length] + '" onclick="pf.gSec(\'' + q.k + '\')">' + q.t + '</button>'; }).join('')
-      + '<span style="width:16px"></span>'
-      + ms.map(function (m, i) { return '<button class="pftab' + (!ov && m.id === sid ? ' on' : '') + '" style="--c:' + FCOL[(i + 2) % FCOL.length] + '" onclick="pf.gTab(\'' + m.id + '\')">' + eh(m.name) + '</button>'; }).join('')
-      + '<button class="btn" style="margin-left:auto;margin-bottom:4px" title="Hide or show sections" onclick="pf.gSecs()">' + EYE + ' Sections</button>';
-    var inner = ov ? '<div style="padding:4px 2px"><h3 style="margin:0 0 10px;font-size:16px">' + cur.i + ' ' + cur.t + '</h3>' + groupSec(cur.k, ms, gid) + '</div>' : (ms.some(function (m) { return m.id === sid; }) ? body(sid, list) : '<div class="sub">No students in this class.</div>');
-    return head + groupInfo(ms, k) + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + inner + '</div></div></div>';
+    var head = '<div class="pfhero" style="display:block"><div class="pfid">' + entrySel(list, sid) + '<div><span class="pfsyl">Group class</span> <span class="sub">' + ms.length + ' student' + (ms.length === 1 ? '' : 's') + '</span></div></div><div style="margin-top:8px;padding-top:6px;border-top:1px solid var(--bd)">' + groupInfoHtml(ms, k) + '</div></div>';
+    var tabs = '<button class="pftab' + (ov ? ' on' : '') + '" style="--c:' + FCOL[0] + '" onclick="pf.gOverview()">Overview</button>' + ms.map(function (m, i) { return '<button class="pftab' + (!ov && m.id === sid ? ' on' : '') + '" style="--c:' + FCOL[(i + 1) % FCOL.length] + '" onclick="pf.gTab(\'' + m.id + '\')">' + eh(m.name) + '</button>'; }).join('');
+    var inner;
+    if (ov) {
+      var shown = fullOrder(GP).filter(function (q) { return GP.layout.hidden.indexOf(q) < 0; }), n = 0, nh = GP.layout.hidden.length;
+      inner = '<div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px">' + (shown.length > 1 ? btn('Arrange', 'pf.order()') : '') + (nh ? btn('Hidden sections (' + nh + ')', 'pf.hidden()') : '') + '</div>'
+        + (shown.length ? shown.map(function (key) { var q = GSEC.filter(function (x) { return x.k === key; })[0]; return card(q.t, groupSec(key, ms, gid), '', false, key).replace(/@@N@@/g, function () { return pad(++n); }); }).join('') : '<div class="sub">All sections are hidden. Press Hidden sections to show them again.</div>');
+    } else inner = ms.some(function (m) { return m.id === sid; }) ? body(sid, list) : '<div class="sub">No students in this class.</div>';
+    return head + '<div class="pffold"><div class="pftabs">' + tabs + '</div><div class="pfframe"><div class="pfsheet">' + inner + '</div></div></div>';
   }
   /* ---- the page ---- */
   function hero(sid, P, st, list) {
@@ -599,7 +601,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
       + '<div class="pfkpi">' + (P.trk.plan && P.trk.plan.mode === 'gen' ? '<div class="pft"><span>Initial grade</span><b>' + (g.initial ? eh(g.initial) : '–') + '</b></div><div class="pft"><span>Target grade - ' + eh(P.trk.plan.target) + '</span>' + P.trk.plan.rows.map(function (x) { return '<div style="font-size:14px;font-weight:700">' + eh(x.l) + ' ' + x.v + '/' + x.max + '</div>'; }).join('') + '<small>' + (P.trk.plan.pum != null ? 'PUM ' + rd(P.trk.plan.pum) + ' · ' : '') + eh(P.trk.plan.grade) + '</small></div>' : P.trk.plan ? '<div class="pft"><span>AS Level</span><b>' + rd(P.trk.plan.as.raw) + ' / ' + P.trk.plan.as.rawMax + '</b><small>PUM ' + rd(P.trk.plan.as.pum) + '</small></div><div class="pft"><span>A2 Target - ' + eh(P.trk.plan.target) + '</span>' + P.trk.plan.rows.map(function (x) { return '<div style="font-size:14px;font-weight:700">P' + x.n + ' ' + x.v + '/' + x.max + '</div>'; }).join('') + '<small>PUM ' + rd(P.trk.plan.pum) + ' · ' + eh(P.trk.plan.grade) + '</small></div>' : '<div class="pft"><span>Initial grade</span><b>' + (g.initial ? eh(g.initial) : '–') + '</b></div><div class="pft"><span>Target grade</span><b>' + (g.target ? eh(g.target) : '–') + '</b></div>') + '<div class="pft"><span>Next exam</span><b>' + (up ? diffDays(t, up.date) + ' d' : '–') + '</b>' + (up ? '<small>' + ddmy(up.date) + '</small>' : '') + '</div><div class="pft"><span>Latest test</span><b>' + (latest ? gbadge(gradeOf(latest.p, P.trk.tier)) + ' <small>' + latest.p + '%</small>' : '–') + '</b></div><div class="pft"><span>Total classes</span><b>' + total + '</b></div><div class="pft"><span>Cancelled classes</span><b>' + canc + '</b></div></div>';
     return card('Student Information', inner, btn('Edit', 'pf.editProfile()')).replace('@@N@@', '01');
   }
-  function fullOrder(P) { var o = (P.layout.order || []).filter(function (k, i, a) { return DEF_ORDER.indexOf(k) >= 0 && a.indexOf(k) === i; }); DEF_ORDER.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); }); return o; }
+  function fullOrder(P) { var base = ui.pf.gd ? GSEC.map(function (q) { return q.k; }) : DEF_ORDER, o = (P.layout.order || []).filter(function (k, i, a) { return base.indexOf(k) >= 0 && a.indexOf(k) === i; }); base.forEach(function (k) { if (o.indexOf(k) < 0) o.push(k); }); return o; }
   function ordered(sid, P, st, all) {   // filled sections first (your order), sections not filled in yet at the very bottom
     var m = { exams: secExams(sid, P), grades: secGrades(sid, P), tracker: secTracker(sid, P), progress: secProgress(sid, P, st), attendance: secAttendance(sid), billing: secBilling(sid), docs: secDocs(sid, P) };
     var secs = fullOrder(P).map(function (k) { m[k].k = k; return m[k]; });
@@ -659,13 +661,6 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   P_.gTab = function (id) { ui.pf.sid = id; ui.pf.gov = false; ui.pf.gd = ''; resetNav(); render(); };
   P_.gOverview = function () { ui.pf.gov = true; render(); };
   P_.gSec = function (k) { ui.pf.gov = true; ui.pf.gsec = k; resetNav(); render(); };
-  P_.gSecs = function () {
-    var gid = '_g:' + ui.pf.gk, hid = get(gid).layout.hidden;
-    openDrawer('Sections of this class', '<div class="hint">Untick a section to hide it from this class. The class Progress Notes are kept when hidden.</div>' + GSEC.map(function (q) { return '<label class="chk" style="display:flex;gap:10px;padding:8px 0;border-top:1px solid var(--bd)"><input type="checkbox"' + (hid.indexOf(q.k) < 0 ? ' checked' : '') + ' onchange="pf.gToggle(\'' + q.k + '\',this.checked)"> ' + q.i + ' ' + q.t + '</label>'; }).join(''), '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Done</button>');
-  };
-  P_.gToggle = function (k, on) {
-    var gid = '_g:' + ui.pf.gk, P = get(gid); P.layout.hidden = P.layout.hidden.filter(function (x) { return x !== k; }); if (!on) P.layout.hidden.push(k); save(gid, P); render();
-  };
   function field(id, label, val, type, extra) { return '<div><label>' + label + '</label><input id="' + id + '" type="' + (type || 'text') + '" value="' + eh(val) + '" ' + (extra || '') + '></div>'; }
   function V(id) { return ($(id).value || '').trim(); }
   function pid() { return ui.pf.gd || ui.pf.sid; }
@@ -947,7 +942,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   P_.hide = function (k) { mut(function (P) { if (P.layout.hidden.indexOf(k) < 0) P.layout.hidden.push(k); }); render(); };
   P_.unhide = function (k) { mut(function (P) { P.layout.hidden = P.layout.hidden.filter(function (x) { return x !== k; }); }); P_.hidden(true); render(); };
   P_.hidden = function (keep) {
-    var h = hidden(get(ui.pf.sid)), body = h.length ? h.map(function (k) { return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)"><button class="pfminus" onclick="pf.unhide(\'' + k + '\')" aria-label="Show ' + eh(KTITLE[k]) + ' again" title="Show again">−</button><span>' + eh(KTITLE[k]) + '</span></div>'; }).join('') : '<div class="sub">No hidden sections.</div>';
+    var h = hidden(get(pid())), body = h.length ? h.map(function (k) { return '<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--bd)"><button class="pfminus" onclick="pf.unhide(\'' + k + '\')" aria-label="Show ' + eh(KTITLE[k]) + ' again" title="Show again">−</button><span>' + eh(KTITLE[k]) + '</span></div>'; }).join('') : '<div class="sub">No hidden sections.</div>';
     body = '<div class="hint">Hidden sections are left out of this page but stay in the PDF. Press − to show one again.</div>' + body;
     if (keep === true && $('dbody')) $('dbody').innerHTML = body; else openDrawer('Hidden sections', body, '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Done</button>');
   };
@@ -966,15 +961,15 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     function up() { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); done(to); }
     h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
   }
-  function shownKeys() { var sid = ui.pf.sid, P = get(sid); return ordered(sid, P, stuOf(sid)).map(function (q) { return q.k; }); }
+  function shownKeys() { if (ui.pf.gd) { var G = get(ui.pf.gd); return fullOrder(G).filter(function (k) { return G.layout.hidden.indexOf(k) < 0; }); } var sid = ui.pf.sid, P = get(sid); return ordered(sid, P, stuOf(sid)).map(function (q) { return q.k; }); }
   P_.dragSec = function (ev, key) {   // web: drag the section by the circle on its right
-    var rows = Array.prototype.slice.call(document.querySelectorAll('#pfroot > .pfw[data-k]')).filter(function (r) { return r.dataset.k !== 'info'; }), keys = rows.map(function (r) { return r.dataset.k; }), i = keys.indexOf(key);
+    var rows = Array.prototype.slice.call(document.querySelectorAll('#pfroot > .pfw[data-k], #pfroot .pfsheet > .pfw[data-k]')).filter(function (r) { return r.dataset.k !== 'info'; }), keys = rows.map(function (r) { return r.dataset.k; }), i = keys.indexOf(key);
     if (i < 0) return;
     dragRows(ev, rows, i, 14, function (to) { if (to === i) { render(); return; } var k2 = keys.slice(); k2.splice(i, 1); k2.splice(to, 0, key); commitVisible(k2); render(); });
   };
   var tmp = [];
   function drawOrder() {
-    var b = '<div class="hint">Drag ✥ to move a section up or down, then press Confirm. Hidden sections are not listed.</div><div id="pfol">' + tmp.map(function (k, i) { return '<div class="pfor"><span>' + (i + 2 < 10 ? '0' : '') + (i + 2) + ' ' + eh(KTITLE[k]) + '</span><button class="pfmv" style="opacity:1" onpointerdown="pf.dragOrd(event,' + i + ')" aria-label="Move" title="Move">✥</button></div>'; }).join('') + '</div>';
+    var b = '<div class="hint">Drag ✥ to move a section up or down, then press Confirm. Hidden sections are not listed.</div><div id="pfol">' + tmp.map(function (k, i) { return '<div class="pfor"><span>' + pad(i + (ui.pf.gd ? 1 : 2)) + ' ' + eh(KTITLE[k]) + '</span><button class="pfmv" style="opacity:1" onpointerdown="pf.dragOrd(event,' + i + ')" aria-label="Move" title="Move">✥</button></div>'; }).join('') + '</div>';
     if ($('pfol')) $('dbody').innerHTML = b; else openDrawer('Arrange sections', b, '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.orderOk()">Confirm</button>');
   }
   P_.order = function () { tmp = shownKeys(); if (tmp.length > 1) drawOrder(); };
