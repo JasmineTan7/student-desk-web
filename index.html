@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=117" defer></script>
-<script src="accounts.js?v=117" defer></script>
-<script src="layout.js?v=117" defer></script>
-<script src="planner2.js?v=117" defer></script>
-<script src="v38.js?v=117" defer></script>
-<script src="pay.js?v=117" defer></script>
-<script src="exams.js?v=117" defer></script>
-<script src="portfolio.js?v=117" defer></script>
-<script src="resources.js?v=117" defer></script>
+<script src="lib.js?v=118" defer></script>
+<script src="accounts.js?v=118" defer></script>
+<script src="layout.js?v=118" defer></script>
+<script src="planner2.js?v=118" defer></script>
+<script src="v38.js?v=118" defer></script>
+<script src="pay.js?v=118" defer></script>
+<script src="exams.js?v=118" defer></script>
+<script src="portfolio.js?v=118" defer></script>
+<script src="resources.js?v=118" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -469,7 +469,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 117</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 118</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -883,6 +883,8 @@ PAGES.students=function(){
    :'<div class="card empty">'+(S.students.length?'No '+(sf==='all'?'':sf+' ')+'students to show. Use the filter beside + New student to change the list.':'No students yet. Add one with a starting hourly rate.')+'</div>');
 };
 
+function segsOf(v){v=String(v||'');if(v.indexOf('split:')===0){try{return JSON.parse(v.slice(6)).filter(function(x){return x&&x.v})}catch(e){}return []}return v?[{v:v,h:null}]:[]}
+function segName(v){return String(v||'').replace(/^[sg]:/,'')}
 function groupsOf(s){var g=String(s&&s.grp||'').trim();if(!g)return [];if(g.charAt(0)==='['){try{return JSON.parse(g).map(function(x){return String(x).trim()}).filter(Boolean)}catch(e){}}return g.split(/\s*[;,]\s*/).filter(Boolean)}
 function groupNames(){var o={};(S.students||[]).forEach(function(x){groupsOf(x).forEach(function(g){o[g.toLowerCase()]=g})});return Object.keys(o).map(function(k){return o[k]}).sort()}
 function grpRows(list){var el=$('sGrpL');if(!el)return;el.innerHTML=list.map(function(g,i){return '<div style="display:flex;gap:6px;margin-top:6px"><input class="grpi" list="grpList" maxlength="80" value="'+esc(g)+'" placeholder="Group name, e.g. M28 Physics (CN) 9-10.30AM" oninput="timesRefresh()" style="flex:1"><button class="btn sm" type="button" onclick="grpDel('+i+')" aria-label="Remove group">✕</button></div>'}).join('')+'<div style="margin-top:6px"><button class="btn sm" type="button" onclick="grpAdd()">+ Add another group class</button></div>'}
@@ -932,14 +934,25 @@ function studentForm(id){
 }
 function stDateHint(){var a=$('sAct').value==='1';$('sLastBox').style.display=a?'':'none';$('sFromLb').textContent=a?'Starts on (DD/MM/YY, optional)':'Resumes on (DD/MM/YY, optional)';$('sFromHint').textContent=a?'Leave empty if the student starts now. With a date, the student shows as Upcoming and joins attendance, the planner and alarms on that day.':'Leave empty to keep the student archived. With a date (for example the next school year), the student becomes Active again on that day by itself.'}
 function slotOpts(){var o=[],subs=String(($('sSub')&&$('sSub').value)||'').split(',').map(function(x){return x.trim()}).filter(Boolean);subs.forEach(function(x){o.push({v:'s:'+x,l:x})});if($('sGrp')&&$('sGrp').checked)grpVals().forEach(function(g){o.push({v:'g:'+g,l:'Group: '+g})});return o}
+function segRow(op,v,h){return '<div class="segr" style="display:flex;gap:6px;align-items:center;margin-top:4px"><select class="segv" style="flex:1">'+op.map(function(o){return '<option value="'+esc(o.v)+'"'+(o.v===v?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'</select><input class="segh" type="number" step="0.25" min="0.25" inputmode="decimal" style="width:80px" value="'+(h||'')+'" oninput="segTot(this)" aria-label="Hours"><span class="sub">h</span><button type="button" class="btn sm" onclick="segDel(this)" aria-label="Remove part">✕</button></div>'}
+function segTot(el){var w=el.closest('.spl');if(!w)return;var t=0;w.querySelectorAll('.segh').forEach(function(i){t+=+i.value||0});var c=+$('sHrs').value||1,m=w.querySelector('.segt');if(m){m.textContent='Parts add up to '+(Math.round(t*100)/100)+' h of the '+c+' h class.';m.style.color=Math.abs(t-c)<0.001?'':'var(--red)'}}
+function segAdd(d){var w=document.querySelector('.spl[data-d="'+d+'"]');if(!w)return;var op=slotOpts(),b=w.querySelector('.segadd'),t=document.createElement('div');t.innerHTML=segRow(op,op[0].v,'');b.parentNode.insertBefore(t.firstChild,b);segTot(w.querySelector('.segh'))}
+function segDel(b){var w=b.closest('.spl'),r=b.closest('.segr');if(w.querySelectorAll('.segr').length<=2){toast('A split class needs at least two parts. Choose one subject instead to undo the split.',true);return}r.remove();segTot(w.querySelector('.segh'))}
+function slotVals(){var m={};document.querySelectorAll('.dayf').forEach(function(i){var d=i.dataset.d;if(i.value==='__split'){var w=document.querySelector('.spl[data-d="'+d+'"]'),a=[];if(w)w.querySelectorAll('.segr').forEach(function(r){var h=+r.querySelector('.segh').value||0;if(h>0)a.push({v:r.querySelector('.segv').value,h:h})});m[d]=a.length>1?'split:'+JSON.stringify(a):(a[0]?a[0].v:'')}else m[d]=i.value});return m}
 function timesRefresh(){
   var el=$('sTimes');if(!el)return;
-  var cur={},base={},curF={},baseF={};try{base=JSON.parse(el.dataset.base||'{}')||{}}catch(e){}try{baseF=JSON.parse(el.dataset.basef||'{}')||{}}catch(e){}
+  var cur={},base={},curF={},baseF={},curS={};try{base=JSON.parse(el.dataset.base||'{}')||{}}catch(e){}try{baseF=JSON.parse(el.dataset.basef||'{}')||{}}catch(e){}
   el.querySelectorAll('.dayt').forEach(function(i){cur[i.dataset.d]=i.value});
   el.querySelectorAll('.dayf').forEach(function(i){curF[i.dataset.d]=i.value});
-  var ds=[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}),op=slotOpts();
-  el.innerHTML=ds.length?ds.map(function(d){var want=curF[d]||baseF[d]||'',has=op.some(function(o){return o.v===want});
-    return '<label class="chk" style="color:var(--tx)">'+d+' <input type="time" class="dayt" data-d="'+d+'" value="'+esc(cur[d]||base[d]||'')+'">'+(op.length>1?' <select class="dayf" data-d="'+d+'" aria-label="Subject or group class for '+d+'">'+op.map(function(o,i){return '<option value="'+esc(o.v)+'"'+((has?o.v===want:i===0)?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'</select>':'')+'</label>'}).join(''):'<span class="sub">Tick the class days above first.</span>';
+  el.querySelectorAll('.spl').forEach(function(w){curS[w.dataset.d]=[].slice.call(w.querySelectorAll('.segr')).map(function(r){return {v:r.querySelector('.segv').value,h:+r.querySelector('.segh').value||0}})});
+  var ds=[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}),op=slotOpts(),hrs=+($('sHrs')&&$('sHrs').value)||1;
+  el.innerHTML=ds.length?ds.map(function(d){var bw=baseF[d]||'',want=curF[d]!==undefined?curF[d]:(bw.indexOf('split:')===0?'__split':bw),has=want==='__split'||op.some(function(o){return o.v===want});
+    var sel=op.length>1?' <select class="dayf" data-d="'+d+'" onchange="timesRefresh()" aria-label="Subject or group class for '+d+'">'+op.map(function(o,i){return '<option value="'+esc(o.v)+'"'+((has?o.v===want:i===0)?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'<option value="__split"'+(want==='__split'?' selected':'')+'>Split between subjects…</option></select>':'';
+    var spl='';
+    if(op.length>1&&want==='__split'){var segs=curS[d]||(bw.indexOf('split:')===0?segsOf(bw):null)||[{v:op[0].v,h:Math.round(hrs/2*100)/100},{v:op[1].v,h:Math.round(hrs/2*100)/100}];
+      spl='<div class="spl" data-d="'+d+'" style="margin:2px 0 10px 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><div class="sub">Parts of the '+d+' class, in order from the start time</div>'+segs.map(function(x){return segRow(op,x.v,x.h)}).join('')+'<div style="margin-top:6px;display:flex;gap:10px;align-items:center" class="segadd"><button type="button" class="btn sm" onclick="segAdd(\''+d+'\')">+ Add part</button><span class="sub segt"></span></div></div>'}
+    return '<div><label class="chk" style="color:var(--tx)">'+d+' <input type="time" class="dayt" data-d="'+d+'" value="'+esc(cur[d]||base[d]||'')+'">'+sel+'</label>'+spl+'</div>'}).join(''):'<span class="sub">Tick the class days above first.</span>';
+  el.querySelectorAll('.spl').forEach(function(w){segTot(w.querySelector('.segh'))});
 }
 function subCols(){
   var el=$('sSubCols');if(!el)return;
@@ -950,8 +963,10 @@ function sylChange(){var cp=$('sSyl').value==='Checkpoint';if($('sSyl2Box'))$('s
 function saveStudent(id){
   if($('sYr').value.trim()&&!/^\d{2}$/.test($('sYr').value.trim())){toast('Enter the year as two digits, for example 26.',true);return}
   if($('sGrp').checked&&!grpVals().length){toast('Enter a name for the group class.',true);return}
+  var badSp=[].slice.call(document.querySelectorAll('.spl')).filter(function(w){var t=0;w.querySelectorAll('.segh').forEach(function(i){t+=+i.value||0});return Math.abs(t-(+$('sHrs').value||1))>0.001})[0];
+  if(badSp){toast('The parts of the '+badSp.dataset.d+' class must add up to the class hours ('+(+$('sHrs').value||1)+' h).',true);return}
   if($('sYr2').value.trim()&&!/^\d{2}$/.test($('sYr2').value.trim())){toast('Enter the A2 year as two digits, for example 27.',true);return}
-  var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,board:$('sBoard').value.trim(),subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),grp:$('sGrp').checked?JSON.stringify(grpVals()):'',slotFor:(function(){var m={};document.querySelectorAll('.dayf').forEach(function(i){m[i.dataset.d]=i.value});return JSON.stringify(m)})(),syl2:$('sSyl').value==='AS'?JSON.stringify({syllabus:'A2',sitting:$('sSit2').value,sitYear:$('sYr2').value.trim()}):'',days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
+  var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,board:$('sBoard').value.trim(),subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),grp:$('sGrp').checked?JSON.stringify(grpVals()):'',slotFor:JSON.stringify(slotVals()),syl2:$('sSyl').value==='AS'?JSON.stringify({syllabus:'A2',sitting:$('sSit2').value,sitYear:$('sYr2').value.trim()}):'',days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
   (function(){var t={};document.querySelectorAll('.dayt').forEach(function(i){if(i.value)t[i.dataset.d]=i.value});p.times=JSON.stringify(t);p.commute=+$('sCom').value||0;p.location=$('sLoc').value.trim();p.address=$('sAddr').value.trim();p.alarmCfg=window.stAlRead?stAlRead():''})();
   if(!p.location){toast('Enter the class location.',true);return}
   var fromIso='';if($('sFrom').value.trim()){fromIso=parseDMY($('sFrom').value);if(!fromIso){toast('Enter the date as DD/MM/YY, for example 04/01/27.',true);return}if(fromIso<=todayISO()){toast('Choose a date after today, or leave it empty.',true);return}}
@@ -1095,6 +1110,7 @@ function dailyView(){
     var l=dl.find(function(x){return x.studentId===s.id&&!x.extra});
     if(l)tickIds[l.id]=1;
     var sa=schedAt(s,day),tr=l&&l.time?rangeOf(l.time,l.hours):rangeOf(sa.t[dw],l?l.hours:sa.h),chip='';
+    (function(){var sp=[];try{sp=segsOf((JSON.parse(s.slotFor||'{}')||{})[dw])}catch(e){}var st0=(l&&l.time)||sa.t[dw],hh=l?+l.hours:sa.h;if(sp.length>1&&st0){var tot=sp.reduce(function(a,x){return a+(+x.h||0)},0)||1,at=st0;tr=sp.map(function(x){var h=hh*(+x.h||0)/tot,r=rangeOf(at,h)+' '+segName(x.v);at=endHM(at,h);return r}).join(' · ')}})();
     if(!(l&&billable(l))){
       if(l&&l.status==='Cancelled')chip='<span class="badge b-m">Cancelled lesson</span>'+(l.note&&l.note!=='Cancelled'?'<span class="sub">'+esc(l.note)+'</span>':'')+'<button class="btn sm" onclick="tick(\''+s.id+'\',false)">Undo</button>';
       else chip=day<todayISO()?'<span class="badge b-m">Cancelled lesson</span>':'<button class="btn sm" title="This class will not take place" onclick="noClass(\''+s.id+'\')">Cancel lesson</button>';
