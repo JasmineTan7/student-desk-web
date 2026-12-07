@@ -174,7 +174,7 @@
     }
     var note = acc.group !== 'all' && GROUPS[acc.group].note ? '<div class="hint" style="margin:6px 0">' + esc(GROUPS[acc.group].note) + '</div>' : '';
     var k = function (t, v, s) { return '<div class="card"><h3 style="color:var(--tx)">' + t + '</h3><div class="big" style="font-size:24px">' + v + '</div><div class="sub">' + s + '</div></div>'; };
-    return '<div class="head"><h1>Accounts</h1><button class="btn" onclick="finStatement()">Financial Statement</button><button class="btn dark" onclick="accForm()">+ Add entry</button></div>'
+    return '<div class="head"><h1>Accounts</h1><button class="btn" onclick="finStatement()">Financial Statement</button><button class="btn" onclick="evDrive()">Drive folders</button><button class="btn dark" onclick="accForm()">+ Add entry</button></div>'
       + '<div style="margin-bottom:12px;overflow-x:auto">' + tabs + '</div>'
       + '<div class="card" style="margin-bottom:14px;display:grid;gap:10px">'
       + '<div class="tb"><select onchange="accYear(this.value)" aria-label="Year">' + yopt + '</select><input type="date" value="' + acc.from + '" onchange="accSet(\'from\',this.value)" aria-label="From"><span class="sub">to</span><input type="date" value="' + acc.to + '" onchange="accSet(\'to\',this.value)" aria-label="To">'
@@ -461,7 +461,7 @@
     p.id = p.id || uid();   // shows at once; the sheet is updated in the background
     var rec = { id: p.id, date: p.date, item: p.item, vendor: p.vendor || '', amount: Math.round(p.amount * 100) / 100, group: p.group, taxCat: p.taxCat || '', deductible: p.deductible, dedManual: p.dedManual, reason: p.reason || '', note: p.note || '', files: JSON.stringify(p.files), missing: p.missing ? 1 : '' };
     S.expenses = (S.expenses || []).filter(function (x) { return x.id !== rec.id; }); S.expenses.push(rec);
-    op('saveExpense', p); stash(); draft.saved = true; draft = null; closeDrawer(); toast('Saved'); render();
+    op('saveExpense', p); stash(); try { window.evTidy(expPlan(rec)); } catch (x) { } draft.saved = true; draft = null; closeDrawer(); toast('Saved'); render();
   };
   window.accDelete = async function (id) {
     var ok = await confirmBox('Delete this entry?', '<p>The entry and its stored receipt files will be deleted. Files go to the Google Drive bin.</p>', 'Delete');
@@ -913,4 +913,97 @@
     if (window.CFG && S && ((S.expenses || []).length || (S.payments || []).length)) { window.__retDone = 1; setTimeout(retentionCheck, 2500); }
     else if (n < 40) setTimeout(function () { wait(n + 1); }, 3000);
   })(0);
+
+  /* ---------- Drive folders ----------
+     Student Desk Evidence / Resources                         (files from the Resources tab)
+     Student Desk Evidence / 2026 /                            00. statements (PDF)
+     Student Desk Evidence / 2026 / Expenses / <tax category or relief type> /   YYMMDD · item · RM · Receipt.ext
+     Student Desk Evidence / 2026 / Incomes / <student> /      YYMMDD · month · Payment proof.ext
+     Folders are made only when a file needs one. */
+  function YY(iso) { iso = String(iso || ''); return iso.slice(2, 4) + iso.slice(5, 7) + iso.slice(8, 10); }
+  function sf(x) { return L.safeName(String(x == null ? '' : x)).replace(/\s+/g, ' ').trim() || '-'; }
+  function extOf(f) { var m = /\.([A-Za-z0-9]{1,8})$/.exec((f && f.name) || ''); return m ? m[1].toLowerCase() : /pdf/i.test((f && f.mime) || '') ? 'pdf' : /png/i.test((f && f.mime) || '') ? 'png' : 'jpg'; }
+  var KINDN = { receipt: 'Receipt', proof: 'Payment proof', statement: 'Statement' };
+  function expPlan(e) {
+    var g = GROUPS[e.group]; if (!g) return [];
+    var folder = e.group === 'expense' ? (e.taxCat || 'General') : (g.short || g.label);
+    return files(e).filter(function (f) { return f && f.id; }).map(function (f) {
+      return { id: f.id, path: [String(e.date).slice(0, 4), 'Expenses', sf(folder)], name: YY(e.date) + ' · ' + sf(e.item) + ' · RM' + (+e.amount || 0).toFixed(2) + ' · ' + (KINDN[f.kind] || 'File') + '.' + extOf(f) };
+    });
+  }
+  function stOf(id) { return (S.students || []).filter(function (s) { return s.id === id; })[0]; }
+  function payPlan() {
+    var by = {}, order = [];
+    (S.payments || []).forEach(function (p) {
+      var pr = null; try { pr = JSON.parse(p.proof || 'null'); } catch (e) { } if (!pr) return;
+      [[pr, 'Payment proof'], [pr.slip, 'Payment slip']].forEach(function (x) { var f = x[0]; if (!f || !f.id) return; if (!by[f.id]) { by[f.id] = { f: f, label: x[1], rows: [] }; order.push(f.id); } by[f.id].rows.push(p); });
+    });
+    return order.map(function (id) {
+      var b = by[id], ms = b.rows.map(function (r) { return r.month; }).sort().filter(function (m, i, a) { return a.indexOf(m) === i; }), sids = b.rows.map(function (r) { return r.studentId; }).filter(function (m, i, a) { return a.indexOf(m) === i; });
+      var st = stOf(sids[0]), who = st ? (sids.length > 1 ? (st.billTo || st.name) : st.name) : 'Unknown student';
+      var pd = b.rows.map(function (r) { return r.paidOn; }).filter(Boolean).sort()[0] || ms[0] + '-01';
+      return { id: id, path: [ms[0].slice(0, 4), 'Incomes', sf(who)], name: YY(pd) + ' · ' + (ms.length > 1 ? ms[0] + ' to ' + ms[ms.length - 1] : ms[0]) + ' · ' + b.label + '.' + extOf(b.f) };
+    });
+  }
+  function resPlan() {
+    var r = (S.portfolio || []).filter(function (x) { return x.studentId === '_res'; })[0], out = [], seen = {};
+    try { (function walk(o) { if (!o || typeof o !== 'object') return; if (o.file && o.file.id && !seen[o.file.id]) { seen[o.file.id] = 1; out.push({ id: o.file.id, path: ['Resources'] }); } Object.keys(o).forEach(function (k) { walk(o[k]); }); })(JSON.parse(r.data || '{}')); } catch (e) { }
+    return out;
+  }
+  async function moveAll(items, say) {
+    var done = 0, bad = 0, i;
+    for (i = 0; i < items.length; i += 20) {
+      if (say) say('Moving files… ' + Math.min(i + 20, items.length) + ' of ' + items.length);
+      var chunk = items.slice(i, i + 20);
+      try { var j = await post('moveFiles', { items: chunk }, 120000); ((j.result && j.result.r) || []).forEach(function (x) { if (x.ok) done++; else bad++; }); } catch (x) { bad += chunk.length; }
+    }
+    return { done: done, bad: bad };
+  }
+  /* quietly tidy the files of one saved entry (errors are ignored; "Organise existing files" can be run later) */
+  window.evTidy = function (items) { if (items && items.length) moveAll(items).catch(function () { }); };
+  /* where a new payment proof / slip goes, and what it is called */
+  window.evPayPlace = function (ids, ms, label, ext) {
+    var st = stOf(ids[0]), multi = ids.length > 1, who = st ? (multi ? (st.billTo || st.name) : st.name) : 'Unknown student', info = window.payInfo ? payInfo(ids[0], ms[0]) : null;
+    return { path: [ms[0].slice(0, 4), 'Incomes', sf(who)], name: YY((info && info.paidOn) || todayISO()) + ' · ' + (ms.length > 1 ? ms[0] + ' to ' + ms[ms.length - 1] : ms[0]) + ' · ' + label + '.' + ext };
+  };
+
+  /* statements for one tax year, saved at the top of that year's folder, labelled 00. */
+  async function saveStatements(y, say) {
+    var orig = L.saveBlob, got = [], made = [], skipped = [], keep = { from: acc.from, to: acc.to, group: acc.group, ded: acc.ded, cat: acc.cat, q: acc.q };
+    L.saveBlob = function (n, b) { got.push({ n: n, b: b }); return Promise.resolve(); };
+    async function run(label, fn) { got = []; say('Preparing ' + label + '…'); try { await fn(); } catch (x) { skipped.push(label); return; } var g = got[got.length - 1]; if (g) made.push({ label: label, blob: g.b }); else skipped.push(label); }
+    try {
+      acc.from = y + '-01-01'; acc.to = y + '-12-31'; acc.group = 'all'; acc.ded = 'all'; acc.cat = ''; acc.q = '';
+      await run('Financial Statement', function () { buildFinStatement(y + '-01-01', y + '-12-31'); });
+      await run('Income Summary', function () { return new Promise(function (res) { window.buildSummary(y + '-01', y + '-12', '', function (bytes) { if (bytes) got.push({ n: 'x', b: new Blob([bytes], { type: 'application/pdf' }) }); res(); }); }); });
+      await run('Full Income Report', async function () { var d = await incomeReportDoc(y + '-01', y + '-12', true); if (d) got.push({ n: 'x', b: d.blob() }); });
+      await run('Expense Summary', function () { window.accReportPdf(); });
+      await run('Detailed Expense Summary (Documents)', function () { return window.accEvidencePdf(); });
+    } finally { L.saveBlob = orig; acc.from = keep.from; acc.to = keep.to; acc.group = keep.group; acc.ded = keep.ded; acc.cat = keep.cat; acc.q = keep.q; }
+    var n = 0;
+    for (var i = 0; i < made.length; i++) {
+      say('Saving ' + made[i].label + ' to Drive… (' + (i + 1) + ' of ' + made.length + ')');
+      var bytes = new Uint8Array(await made[i].blob.arrayBuffer());
+      await post('uploadFile', { name: '00. ' + made[i].label + ' ' + y + '.pdf', mime: 'application/pdf', kind: 'statement', path: [String(y)], replace: true, b64: L.bytesToB64(bytes) }, 240000); n++;
+    }
+    return { n: n, skipped: skipped };
+  }
+  function evYears() { var ys = {}; ys[todayISO().slice(0, 4)] = 1; (S.expenses || []).forEach(function (e) { ys[String(e.date).slice(0, 4)] = 1; }); (S.payments || []).forEach(function (p) { ys[String(p.month).slice(0, 4)] = 1; }); return Object.keys(ys).filter(Boolean).sort().reverse(); }
+  window.evDrive = function () {
+    var yo = evYears().map(function (y) { return '<option>' + y + '</option>'; }).join('');
+    openDrawer('Drive folders', '<div class="hint">Student Desk Evidence has a <b>Resources</b> folder and one folder for each tax year (for example <b>2026</b>). Inside a tax year: the statements (named starting “00.”), an <b>Expenses</b> folder (one folder for each tax category or relief type) and an <b>Incomes</b> folder (one folder for each student). Files are named starting with the date as YYMMDD. A folder is made only when a file needs it.</div>'
+      + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Statements</h3><div class="sub">Saves the Financial Statement, Income Summary, Full Income Report, Expense Summary and Detailed Expense Summary (with documents) for a tax year. Saving again replaces the older copy.</div><div class="tb"><select id="evY" aria-label="Tax year">' + yo + '</select><button class="btn dark" onclick="evSaveSt()">Save statements to Drive</button></div></div>'
+      + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Existing files</h3><div class="sub">Moves and renames the files already in Drive into these folders, using the dates and names saved in the app. Files the app does not know about are left where they are. Safe to run again.</div><div class="tb"><button class="btn dark" onclick="evOrganise()">Organise existing files</button></div></div>'
+      + '<div id="evSay" class="sub" style="margin-top:12px" aria-live="polite"></div>', '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Close</button>');
+  };
+  function evSay(t) { var e = $('evSay'); if (e) e.textContent = t; }
+  window.evSaveSt = async function () {
+    var y = ($('evY') || {}).value; if (!y) return;
+    try { var r = await saveStatements(y, evSay); evSay((r.n ? r.n + ' statement' + (r.n === 1 ? '' : 's') + ' saved in the ' + y + ' folder.' : 'Nothing was saved for ' + y + '.') + (r.skipped.length ? ' Skipped (nothing to show, or it could not be built): ' + r.skipped.join(', ') + '.' : '')); } catch (x) { evSay(''); toast(x.message || String(x), true); }
+  };
+  window.evOrganise = async function () {
+    var items = []; all().forEach(function (e) { items = items.concat(expPlan(e)); }); items = items.concat(payPlan(), resPlan());
+    if (!items.length) { evSay('There are no files to organise.'); return; }
+    try { var r = await moveAll(items, evSay); evSay(r.done + ' file' + (r.done === 1 ? '' : 's') + ' organised' + (r.bad ? ', ' + r.bad + ' could not be moved (deleted from Drive or not in the evidence folder).' : '.')); } catch (x) { evSay(''); toast(x.message || String(x), true); }
+  };
 })();

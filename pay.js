@@ -61,7 +61,7 @@
         try {
           toast('Uploading payment proof…');
           var r = await window.accReadBytes(file);
-          var j = await post('uploadFile', { name: L.safeName('payment_proof_' + (st ? st.billTo || st.name : '') + '_' + ms[0] + '_to_' + ms[ms.length - 1]) + '.' + r.ext, mime: r.mime, kind: 'proof', b64: L.bytesToB64(r.bytes) });
+          var j = await post('uploadFile', Object.assign({ mime: r.mime, kind: 'proof', b64: L.bytesToB64(r.bytes) }, window.evPayPlace([sid], ms, 'Payment proof', r.ext)));
           var rec = { id: j.result.id, name: j.result.name, mime: r.mime };
           ms.forEach(function (m) { var row = rowOf(sid, m); if (row) row.proof = JSON.stringify(rec); });
           stash(); render(); await attachProof([sid], ms, rec, 'Payment proof saved for ' + ms.length + ' bill' + (ms.length === 1 ? '' : 's'));
@@ -108,7 +108,7 @@
       try {
         toast('Uploading payment proof…');
         var r = await window.accReadBytes(file), st = S.students.find(function (s) { return s.id === ids[0]; });
-        var j = await post('uploadFile', { name: L.safeName('payment_proof_' + (st ? st.billTo || st.name : '') + '_' + m) + '.' + r.ext, mime: r.mime, kind: 'proof', b64: L.bytesToB64(r.bytes) });
+        var j = await post('uploadFile', Object.assign({ mime: r.mime, kind: 'proof', b64: L.bytesToB64(r.bytes) }, window.evPayPlace(ids, [m], 'Payment proof', r.ext)));
         var rec = { id: j.result.id, name: j.result.name, mime: r.mime };
         ids.forEach(function (id) { var row = rowOf(id, m); if (row) row.proof = JSON.stringify(rec); });
         stash(); render();
@@ -131,7 +131,7 @@
       try {
         toast('Uploading payment slip…');
         var r = await window.accReadBytes(file), st = S.students.find(function (s) { return s.id === ids[0]; });
-        var j = await post('uploadFile', { name: L.safeName('payment_slip_' + (st ? st.billTo || st.name : '') + '_' + m) + '.' + r.ext, mime: r.mime, kind: 'proof', b64: L.bytesToB64(r.bytes) });
+        var j = await post('uploadFile', Object.assign({ mime: r.mime, kind: 'proof', b64: L.bytesToB64(r.bytes) }, window.evPayPlace(ids, [m], 'Payment slip', r.ext)));
         var rec = { id: j.result.id, name: j.result.name, mime: r.mime };
         var k = await post('setPaySlip', { studentIds: ids, month: m, file: rec });
         if (!k || !k.result || k.result.n < 1) { toast('The slip is in Drive but the sheet did not keep it. Update Code.gs in Apps Script (new version), then try again.', true); return; }
@@ -151,8 +151,15 @@
       o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:12px';
       o.innerHTML = '<img alt="Payment slip" src="' + url + '" style="max-width:100%;max-height:100%;object-fit:contain"><button class="btn" style="position:absolute;right:12px;top:12px;min-height:44px">Close</button>';
       o.onclick = function () { o.remove(); URL.revokeObjectURL(url); }; document.body.appendChild(o);
-    } catch (x) { toast(x.message || String(x), true); }
+    } catch (x) { proofGone(x, ids, m, 1); }
   };
+  /* the file can no longer be opened in Google Drive (deleted, or uploaded under another Drive): say so plainly and offer a new upload */
+  function proofGone(x, ids, m, slip) {
+    var msg = String((x && x.message) || x || '');
+    if (/No item with the given ID|not found|permission|File not found/i.test(msg)) {
+      confirmBox('Proof file cannot be opened', '<div>The saved proof file is no longer in Google Drive (it was deleted, moved, or saved under a different Google account). Upload the proof again to replace it.</div>', 'Upload again').then(function (ok) { if (ok) (slip ? window.paySlipUpload : window.payUpload)(ids, m); });
+    } else toast(msg, true);
+  }
   window.payView = async function (ids, m) {
     var pr = ids.map(function (id) { return proofOf(rowOf(id, m)); }).filter(Boolean)[0]; if (!pr) return;
     try {
@@ -163,7 +170,7 @@
       o.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.85);display:flex;align-items:center;justify-content:center;padding:12px';
       o.innerHTML = '<img alt="Payment proof" src="' + url + '" style="max-width:100%;max-height:100%;object-fit:contain"><button class="btn" style="position:absolute;right:12px;top:12px;min-height:44px">Close</button>';
       o.onclick = function () { o.remove(); URL.revokeObjectURL(url); }; document.body.appendChild(o);
-    } catch (x) { toast(x.message || String(x), true); }
+    } catch (x) { proofGone(x, ids, m); }
   };
 
   /* ---- paid bills with no proof, for "Evidence to upload" ---- */

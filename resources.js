@@ -38,7 +38,7 @@
     if (file.size > MAXB) throw new Error('That file is over 12 MB. Please use a smaller one.');
     var ext = (/\.([A-Za-z0-9]{1,8})$/.exec(file.name) || [, ''])[1].toLowerCase(), mime = file.type || MIME[ext] || 'application/octet-stream';
     var bytes = new Uint8Array(await file.arrayBuffer());
-    var j = await post('uploadFile', { name: SDLib.safeName(tag + ' ' + file.name.replace(/\.[^.]+$/, '')) + (ext ? '.' + ext : ''), mime: mime, kind: 'resource', b64: SDLib.bytesToB64(bytes) }, 180000);
+    var j = await post('uploadFile', { name: SDLib.safeName(tag + ' ' + file.name.replace(/\.[^.]+$/, '')) + (ext ? '.' + ext : ''), mime: mime, kind: 'resource', path: ['Resources'], b64: SDLib.bytesToB64(bytes) }, 180000);
     var r = j.result; cache[r.id] = { bytes: bytes, mime: mime, name: file.name };
     return { id: r.id, name: file.name, mime: mime, size: r.size || bytes.length };
   }

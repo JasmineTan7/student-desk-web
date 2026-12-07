@@ -66,8 +66,9 @@
     var c = cards();
     var alarm = bare(c.alerts) + bare(c.planner) + bare(c.classend) + bare(c.defaults);
     var msg = bare(c.hol);
-    var tabs = '<div class="seg" style="margin-bottom:12px"><button class="' + (tab === 'alarm' ? 'on' : '') + '" onclick="plSet(\'alarm\')">Alarm</button><button class="' + (tab === 'msg' ? 'on' : '') + '" onclick="plSet(\'msg\')">Message Templates</button></div>';
+    var tabs = '<div class="seg" style="margin-bottom:12px;flex:none;position:sticky;top:0;z-index:3;background:var(--panel)"><button class="' + (tab === 'alarm' ? 'on' : '') + '" onclick="plSet(\'alarm\')">Alarm</button><button class="' + (tab === 'msg' ? 'on' : '') + '" onclick="plSet(\'msg\')">Message Templates</button></div>';
     drawer('Planner settings', tabs + (tab === 'alarm' ? alarm : msg), '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Close</button>', function () { window.plSet(); });
+    var bd = document.getElementById('dbody'); if (bd) bd.scrollTop = 0;
   };
 
   /* + Schedule: the Type list also offers "Class", which opens the replacement / extra class form */
@@ -84,11 +85,18 @@
     return pcat0.apply(this, arguments);
   };
 
-  /* ---- Subject colours: moved to the Students page ---- */
+  /* ---- Subjects and Syllabus legend (colours can be changed here) on the Students page, under the Students / Portfolio tabs ---- */
+  function legend() {
+    var subs = allSubjects();
+    return '<div class="card" style="margin-bottom:14px"><div class="legend2" style="display:grid;gap:12px"><div class="grp"><span class="lt">Subjects</span>'
+      + (subs.length ? subs.map(function (n) { return '<label class="it" style="cursor:pointer;position:relative" title="Click to change the colour"><i class="bul" style="--bc:' + subjColor(n) + '"></i>' + esc(n) + '<input type="color" value="' + subjColor(n) + '" onchange="setSubjColor(\'' + esc(n).replace(/'/g, "\\'") + '\',this.value);render()" style="position:absolute;opacity:0;width:0;height:0;pointer-events:none"></label>'; }).join('') : '<span class="sub">Add a subject to each student to see colours here.</span>')
+      + '</div><div class="grp"><span class="lt">Syllabus</span>' + SYL.map(function (y) { return '<span class="pill" style="--pc:' + y.c + '">' + y.k + '</span>'; }).join('') + '</div></div></div>';
+  }
   var students0 = PAGES.students;
   PAGES.students = function () {
     var h = students0();
     if (ui.stTab === 'pf') return h;
-    var c = cards(); return h + (c.colours ? bare(c.colours).replace('<div class="card"', '<div class="card" style="margin-top:14px;max-width:640px;display:grid;gap:10px"') : '');
+    var i = h.indexOf('<div class="head"');
+    return i < 0 ? h + legend() : h.slice(0, i) + legend() + h.slice(i);
   };
 })();
