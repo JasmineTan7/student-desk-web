@@ -1029,6 +1029,7 @@
     openDrawer('Drive folders', '<div class="hint">Student Desk Evidence has a <b>Resources</b> folder and one folder for each tax year (for example <b>2026</b>). Inside a tax year: the statements (named starting “00.”), an <b>Expenses</b> folder (one folder for each tax category or relief type) and an <b>Incomes</b> folder (one folder for each student). Files are named starting with the date as YYMMDD. A folder is made only when a file needs it.</div>'
       + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Statements</h3><div class="sub">Saves the Financial Statement, Income Summary, Full Income Report, Expense Summary and Detailed Expense Summary (with documents) for a tax year. Saving again replaces the older copy.</div><div class="tb"><select id="evY" aria-label="Tax year">' + yo + '</select><button class="btn dark" onclick="evSaveSt()">Save statements to Drive</button></div></div>'
       + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Existing files</h3><div class="sub">Moves and renames the files already in Drive into these folders, using the dates and names saved in the app. Files the app does not know about are left where they are. Safe to run again.</div><div class="tb"><button class="btn dark" onclick="evOrganise()">Organise existing files</button></div></div>'
+      + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Moved to a new Drive?</h3><div class="sub">If the files were copied into this Drive, the app still points at the old copies. This matches each record to the copy in this Drive by file name and reconnects it. It only reads this Drive. Files it cannot match are listed so you can upload them again.</div><div class="tb"><button class="btn" onclick="evRelink()">Reconnect files</button></div></div>'
       + '<div id="evWho" class="sub" style="margin-top:12px"></div><div id="evSay" class="sub" style="margin-top:12px" aria-live="polite"></div>', '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Close</button>');
     post('driveWho', {}).then(function (j) { var e = $('evWho'), r = (j && j.result) || {}; if (e) e.textContent = 'The app reads and writes Drive as: ' + (r.email || 'unknown') + (r.folderOwner && r.folderOwner !== r.email ? ' (the evidence folder belongs to ' + r.folderOwner + ')' : '') + '. Files it cannot open must belong to, or be shared with, this account.'; }).catch(function () { var e = $('evWho'); if (e) e.textContent = 'Redeploy the newest Code.gs to see which Google account the app uses.'; });
   };
@@ -1045,6 +1046,48 @@
       if (!e) return;
       e.textContent = r.done + ' file' + (r.done === 1 ? '' : 's') + ' organised' + (r.fails.length ? '. These ' + r.fails.length + ' could not be moved:' : '.');
       if (r.fails.length) { var ul = document.createElement('div'); ul.style.cssText = 'margin-top:8px;font-size:12.5px;display:grid;gap:6px'; r.fails.slice(0, 40).forEach(function (f) { var d = document.createElement('div'); d.textContent = (f.it.name || f.it.label || f.it.path.join(' / ')) + ': ' + f.why + ' '; var a = document.createElement('a'); a.href = 'https://drive.google.com/open?id=' + encodeURIComponent(f.it.id); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Try opening in Drive'; d.appendChild(a); ul.appendChild(d); }); e.appendChild(ul); }
+    } catch (x) { evSay(''); toast(x.message || String(x), true); }
+  };
+
+  /* ---------- Reconnect files after the Drive was moved: records still point at the old file ids; match them to the copies by name ---------- */
+  function normName(n) { return String(n || '').toLowerCase().replace(/^copy of /, '').trim(); }
+  function expPayload(e) { return { id: e.id, group: e.group, date: e.date, item: e.item, vendor: e.vendor || '', amount: e.amount, note: e.note || '', missing: !!(e.missing && e.missing !== '0'), files: files(e), taxCat: e.taxCat || '', reason: e.reason || '', deductible: e.deductible, dedManual: e.dedManual }; }
+  function allRefs() {
+    var out = [];
+    all().forEach(function (e) { files(e).forEach(function (f) { if (f && f.id) out.push({ id: f.id, name: f.name, label: e.date + ' ' + e.item, apply: function (n) { f.id = n.id; f.name = n.name; e.files = JSON.stringify(e._fl); op('saveExpense', expPayload(e)); } }); }); });
+    (S.payments || []).forEach(function (row) {
+      var pr = null; try { pr = JSON.parse(row.proof || 'null'); } catch (x) { } if (!pr) return;
+      var st = stOf(row.studentId), who = (st ? st.name : 'student') + ' ' + row.month;
+      if (pr.id) out.push({ id: pr.id, name: pr.name, label: who + ' payment proof', apply: function (n) { var q = JSON.parse(row.proof); q.id = n.id; q.name = n.name; row.proof = JSON.stringify(q); op('setPayProof', { studentIds: [row.studentId], month: row.month, file: { id: n.id, name: n.name, mime: q.mime || n.mime } }); } });
+      if (pr.slip && pr.slip.id) out.push({ id: pr.slip.id, name: pr.slip.name, label: who + ' payment slip', apply: function (n) { var q = JSON.parse(row.proof); q.slip.id = n.id; q.slip.name = n.name; row.proof = JSON.stringify(q); op('setPaySlip', { studentIds: [row.studentId], month: row.month, file: { id: n.id, name: n.name, mime: q.slip.mime || n.mime } }); } });
+    });
+    (S.portfolio || []).forEach(function (r) {
+      var o = null; try { o = JSON.parse(r.data || '{}'); } catch (x) { } if (!o) return;
+      (function walk(x) { if (!x || typeof x !== 'object') return; if (x.file && x.file.id) { var f = x.file; out.push({ id: f.id, name: f.name, label: (r.studentId === '_res' ? 'Resources' : 'Grade threshold') + ': ' + (f.name || ''), apply: function (n) { r.data = r.data.split(f.id).join(n.id); r.updated = new Date().toISOString(); op('savePortfolio', { studentId: r.studentId, data: r.data }); } }); } Object.keys(x).forEach(function (k) { walk(x[k]); }); })(o);
+    });
+    return out;
+  }
+  window.evRelink = async function () {
+    try {
+      evSay('Reading the files in this Drive…');
+      var j = await post('listEvidence', {}, 180000), have = (j.result && j.result.files) || [], ids = {}, refs = allRefs();
+      have.forEach(function (f) { ids[f.id] = f; });
+      var claimed = {}; refs.forEach(function (r) { if (ids[r.id]) claimed[r.id] = 1; });
+      var groups = {}, order = [];
+      refs.forEach(function (r) { if (ids[r.id]) return; if (!groups[r.id]) { groups[r.id] = []; order.push(r.id); } groups[r.id].push(r); });
+      if (!order.length) { evSay('Every file in the app is found in this Drive. Nothing to reconnect.'); return; }
+      var pool = {}; have.forEach(function (f) { if (claimed[f.id] || f.path === '' && /^00\. /.test(f.name)) return; (pool[normName(f.name)] = pool[normName(f.name)] || []).push(f); });
+      var want = {}; order.forEach(function (id) { var k = normName(groups[id][0].name); want[k] = (want[k] || 0) + 1; });
+      var done = 0, lost = [], used = {};
+      order.forEach(function (id) {
+        var k = normName(groups[id][0].name), cand = (pool[k] || []).filter(function (f) { return !used[f.id]; });
+        if (cand.length && cand.length === want[k]) { var n = cand[0]; used[n.id] = 1; groups[id].forEach(function (r) { r.apply(n); }); done++; }
+        else lost.push(groups[id][0].label + (cand.length > 1 || want[k] > 1 ? ' (several files share the name ' + (groups[id][0].name || '') + ')' : ' (' + (groups[id][0].name || 'no name') + ' not found)'));
+      });
+      stash(); render();
+      var e = $('evSay'); if (!e) return;
+      e.textContent = done + ' file' + (done === 1 ? '' : 's') + ' reconnected to this Drive' + (lost.length ? '. These ' + lost.length + ' were not found (upload them again):' : '. Now press Organise existing files.');
+      if (lost.length) { var ul = document.createElement('div'); ul.style.cssText = 'margin-top:8px;font-size:12.5px;display:grid;gap:6px'; lost.slice(0, 40).forEach(function (t) { var d = document.createElement('div'); d.textContent = t; ul.appendChild(d); }); e.appendChild(ul); }
     } catch (x) { evSay(''); toast(x.message || String(x), true); }
   };
 })();
