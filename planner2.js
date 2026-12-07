@@ -96,15 +96,23 @@
     out.sort(function (a, b) { return a.sm - b.sm; });
     return out;
   };
-  function commutesFor(classes) {
+  function commutesFor(classes, iso) {
+    /* a replacement or extra class has its own commute, taken from the student's commute time */
+    if (iso) classes = classes.concat(extrasOn(iso).filter(function (c) { return c.sm >= 0; }));
     var out = [], live = classes.filter(function (c) { return !c.holiday; });
     live.forEach(function (c) {
       if (!c.commute) return;
-      var from = c.sm - c.commute, prev = 0;
-      live.forEach(function (o) { if (o !== c && o.em <= c.sm && o.em > prev) prev = o.em; });
-      if (prev > from) from = prev;
-      if (from >= c.sm) return;
-      out.push({ id: 'c:' + c.sid + ':' + c.date, virtual: 1, kind: 'commute', sid: c.sid, date: c.date, time: m2t(from), endTime: c.time, sm: from, em: c.sm, title: 'Commute: ' + (stu(c.sid) || {}).name, category: 'commute' });
+      /* the commute ends when the class starts. You cannot commute during another class, so when the hour before it is taken,
+         the whole commute moves earlier, to end when that class starts (e.g. class 9-10, then a class at 10 with a 1 hour commute: commute 8-9). */
+      var to = c.sm, from = to - c.commute, n = 0, hit;
+      while (n++ < 12) {
+        hit = null;
+        live.forEach(function (o) { if (o !== c && o.sm >= 0 && o.sm < to && o.em > from && (!hit || o.sm < hit.sm)) hit = o; });
+        if (!hit) break;
+        to = hit.sm; from = to - c.commute;
+      }
+      if (from < 0 || to <= from) return;
+      out.push({ id: 'c:' + c.sid + ':' + c.date + (c.lid ? '#' + c.lid : ''), virtual: 1, kind: 'commute', sid: c.sid, date: c.date, time: m2t(from), endTime: m2t(to), sm: from, em: to, title: 'Commute: ' + (stu(c.sid) || {}).name, category: 'commute' });
     });
     return out;
   }
@@ -114,7 +122,7 @@
     return (S.lessons || []).filter(function (l) { return l.extra && l.date === iso && (billable(l) || l.status === 'Scheduled') && stu(l.studentId); }).map(function (l) {
       var s = stu(l.studentId), st = l.time ? t2m(l.time) : -1, en = st >= 0 ? st + Math.round((+l.hours || 1) * 60) : -1;
       return { id: 'x:' + l.id, virtual: 1, kind: 'extra', sid: s.id, date: iso, time: l.time || '', endTime: st >= 0 ? m2t(en) : '', sm: st, em: en,
-        title: /^(Replacement class for|Additional class)/.test(l.note || '') ? l.note : (l.note || 'Extra class') + ': ' + classLabel(s), who: s.name, category: 'extra', lid: l.id, open: "extraEdit('" + l.id + "')" };
+        title: /^(Replacement class for|Additional class)/.test(l.note || '') ? l.note : (l.note || 'Extra class') + ': ' + classLabel(s), who: s.name, category: 'extra', lid: l.id, commute: +s.commute || 0, open: "extraEdit('" + l.id + "')" };
     }).filter(function (c) { return !(hdSet()[c.id] || pholHit(iso, c.sm, c.em)); });
   };
 
@@ -129,7 +137,7 @@
     var cls = classesOn(iso).filter(function (c) { return !c.holiday; }), ex = extrasOn(iso).filter(function (c) { return c.sm >= 0; });
     var all = cls.concat(ex).sort(function (a, b) { return a.sm - b.sm; });
     if (!all.length) return null;
-    var F = all[0], cm = commutesFor(cls).filter(function (c) { return c.sid === F.sid && c.em === F.sm; })[0];
+    var F = all[0], cm = commutesFor(cls, iso).filter(function (c) { return c.sm <= F.sm; }).sort(function (x, y) { return x.sm - y.sm; })[0];   // the earliest commute of the day, even when it was moved before an earlier class
     var anchor = cm ? cm.sm : F.sm, def = cm ? 60 : 10, w = wkCfg(), dw = dowOf(iso);
     var hasD = w.d && w.d[iso] != null, hasW = w.w && w.w[dw] != null;
     var off = hasD ? +w.d[iso] : (hasW ? +w.w[dw] : def);
@@ -153,7 +161,7 @@
       }
     });
     cls.forEach(function (c) { if (!c.hidden) list.push(c); });
-    commutesFor(cls).forEach(function (c) { list.push(c); });
+    commutesFor(cls, iso).forEach(function (c) { list.push(c); });
     extrasOn(iso).forEach(function (c) { list.push(c); });
     /* a replacement or extra class that was cancelled stays on its day, struck through */
     (S.lessons || []).filter(function (l) { return l.extra && l.date === iso && l.status === 'Cancelled' && stu(l.studentId); }).forEach(function (l) {
@@ -268,7 +276,7 @@
       var d = addD(today, i), cls = classesOn(d);
       var aw = D.wake.on ? window.autoWake(d) : null;
       if (aw) out.push({ id: 'wk-' + d, theme: thRes({ category: 'wake' }), title: fmtName(D.wake.name, {}), date: d, time: aw.time, category: 'wake', alarm: 1, deviceId: '', virtual: 1, note: 'Automatic: ' + aw.off + ' min before the first ' + (aw.kind === 'commute' ? 'commute' : 'class') });
-      if (D.commute.on) commutesFor(cls).forEach(function (c) {   // rings when it is time to leave
+      if (D.commute.on) commutesFor(cls, d).forEach(function (c) {   // rings when it is time to leave
         var s = stu(c.sid) || {}, sc = Object.assign({}, stCfg(c.sid, 'c'), evOv(c.id, 'c')), ovC = evOv(c.id, 'c');
         out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: ovC.song ? 'ov:' + c.id + ':c' : (sc.song ? 'st:' + c.sid + ':c' : ''), title: fmtName(sc.name || D.commute.name, { student: s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
       });
