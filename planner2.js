@@ -337,7 +337,7 @@
       for (var i = 0; i < lead; i++) body += '<div class="cell off"></div>';
       for (var d = 1; d <= nd; d++) {
         var iso = y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + d).slice(-2), ps = dayEvents(iso).filter(function (p) { return p.category !== 'commute'; });
-        body += '<div class="cell' + (iso === t ? ' today' : '') + '" onclick="planForm(null,\'' + iso + '\')"><button class="dn" onclick="event.stopPropagation();pDay(\'' + iso + '\')" aria-label="Open day">' + d + '</button>'
+        body += '<div class="cell' + (iso === t ? ' today' : '') + '" onclick="pDay(\'' + iso + '\')" style="cursor:pointer"><button class="dn" onclick="event.stopPropagation();pDay(\'' + iso + '\')" aria-label="Open day">' + d + '</button>'
           + ps.slice(0, 4).map(function (p) {
             if (p.virtual) window._pvMap[p.id] = p;
             var go = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
