@@ -99,4 +99,37 @@
     var i = h.indexOf('<div class="head"');
     return i < 0 ? h + legend() : h.slice(0, i) + legend() + h.slice(i);
   };
+
+  /* ---- replacement / extra class: clicking it in the planner edits it (date, times, note) instead of opening Attendance ---- */
+  function t2m(t) { var a = String(t || '').split(':'); return (+a[0] || 0) * 60 + (+a[1] || 0); }
+  function m2t(m) { return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+  window.extraEdit = function (lid) {
+    var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
+    var st = (S.students || []).filter(function (x) { return x.id === l.studentId; })[0] || {}, t0 = l.time || '', e0 = '';
+    if (t0) { var m = t2m(t0) + Math.round((+l.hours || 1) * 60); e0 = m2t(Math.min(m, 1439)); }
+    var cx = l.status === 'Cancelled';
+    openDrawer('Edit class', '<div class="sub"><b>' + esc(st.name || '') + '</b> · ' + (/^Replacement/.test(l.note || '') ? 'Replacement class' : 'Extra class') + (cx ? ' · <span style="color:var(--red)">cancelled</span>' : '') + '</div>'
+      + '<div style="margin-top:10px"><label>Class date</label><input type="date" id="xeD" value="' + esc(l.date) + '"></div>'
+      + '<div class="row2"><div><label>Start time</label><input type="time" id="xeT" value="' + esc(t0) + '"></div><div><label>End time</label><input type="time" id="xeE" value="' + esc(e0) + '"></div></div>'
+      + '<div><label>Note</label><textarea id="xeN" style="min-height:70px" maxlength="200">' + esc(l.note || '') + '</textarea></div>'
+      + '<div class="tb" style="margin-top:10px"><button class="btn" onclick="extraOpts(\'' + lid + '\')">Alarm options</button><button class="btn" onclick="closeDrawer();ui.day=\'' + esc(l.date) + '\';go(\'attendance\')">Open attendance</button>'
+      + (cx ? '<button class="btn" onclick="extraStatus(\'' + lid + '\',\'Scheduled\')">Restore class</button>' : '<button class="btn dng" onclick="extraStatus(\'' + lid + '\',\'Cancelled\')">Class cancelled</button>') + '</div>',
+      '<button class="btn dng" onclick="extraDel(\'' + lid + '\')">Delete</button><span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="extraSave(\'' + lid + '\')">Save</button>');
+  };
+  window.extraSave = function (lid) {
+    var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
+    var d = $('xeD').value, t = $('xeT').value, e = $('xeE').value;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Enter the class date.', true); return; }
+    if (t || e) { if (!t || !e) { toast('Add both the start and end time.', true); return; } if (t2m(e) <= t2m(t)) { toast('The end time must be after the start time.', true); return; } l.hours = Math.round((t2m(e) - t2m(t)) / 60 * 100) / 100; }
+    l.date = d; l.time = t; l.note = ($('xeN').value || '').trim().slice(0, 200);
+    op('saveLesson', l); stash(); closeDrawer(); toast('Class updated'); render();
+  };
+  window.extraStatus = function (lid, status) {
+    var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
+    l.status = status; op('saveLesson', l); stash(); closeDrawer(); toast(status === 'Cancelled' ? 'Class cancelled.' : 'Class restored.'); render();
+  };
+  window.extraDel = function (lid) {
+    confirmBox('Delete this class?', '<div class="sub">It is removed from the planner and Attendance.</div>', 'Delete').then(function (ok) { if (!ok) return; var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return; S.lessons = S.lessons.filter(function (x) { return x.id !== lid; }); op('deleteLesson', { id: lid }); stash(); closeDrawer(); render(); toast('Class deleted'); });
+  };
+  window.extraOpts = function (lid) { var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; closeDrawer(); setTimeout(function () { if (l) window.evAlarm('x:' + lid, l.studentId); }, 60); };
 })();

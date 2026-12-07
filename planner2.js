@@ -114,7 +114,7 @@
     return (S.lessons || []).filter(function (l) { return l.extra && l.date === iso && (billable(l) || l.status === 'Scheduled') && stu(l.studentId); }).map(function (l) {
       var s = stu(l.studentId), st = l.time ? t2m(l.time) : -1, en = st >= 0 ? st + Math.round((+l.hours || 1) * 60) : -1;
       return { id: 'x:' + l.id, virtual: 1, kind: 'extra', sid: s.id, date: iso, time: l.time || '', endTime: st >= 0 ? m2t(en) : '', sm: st, em: en,
-        title: /^(Replacement class for|Additional class)/.test(l.note || '') ? l.note : (l.note || 'Extra class') + ': ' + classLabel(s), who: s.name, category: 'extra', lid: l.id, open: "ui.day='" + iso + "';go('attendance')" };
+        title: /^(Replacement class for|Additional class)/.test(l.note || '') ? l.note : (l.note || 'Extra class') + ': ' + classLabel(s), who: s.name, category: 'extra', lid: l.id, open: "extraEdit('" + l.id + "')" };
     }).filter(function (c) { return !(hdSet()[c.id] || pholHit(iso, c.sm, c.em)); });
   };
 
@@ -158,7 +158,7 @@
     /* a replacement or extra class that was cancelled stays on its day, struck through */
     (S.lessons || []).filter(function (l) { return l.extra && l.date === iso && l.status === 'Cancelled' && stu(l.studentId); }).forEach(function (l) {
       var s = stu(l.studentId), st = l.time ? t2m(l.time) : -1, en = st >= 0 ? st + Math.round((+l.hours || 1) * 60) : -1;
-      list.push({ id: 'xc:' + l.id, virtual: 0, kind: 'extra', sid: s.id, date: iso, time: l.time || '', endTime: st >= 0 ? m2t(en) : '', sm: st, em: en, title: /^(Replacement class for|Additional class)/.test(l.note || '') ? l.note : 'Extra class: ' + classLabel(s), who: s.name, category: 'extra', cancelled: 1, holiday: 1, open: "ui.day='" + iso + "';go('attendance')" });
+      list.push({ id: 'xc:' + l.id, virtual: 0, kind: 'extra', sid: s.id, date: iso, time: l.time || '', endTime: st >= 0 ? m2t(en) : '', sm: st, em: en, title: /^(Replacement class for|Additional class)/.test(l.note || '') ? l.note : 'Extra class: ' + classLabel(s), who: s.name, category: 'extra', cancelled: 1, holiday: 1, open: "extraEdit('" + l.id + "')" });
     });
     var wk = wakeEvent(iso); if (wk) list.push(wk);
     var f = ui.pc;

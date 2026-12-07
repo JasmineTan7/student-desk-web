@@ -928,7 +928,7 @@
     var g = GROUPS[e.group]; if (!g) return [];
     var folder = e.group === 'expense' ? (e.taxCat || 'General') : (g.short || g.label);
     return files(e).filter(function (f) { return f && f.id; }).map(function (f) {
-      return { id: f.id, path: [String(e.date).slice(0, 4), 'Expenses', sf(folder)], name: YY(e.date) + ' · ' + sf(e.item) + ' · RM' + (+e.amount || 0).toFixed(2) + ' · ' + (KINDN[f.kind] || 'File') + '.' + extOf(f) };
+      return { id: f.id, path: [String(e.date).slice(0, 4), 'Expenses', sf(folder)], name: YY(e.date) + ' ' + sf(e.item) + ' · ' + (KINDN[f.kind] || 'File') + '.' + extOf(f) };
     });
   }
   function stOf(id) { return (S.students || []).filter(function (s) { return s.id === id; })[0]; }
@@ -942,29 +942,48 @@
       var b = by[id], ms = b.rows.map(function (r) { return r.month; }).sort().filter(function (m, i, a) { return a.indexOf(m) === i; }), sids = b.rows.map(function (r) { return r.studentId; }).filter(function (m, i, a) { return a.indexOf(m) === i; });
       var st = stOf(sids[0]), who = st ? (sids.length > 1 ? (st.billTo || st.name) : st.name) : 'Unknown student';
       var pd = b.rows.map(function (r) { return r.paidOn; }).filter(Boolean).sort()[0] || ms[0] + '-01';
-      return { id: id, path: [ms[0].slice(0, 4), 'Incomes', sf(who)], name: YY(pd) + ' · ' + (ms.length > 1 ? ms[0] + ' to ' + ms[ms.length - 1] : ms[0]) + ' · ' + b.label + '.' + extOf(b.f) };
+      return { id: id, path: [ms[0].slice(0, 4), 'Incomes', sf(who)], name: YY(pd) + ' ' + (ms.length > 1 ? ms[0] + ' to ' + ms[ms.length - 1] : ms[0]) + ' · ' + b.label + '.' + extOf(b.f) };
     });
   }
   function resPlan() {
-    var r = (S.portfolio || []).filter(function (x) { return x.studentId === '_res'; })[0], out = [], seen = {};
-    try { (function walk(o) { if (!o || typeof o !== 'object') return; if (o.file && o.file.id && !seen[o.file.id]) { seen[o.file.id] = 1; out.push({ id: o.file.id, path: ['Resources'] }); } Object.keys(o).forEach(function (k) { walk(o[k]); }); })(JSON.parse(r.data || '{}')); } catch (e) { }
+    var out = [], seen = {};
+    function add(f, path) { if (f && f.id && !seen[f.id]) { seen[f.id] = 1; out.push({ id: f.id, path: path, label: f.name || 'Resource file' }); } }
+    (S.portfolio || []).forEach(function (r) {
+      var o = null; try { o = JSON.parse(r.data || '{}'); } catch (e) { } if (!o) return;
+      if (r.studentId === '_res') {
+        (o.groups || []).forEach(function (g) { add(g.syllabus && g.syllabus.file, ['Resources', 'Syllabus']); (g.items || []).forEach(function (it) { add(it.file, ['Resources']); }); });
+      } else {   // grade thresholds uploaded in a student's portfolio
+        var th = o.trk && o.trk.th; if (th) Object.keys(th).forEach(function (k) { add(th[k] && th[k].file, ['Resources', 'Grade Thresholds']); });
+      }
+    });
     return out;
   }
   async function moveAll(items, say) {
-    var done = 0, bad = 0, i;
-    for (i = 0; i < items.length; i += 20) {
-      if (say) say('Moving files… ' + Math.min(i + 20, items.length) + ' of ' + items.length);
-      var chunk = items.slice(i, i + 20);
-      try { var j = await post('moveFiles', { items: chunk }, 120000); ((j.result && j.result.r) || []).forEach(function (x) { if (x.ok) done++; else bad++; }); } catch (x) { bad += chunk.length; }
+    var done = 0, fails = [], queue = items.slice(), tries = {}, total = items.length;
+    while (queue.length) {
+      var chunk = queue.splice(0, 8);
+      if (say) say('Moving files… ' + done + ' of ' + total + ' done');
+      try {
+        var j = await post('moveFiles', { items: chunk }, 150000), byId = {};
+        ((j.result && j.result.r) || []).forEach(function (x) { byId[x.id] = x; });
+        chunk.forEach(function (it) {
+          var x = byId[it.id];
+          if (x && x.ok) done++;
+          else if ((!x || x.retry) && (tries[it.id] = (tries[it.id] || 0) + 1) < 4) queue.push(it);
+          else fails.push({ it: it, why: x ? x.why : 'No answer from Google Drive.' });
+        });
+      } catch (x) {
+        chunk.forEach(function (it) { if ((tries[it.id] = (tries[it.id] || 0) + 1) < 3) queue.push(it); else fails.push({ it: it, why: String((x && x.message) || x) }); });
+      }
     }
-    return { done: done, bad: bad };
+    return { done: done, fails: fails };
   }
   /* quietly tidy the files of one saved entry (errors are ignored; "Organise existing files" can be run later) */
   window.evTidy = function (items) { if (items && items.length) moveAll(items).catch(function () { }); };
   /* where a new payment proof / slip goes, and what it is called */
   window.evPayPlace = function (ids, ms, label, ext) {
     var st = stOf(ids[0]), multi = ids.length > 1, who = st ? (multi ? (st.billTo || st.name) : st.name) : 'Unknown student', info = window.payInfo ? payInfo(ids[0], ms[0]) : null;
-    return { path: [ms[0].slice(0, 4), 'Incomes', sf(who)], name: YY((info && info.paidOn) || todayISO()) + ' · ' + (ms.length > 1 ? ms[0] + ' to ' + ms[ms.length - 1] : ms[0]) + ' · ' + label + '.' + ext };
+    return { path: [ms[0].slice(0, 4), 'Incomes', sf(who)], name: YY((info && info.paidOn) || todayISO()) + ' ' + (ms.length > 1 ? ms[0] + ' to ' + ms[ms.length - 1] : ms[0]) + ' · ' + label + '.' + ext };
   };
 
   /* statements for one tax year, saved at the top of that year's folder, labelled 00. */
@@ -989,6 +1008,22 @@
     return { n: n, skipped: skipped };
   }
   function evYears() { var ys = {}; ys[todayISO().slice(0, 4)] = 1; (S.expenses || []).forEach(function (e) { ys[String(e.date).slice(0, 4)] = 1; }); (S.payments || []).forEach(function (p) { ys[String(p.month).slice(0, 4)] = 1; }); return Object.keys(ys).filter(Boolean).sort().reverse(); }
+  /* the first time the app is opened after a tax year ends, that year's statements are saved to Drive (once per device) */
+  (function autoYear(n) {
+    var y = String(+todayISO().slice(0, 4) - 1), key = 'sd_stm_' + y, done = false;
+    try { done = localStorage.getItem(key) === '1'; } catch (e) { }
+    if (done || window.__stmRun) return;
+    if (!(window.CFG && S && S.students && S.students.length && ((S.expenses || []).length || (S.payments || []).length))) { if (n < 40) setTimeout(function () { autoYear(n + 1); }, 3000); return; }
+    var has = (S.expenses || []).some(function (e) { return String(e.date).slice(0, 4) === y; }) || (S.payments || []).some(function (p) { return String(p.month).slice(0, 4) === y; });
+    try { if (!has) { localStorage.setItem(key, '1'); return; } } catch (e) { }
+    if (navigator.onLine === false) return;
+    window.__stmRun = 1;
+    setTimeout(async function () {
+      try { toast('Saving the ' + y + ' statements to Drive…'); var r = await saveStatements(y, function () { }); if (r.n) { try { localStorage.setItem(key, '1'); } catch (e) { } toast(y + ' statements saved to Drive (' + r.n + ' file' + (r.n === 1 ? '' : 's') + ').'); } }
+      catch (x) { toast('Could not save the ' + y + ' statements to Drive yet. It will try again next time, or use Accounts > Drive folders.', true); }
+      window.__stmRun = 0;
+    }, 5000);
+  })(0);
   window.evDrive = function () {
     var yo = evYears().map(function (y) { return '<option>' + y + '</option>'; }).join('');
     openDrawer('Drive folders', '<div class="hint">Student Desk Evidence has a <b>Resources</b> folder and one folder for each tax year (for example <b>2026</b>). Inside a tax year: the statements (named starting “00.”), an <b>Expenses</b> folder (one folder for each tax category or relief type) and an <b>Incomes</b> folder (one folder for each student). Files are named starting with the date as YYMMDD. A folder is made only when a file needs it.</div>'
@@ -1004,6 +1039,11 @@
   window.evOrganise = async function () {
     var items = []; all().forEach(function (e) { items = items.concat(expPlan(e)); }); items = items.concat(payPlan(), resPlan());
     if (!items.length) { evSay('There are no files to organise.'); return; }
-    try { var r = await moveAll(items, evSay); evSay(r.done + ' file' + (r.done === 1 ? '' : 's') + ' organised' + (r.bad ? ', ' + r.bad + ' could not be moved (deleted from Drive or not in the evidence folder).' : '.')); } catch (x) { evSay(''); toast(x.message || String(x), true); }
+    try {
+      var r = await moveAll(items, evSay), e = $('evSay');
+      if (!e) return;
+      e.textContent = r.done + ' file' + (r.done === 1 ? '' : 's') + ' organised' + (r.fails.length ? '. These ' + r.fails.length + ' could not be moved:' : '.');
+      if (r.fails.length) { var ul = document.createElement('div'); ul.style.cssText = 'margin-top:8px;font-size:12.5px;display:grid;gap:6px'; r.fails.slice(0, 40).forEach(function (f) { var d = document.createElement('div'); d.textContent = (f.it.name || f.it.label || f.it.path.join(' / ')) + ': ' + f.why; ul.appendChild(d); }); e.appendChild(ul); }
+    } catch (x) { evSay(''); toast(x.message || String(x), true); }
   };
 })();
