@@ -1029,7 +1029,8 @@
     openDrawer('Drive folders', '<div class="hint">Student Desk Evidence has a <b>Resources</b> folder and one folder for each tax year (for example <b>2026</b>). Inside a tax year: the statements (named starting “00.”), an <b>Expenses</b> folder (one folder for each tax category or relief type) and an <b>Incomes</b> folder (one folder for each student). Files are named starting with the date as YYMMDD. A folder is made only when a file needs it.</div>'
       + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Statements</h3><div class="sub">Saves the Financial Statement, Income Summary, Full Income Report, Expense Summary and Detailed Expense Summary (with documents) for a tax year. Saving again replaces the older copy.</div><div class="tb"><select id="evY" aria-label="Tax year">' + yo + '</select><button class="btn dark" onclick="evSaveSt()">Save statements to Drive</button></div></div>'
       + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Existing files</h3><div class="sub">Moves and renames the files already in Drive into these folders, using the dates and names saved in the app. Files the app does not know about are left where they are. Safe to run again.</div><div class="tb"><button class="btn dark" onclick="evOrganise()">Organise existing files</button></div></div>'
-      + '<div id="evSay" class="sub" style="margin-top:12px" aria-live="polite"></div>', '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Close</button>');
+      + '<div id="evWho" class="sub" style="margin-top:12px"></div><div id="evSay" class="sub" style="margin-top:12px" aria-live="polite"></div>', '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Close</button>');
+    post('driveWho', {}).then(function (j) { var e = $('evWho'), r = (j && j.result) || {}; if (e) e.textContent = 'The app reads and writes Drive as: ' + (r.email || 'unknown') + (r.folderOwner && r.folderOwner !== r.email ? ' (the evidence folder belongs to ' + r.folderOwner + ')' : '') + '. Files it cannot open must belong to, or be shared with, this account.'; }).catch(function () { var e = $('evWho'); if (e) e.textContent = 'Redeploy the newest Code.gs to see which Google account the app uses.'; });
   };
   function evSay(t) { var e = $('evSay'); if (e) e.textContent = t; }
   window.evSaveSt = async function () {
@@ -1043,7 +1044,7 @@
       var r = await moveAll(items, evSay), e = $('evSay');
       if (!e) return;
       e.textContent = r.done + ' file' + (r.done === 1 ? '' : 's') + ' organised' + (r.fails.length ? '. These ' + r.fails.length + ' could not be moved:' : '.');
-      if (r.fails.length) { var ul = document.createElement('div'); ul.style.cssText = 'margin-top:8px;font-size:12.5px;display:grid;gap:6px'; r.fails.slice(0, 40).forEach(function (f) { var d = document.createElement('div'); d.textContent = (f.it.name || f.it.label || f.it.path.join(' / ')) + ': ' + f.why; ul.appendChild(d); }); e.appendChild(ul); }
+      if (r.fails.length) { var ul = document.createElement('div'); ul.style.cssText = 'margin-top:8px;font-size:12.5px;display:grid;gap:6px'; r.fails.slice(0, 40).forEach(function (f) { var d = document.createElement('div'); d.textContent = (f.it.name || f.it.label || f.it.path.join(' / ')) + ': ' + f.why + ' '; var a = document.createElement('a'); a.href = 'https://drive.google.com/open?id=' + encodeURIComponent(f.it.id); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Try opening in Drive'; d.appendChild(a); ul.appendChild(d); }); e.appendChild(ul); }
     } catch (x) { evSay(''); toast(x.message || String(x), true); }
   };
 })();
