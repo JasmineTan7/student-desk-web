@@ -255,7 +255,7 @@
   function dayItems(iso) {
     try {
       var f = ui.pc; ui.pc = '';
-      var l = dayEvents(iso).filter(function (p) { return p.category !== 'commute' && p.category !== 'wake' && !p.cancelled && !p.holiday; });
+      var l = dayEvents(iso).filter(function (p) { return p.category !== 'commute' && p.category !== 'wake' && p.category !== 'shol' && !p.cancelled && !p.holiday; });
       ui.pc = f; return l;
     } catch (e) { return []; }
   }

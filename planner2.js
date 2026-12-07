@@ -32,6 +32,11 @@
   function datesOf(p) { var out = [], d = p.date, e = endDateOf(p), n = 0; while (d <= e && n++ < 400) { out.push(d); d = addD(d, 1); } return out; }
   function endTimeOf(p) { return p.endTime && t2m(p.endTime) > t2m(p.time) ? p.endTime : m2t(t2m(p.time) + 60); }
   function ids(p) { return String(p.studentIds || '').split(',').filter(Boolean); }
+  /* a group class on a Student Holiday is stored as _g:<group name lower case, URL-encoded> beside the student ids */
+  function gOf(i) { return /^_g:/.test(i) ? decodeURIComponent(i.slice(3)) : ''; }
+  function gTitle(i) { var k = gOf(i); if (!k) return (stu(i) || {}).name || ''; return (typeof gbName === 'function' ? gbName(k) : k) + ' (group)'; }
+  function inGroupOn(s, k, iso) { try { return slotParts(s, { date: iso }).some(function (x) { return /^g:/.test(x.v) && x.v.slice(2).toLowerCase() === k; }); } catch (e) { return false; } }
+  function grpHoliday(p, sid, iso) { var s = stu(sid); return !!s && ids(p).some(function (i) { var k = gOf(i); return k && inGroupOn(s, k, iso); }); }
   function stu(id) { return (S.students || []).find(function (x) { return x.id === id; }); }
   function fullDay(iso) { return FULLDAY[dowOf(iso)].slice(0, 3) + ' ' + dmy(iso); }
   var HOLN = ['Personal Holiday', 'Student Holiday', 'Replaced'];
@@ -70,7 +75,7 @@
 
   /* ---- student holidays ---- */
   function onStudentHoliday(sid, iso, sm, em) {
-    return (S.plans || []).some(function (p) { return p.category === 'shol' && p.date <= iso && endDateOf(p) >= iso && ids(p).indexOf(sid) >= 0 && hitWin(holWin(p, iso), sm, em); });
+    return (S.plans || []).some(function (p) { return p.category === 'shol' && p.date <= iso && endDateOf(p) >= iso && (ids(p).indexOf(sid) >= 0 || grpHoliday(p, sid, iso)) && hitWin(holWin(p, iso), sm, em); });
   }
 
   /* ---- generated Work + commute blocks for one date ---- */
@@ -200,11 +205,16 @@
 
   /* ---- Holidays => attendance filled in: Student Holiday = Absent, Personal Holiday = Cancelled (for every student) ---- */
   function holStatus(ev) { return ev.category === 'phol' ? ['Cancelled', 'Personal Holiday'] : ['Cancelled', 'Student Holiday']; }
-  function holStudents(ev) { return ev.category === 'phol' ? (S.students || []).filter(isActive) : ids(ev).map(stu).filter(Boolean); }
+  function holStudents(ev, d) {
+    if (ev.category === 'phol') return (S.students || []).filter(isActive);
+    var out = ids(ev).filter(function (i) { return !gOf(i); }).map(stu).filter(Boolean);
+    (S.students || []).forEach(function (s) { if (out.indexOf(s) < 0 && ids(ev).some(function (i) { var k = gOf(i); return k && (d ? inGroupOn(s, k, d) : groupsOf(s).some(function (g) { return g.toLowerCase() === k; })); })) out.push(s); });
+    return out;
+  }
   function applyHoliday(ev) {
     var hs = holStatus(ev);
     datesOf(ev).forEach(function (d) {
-      holStudents(ev).forEach(function (s) {
+      holStudents(ev, d).forEach(function (s) {
         if (schedDays(s).indexOf(dowOf(d)) < 0) return;
         if (holTimed(ev)) { var tm = studentTimes(s)[dowOf(d)]; if (!tm) return; var c0 = t2m(tm); if (!hitWin(holWin(ev, d), c0, c0 + Math.round((+s.defaultHours || 1) * 60))) return; }
         var l = S.lessons.find(function (x) { return x.date === d && x.studentId === s.id && !x.extra; });
@@ -249,7 +259,7 @@
     (S.plans || []).forEach(function (p) {
       if (p.category !== 'shol') return;
       var day = addD(p.date, -1); if (day < today) return;
-      var names = ids(p).map(function (i) { return (stu(i) || {}).name; }).filter(Boolean).join(', ');
+      var names = ids(p).map(gTitle).filter(Boolean).join(', ');
       out.push({ id: 'rem-' + p.id, title: 'Student Holiday tomorrow: ' + names, date: day, time: REMIND_AT, category: 'personal', alarm: 1, deviceId: '',
         note: 'No class' + (p.date === endDateOf(p) ? ' on ' + dmy(p.date) : ' from ' + dmy(p.date) + ' to ' + dmy(endDateOf(p))) });
     });
@@ -307,7 +317,7 @@
     var tm = isHol(p.category) ? '<span class="mono">' + holText(p, p._on || p.date) + '</span>' : (p.category === 'extra' && !p.time) ? '<span class="mono">No time</span>' : '<span class="mono">' + esc(p.time) + (p.endTime ? '–' + esc(p.endTime) : '') + '</span>';
     var evn = p.virtual && p.kind !== 'commute' && typeof evOv === 'function' ? evOv(p.id, 'n') : '';
     var sub = p.cancelled ? '<span class="sub">' + (p.replaced ? 'Class replaced' : 'Class cancelled') + '</span>' : p.virtual ? ((p.who || (typeof evn === 'string' && evn)) ? '<span class="sub">' + esc([p.who, typeof evn === 'string' ? evn : ''].filter(Boolean).join(' · ')) + '</span>' : '') : (p.note ? '<span class="sub">' + esc(p.note) + '</span>' : '');
-    var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(function (i) { return (stu(i) || {}).name; }).join(', ') + '</span>' : '';
+    var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(gTitle).join(', ') + '</span>' : '';
     return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm">' + esc(p.title || CATS[p.category]) + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
   }
   PAGES.planner = function () {
@@ -375,7 +385,7 @@
     var act = (S.students || []).filter(function (s) { return isActive(s) || sel[s.id]; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     openDrawer(id ? 'Edit item' : 'New item',
       '<div><label>Type</label><select id="pC" onchange="pcat()">' + Object.keys(CATS).map(function (k) { return '<option value="' + k + '"' + (p.category === k ? ' selected' : '') + '>' + ({ work: 'Red: Work', personal: 'Blue: Personal', wake: 'Yellow: Wake-up', phol: 'Amber: Personal Holiday', shol: 'Grey: Student Holiday' })[k] + '</option>'; }).join('') + '</select><div class="hint" id="pTHint"></div></div>'
-      + '<div id="pStud"><label>Which students are on holiday?</label><div class="days">' + act.map(function (s) { return '<label class="chk day"><input type="checkbox" class="pst" value="' + s.id + '"' + (sel[s.id] ? ' checked' : '') + '> ' + esc(s.name) + '</label>'; }).join('') + '</div></div>'
+      + '<div id="pStud"><label>Which students or group classes are on holiday?</label><div class="days">' + act.map(function (s) { return '<label class="chk day"><input type="checkbox" class="pst" value="' + s.id + '"' + (sel[s.id] ? ' checked' : '') + '> ' + esc(s.name) + '</label>'; }).join('') + '</div>' + (typeof groupNames === 'function' && groupNames().length ? '<label style="margin-top:10px">Group classes</label><div class="days">' + groupNames().map(function (g) { var v = '_g:' + encodeURIComponent(g.toLowerCase()); return '<label class="chk day"><input type="checkbox" class="pst" value="' + v + '"' + (sel[v] ? ' checked' : '') + '> ' + esc(g) + '</label>'; }).join('') + '</div>' : '') + '</div>'
       + '<div><label>Title' + '</label><input id="pT" value="' + esc(p.title) + '" placeholder="Optional for holidays"></div>'
       + '<div class="row2"><div><label>' + 'Date / From' + '</label><input type="date" id="pD" value="' + p.date + '"></div><div id="pEndRow"><label>To (last day)</label><input type="date" id="pEd" value="' + esc(p.endDate || p.date) + '"></div></div>'
       + '<div class="row2" id="pTimeRow"><div><label>Start time</label><input type="time" id="pTm" value="' + esc(p.time) + '" onchange="pStart()"></div><div id="pEtBox"><label>End time</label><input type="time" id="pEt" value="' + esc(endTimeOf(p)) + '"></div></div>'
@@ -405,7 +415,7 @@
     if (h && o.endDate < o.date) { toast('The last day must be on or after the first day.', true); return; }
     if (h && o.endDate === o.date && o.endTime && t2m(o.endTime) <= t2m(o.time)) { toast('The until time must be after the from time.', true); return; }
     if (c === 'shol' && !o.studentIds) { toast('Tick at least one student.', true); return; }
-    if (!o.title) { if (!h) { toast('Add a title.', true); return; } o.title = c === 'phol' ? 'Personal Holiday' : 'Student Holiday: ' + ids(o).map(function (i) { return (stu(i) || {}).name; }).join(', '); }
+    if (!o.title) { if (!h) { toast('Add a title.', true); return; } o.title = c === 'phol' ? 'Personal Holiday' : 'Student Holiday: ' + ids(o).map(gTitle).join(', '); }
     var clashes = c === 'shol' ? [] : findClashes(o);
     function commit() {
       if (old && isHol(old.category)) clearHoliday(old);

@@ -689,7 +689,72 @@
   document.addEventListener('visibilitychange', function () { if (!document.hidden) setTimeout(mqFlush, 1500); });
   setInterval(mqFlush, 60000); setTimeout(mqFlush, 6000);
 
+  /* ---- a class-dates notice, e.g.  "Physics - Jasmine / Tuesdays 9am-10:30am - 1/12, 8/12 ... / class resumes on 1/1/27" ----
+     Classes happen only on the listed dates, so every other day of that weekday up to the resume date is a holiday for that group class. Read here, no AI needed. */
+  function isoAdd(iso, n) { var d = new Date(iso + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function pDate(tok, ref) {
+    var m = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/.exec(tok); if (!m) return '';
+    var d = +m[1], mo = +m[2], y = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : 0;
+    function mk(yy) { return yy + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2); }
+    if (y) return mk(y);
+    var best = '', bd = 1e9, ry = +ref.slice(0, 4);
+    [ry - 1, ry, ry + 1].forEach(function (yy) { var iso = mk(yy), diff = Math.abs((new Date(iso + 'T12:00:00Z') - new Date(ref + 'T12:00:00Z')) / 86400000); if (diff < bd) { bd = diff; best = iso; } });
+    return best;
+  }
+  var WDK = { mon: 'Mon', tue: 'Tue', wed: 'Wed', thu: 'Thu', fri: 'Fri', sat: 'Sat', sun: 'Sun' };
+  function parseSched(text) {
+    var ref = todayISO(), lines = String(text).split(/\r?\n/).map(function (x) { return x.replace(/[\t ]+/g, ' ').trim(); }), blocks = [], head = null, resume = '', i;
+    var rm = /resum\w*\s+(?:on\s+)?(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/i.exec(text); if (rm) resume = pDate(rm[1], ref);
+    for (i = 0; i < lines.length; i++) {
+      var ln = lines[i]; if (!ln) continue;
+      var h = /^([A-Za-z][A-Za-z &]*?)\s*[-–]\s*([A-Za-z][A-Za-z .]*)$/.exec(ln);
+      if (h && !/\d/.test(ln) && !WDK[h[1].slice(0, 3).toLowerCase()]) { head = { subject: h[1].trim(), tutor: h[2].trim() }; continue; }
+      var d = /^(mon|tue|wed|thu|fri|sat|sun)[a-z]*\s+(.*)$/i.exec(ln);
+      if (d && head) {
+        var dates = (d[2].match(/\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/g) || []).map(function (t) { return pDate(t, ref); }).filter(Boolean);
+        if (dates.length) blocks.push({ subject: head.subject, tutor: head.tutor, dow: WDK[d[1].slice(0, 3).toLowerCase()], when: d[2].split(/\s[-–]\s*\d{1,2}\/\d{1,2}/)[0].trim(), dates: dates.sort() });
+      }
+    }
+    return blocks.length && (resume || /only these dates/i.test(text)) ? { blocks: blocks, resume: resume } : null;
+  }
+  function dowIso(iso) { return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(iso + 'T12:00:00Z').getUTCDay()]; }
+  function schedPlans(b, resume) {
+    var out = [], first = b.dates[0], last = b.dates[b.dates.length - 1], end = resume ? isoAdd(resume, -1) : last.slice(0, 7) + '-' + ('0' + new Date(Date.UTC(+last.slice(0, 4), +last.slice(5, 7), 0)).getUTCDate()).slice(-2), x;
+    for (x = first; x < last; x = isoAdd(x, 1)) if (dowIso(x) === b.dow && b.dates.indexOf(x) < 0) out.push({ from: x, to: x });   // a week skipped between the listed dates
+    if (end > last) out.push({ from: isoAdd(last, 1), to: end });                                                                      // after the last class until it resumes
+    return out;
+  }
+  function openSched(sc) {
+    var names = typeof groupNames === 'function' ? groupNames() : [], rows = '', n = 0, notes = [];
+    sc.blocks.forEach(function (b, bi) {
+      var hits = names.filter(function (g) { return g.toLowerCase().indexOf(b.subject.toLowerCase()) >= 0; }), pl = schedPlans(b, sc.resume);
+      rows += '<div style="border-top:1px solid var(--bd);padding:8px 0"><b>' + esc(b.subject) + '</b> · ' + esc(b.dow) + ' ' + esc(b.when) + '<div class="sub">Classes on ' + b.dates.map(function (d) { return d.slice(8) + '/' + d.slice(5, 7); }).join(', ') + (sc.resume ? ', resumes ' + sc.resume.slice(8) + '/' + sc.resume.slice(5, 7) + '/' + sc.resume.slice(0, 4) : '') + '</div>';
+      if (!hits.length) rows += '<div class="sub" style="color:var(--red)">No group class with “' + esc(b.subject) + '” in its name. Add the group to the students first.</div>';
+      else if (!pl.length) rows += '<div class="sub">No missing classes in these dates.</div>';
+      else {
+        rows += '<div class="sub" style="margin:4px 0">Holiday (no class): ' + pl.map(function (q) { var f = q.from.slice(8) + '/' + q.from.slice(5, 7); return q.from === q.to ? f : f + ' to ' + q.to.slice(8) + '/' + q.to.slice(5, 7); }).join(', ') + '</div>';
+        hits.forEach(function (g) { n++; rows += '<label class="chk" style="display:block"><input type="checkbox" class="scG" data-b="' + bi + '" value="' + esc(g.toLowerCase()) + '" checked> ' + esc(g) + '</label>'; });
+      }
+      rows += '</div>';
+    });
+    window._sched = sc;
+    openDrawer('Class dates from message', '<div class="hint">Classes run only on the dates listed. The other days are saved as a Student Holiday for the group class, so they leave the planner, widgets and attendance. Untick a group to skip it.</div>' + rows,
+      '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button>' + (n ? '<button class="btn pri" onclick="schedSave()">Save holidays</button>' : ''));
+  }
+  window.schedSave = function () {
+    var sc = window._sched, made = 0;
+    [].slice.call(document.querySelectorAll('.scG:checked')).forEach(function (c) {
+      var b = sc.blocks[+c.dataset.b], key = '_g:' + encodeURIComponent(c.value), nm = (typeof gbName === 'function' ? gbName(c.value) : c.value);
+      schedPlans(b, sc.resume).forEach(function (q) {
+        var o = { id: uid(), title: 'Student Holiday: ' + nm + ' (group)', date: q.from, category: 'shol', note: 'No class (from message)', time: '00:00', endTime: '', endDate: q.to, studentIds: key, alarm: '', alarmName: '', repeat: '', deviceId: '' };
+        S.plans = (S.plans || []).concat([o]); op('savePlan', o); if (window.applyHoliday) applyHoliday(o); made++;
+      });
+    });
+    stash(); closeDrawer(); render(); toast(made ? made + ' holiday' + (made === 1 ? '' : 's') + ' saved for the group class.' : 'Nothing to save.');
+  };
+
   window.shareHoliday = function (text) {
+    var sch = parseSched(text); if (sch) { if (typeof go === 'function' && ui.page !== 'planner') go('planner'); openSched(sch); return; }
     var local = parseHol(text), wordy = isWordy(text);
     if (!window.S || !S.claudeReady || !window.post) {
       if (wordy) { toast('Replacement and extra-class messages need the free AI service saved in Settings.', true); return; }
