@@ -112,9 +112,24 @@
         to = hit.sm; from = to - c.commute;
       }
       if (from < 0 || to <= from) return;
-      out.push({ id: 'c:' + c.sid + ':' + c.date + (c.lid ? '#' + c.lid : ''), virtual: 1, kind: 'commute', sid: c.sid, date: c.date, time: m2t(from), endTime: m2t(to), sm: from, em: to, title: 'Commute: ' + (stu(c.sid) || {}).name, category: 'commute' });
+      var nm = (stu(c.sid) || {}).name;
+      out.push({ id: 'c:' + c.sid + ':' + c.date + (c.lid ? '#' + c.lid : ''), virtual: 1, kind: 'commute', sid: c.sid, date: c.date, time: m2t(from), endTime: m2t(to), sm: from, em: to, title: 'Commute: ' + nm, names: nm, loc: ((stu(c.sid) || {}).location || '').trim().toLowerCase(), order: c.sm, category: 'commute' });
     });
-    return out;
+    /* commutes to the same place that overlap in time are one trip: the longer commute takes priority and the title lists every student, e.g. "Commute: A, B" */
+    var merged = [], k;
+    out.sort(function (x, y) { return (y.em - y.sm) - (x.em - x.sm) || x.order - y.order; }).forEach(function (c) {
+      var m = null;
+      if (c.loc) for (k = 0; k < merged.length; k++) if (merged[k].loc === c.loc && c.sm < merged[k].em && c.em > merged[k].sm) { m = merged[k]; break; }
+      if (!m) { merged.push(c); c.group = [c]; return; }
+      m.group.push(c);
+      m.sm = Math.min(m.sm, c.sm); m.em = Math.max(m.em, c.em); m.time = m2t(m.sm); m.endTime = m2t(m.em);
+    });
+    merged.forEach(function (m) {
+      if (m.group.length < 2) return;
+      var seen = {}, list = m.group.slice().sort(function (x, y) { return x.order - y.order; }).map(function (g) { return g.names; }).filter(function (n) { return n && !seen[n] && (seen[n] = 1); });
+      m.names = list.join(', '); m.title = 'Commute: ' + m.names;
+    });
+    return merged.sort(function (x, y) { return x.sm - y.sm; });
   }
 
   /* ---- extra / replacement classes (from Attendance) ---- */
@@ -278,7 +293,7 @@
       if (aw) out.push({ id: 'wk-' + d, theme: thRes({ category: 'wake' }), title: fmtName(D.wake.name, {}), date: d, time: aw.time, category: 'wake', alarm: 1, deviceId: '', virtual: 1, note: 'Automatic: ' + aw.off + ' min before the first ' + (aw.kind === 'commute' ? 'commute' : 'class') });
       if (D.commute.on) commutesFor(cls, d).forEach(function (c) {   // rings when it is time to leave
         var s = stu(c.sid) || {}, sc = Object.assign({}, stCfg(c.sid, 'c'), evOv(c.id, 'c')), ovC = evOv(c.id, 'c');
-        out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: ovC.song ? 'ov:' + c.id + ':c' : (sc.song ? 'st:' + c.sid + ':c' : ''), title: fmtName(sc.name || D.commute.name, { student: s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
+        out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: ovC.song ? 'ov:' + c.id + ':c' : (sc.song ? 'st:' + c.sid + ':c' : ''), title: fmtName(sc.name || D.commute.name, { student: c.names || s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
       });
       if (on && D.end.on) cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0; })).forEach(function (c) {   // first ring + 3 snoozes of 5 min
         var ovE = evOv(c.id, 'e'), sc = Object.assign({}, stCfg(c.sid, 'e'), ovE); out.push({ id: 'end-' + c.id, theme: stTh(sc, D.end.theme), toneId: ovE.song ? 'ov:' + c.id + ':e' : (sc.song ? 'st:' + c.sid + ':e' : ''), title: fmtName(sc.name || D.end.name, { title: c.title, time: c.endTime, student: (stu(c.sid) || {}).name }), date: d, time: c.endTime, category: 'work', alarm: 1, deviceId: '', note: c.title, virtual: 1, maxRing: END_RINGS, snoozeMs: END_SNOOZE });
