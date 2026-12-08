@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=147" defer></script>
-<script src="accounts.js?v=147" defer></script>
-<script src="layout.js?v=147" defer></script>
-<script src="planner2.js?v=147" defer></script>
-<script src="v38.js?v=147" defer></script>
-<script src="pay.js?v=147" defer></script>
-<script src="exams.js?v=147" defer></script>
-<script src="portfolio.js?v=147" defer></script>
-<script src="resources.js?v=147" defer></script>
-<script src="reorg.js?v=147" defer></script>
+<script src="lib.js?v=148" defer></script>
+<script src="accounts.js?v=148" defer></script>
+<script src="layout.js?v=148" defer></script>
+<script src="planner2.js?v=148" defer></script>
+<script src="v38.js?v=148" defer></script>
+<script src="pay.js?v=148" defer></script>
+<script src="exams.js?v=148" defer></script>
+<script src="portfolio.js?v=148" defer></script>
+<script src="resources.js?v=148" defer></script>
+<script src="reorg.js?v=148" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -511,7 +511,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 147</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 148</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -600,6 +600,7 @@ function gKeysOf(st){return groupsOf(st).map(function(g){return g.toLowerCase()}
 function gbAll(){var v=(S.settings||{}).groupBilling;if(v){try{return JSON.parse(v)||{}}catch(e){}}try{return (JSON.parse((S.settings||{}).alarmDefaults||'{}')||{})._gb||{}}catch(e){return {}}}
 function gbName(gk){var n='';(S.students||[]).forEach(function(x){groupsOf(x).forEach(function(g){if(g.toLowerCase()===gk&&!n)n=g})});return n||gk}
 function gbRate(gk,iso){var c=gbAll()[gk],v=null;((c&&c.rates)||[]).slice().sort(function(a,b){return a.f<b.f?-1:1}).forEach(function(r){if(r.f<=iso)v=+r.r});return v}
+function gbPayer(gk){var c=gbAll()[gk]||{},p=String(c.payer||'').trim();if(p)return p;var m=S.students.filter(function(st){return gKeysOf(st).indexOf(gk)>=0}).sort(function(a,b){return a.name.localeCompare(b.name)});return m.length?(m[0].billTo||m[0].name):'–'}
 function gbSave(gk,c){var o=gbAll();o[gk]=c;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.groupBilling=js;op('saveSettings',{groupBilling:js});stash()}
 /* the saved slots, with one repair: a student in a group class whose class day was left on the subject (the form's first choice) and has no group chosen anywhere gets the group whose name contains that subject */
 function slotMap(st){
@@ -654,7 +655,7 @@ function gbCard(){
   var ks={};S.students.forEach(function(st){gKeysOf(st).forEach(function(k){ks[k]=1})});var l=Object.keys(ks).sort();if(!l.length)return '';
   var cf=gbAll();
   return '<div class="card" style="margin-bottom:14px"><strong>Group classes</strong><div class="sub" style="margin:2px 0 8px">Billed once per class at the class rate, whatever the number of students.</div><div class="tw"><table><thead><tr><th>Class</th><th class="num">Students</th><th class="num">Rate / hr</th><th>Who pays</th><th></th></tr></thead><tbody>'
-   +l.map(function(k){var c=cf[k]||{},r=gbRate(k,todayISO()),n=S.students.filter(function(st){return gKeysOf(st).indexOf(k)>=0}).length;return '<tr><td>'+esc(gbName(k))+'</td><td class="num">'+n+'</td><td class="num mono">'+(r==null?'<span class="badge b-a">no rate</span>':rm(r))+'</td><td>'+(c.mode==='split'?'Split equally':esc(c.payer||'First student\'s Bill to'))+'</td><td class="num"><button class="btn sm" onclick="gbForm(\''+k.replace(/'/g,"\\'")+'\')">Edit</button></td></tr>'}).join('')+'</tbody></table></div></div>';
+   +l.map(function(k){var c=cf[k]||{},r=gbRate(k,todayISO()),n=S.students.filter(function(st){return gKeysOf(st).indexOf(k)>=0}).length;return '<tr><td>'+esc(gbName(k))+'</td><td class="num">'+n+'</td><td class="num mono">'+(r==null?'<span class="badge b-a">no rate</span>':rm(r))+'</td><td>'+(c.mode==='split'?'Split equally':esc(gbPayer(k)))+'</td><td class="num"><button class="btn sm" onclick="gbForm(\''+k.replace(/'/g,"\\'")+'\')">Edit</button></td></tr>'}).join('')+'</tbody></table></div></div>';
 }
 function lines(month,from,to){
   var out=[];
