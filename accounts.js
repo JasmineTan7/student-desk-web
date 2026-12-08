@@ -174,14 +174,14 @@
     }
     var note = acc.group !== 'all' && GROUPS[acc.group].note ? '<div class="hint" style="margin:6px 0">' + esc(GROUPS[acc.group].note) + '</div>' : '';
     var k = function (t, v, s) { return '<div class="card"><h3 style="color:var(--tx)">' + t + '</h3><div class="big" style="font-size:24px">' + v + '</div><div class="sub">' + s + '</div></div>'; };
-    return '<div class="head"><h1>Accounts</h1><button class="btn" onclick="finStatement()">Financial Statement</button><button class="btn" onclick="evDrive()">Drive folders</button><button class="btn dark" onclick="accForm()">+ Add entry</button></div>'
+    return '<div class="head accH"><h1>Accounts</h1></div><div class="accbar"><button class="btn" onclick="evDrive()">Backup</button><button class="btn" onclick="finStatement()">Financial Statement</button><button class="btn dark" onclick="accForm()">+ Entry</button></div>'
       + '<div style="margin-bottom:12px;overflow-x:auto">' + tabs + '</div>'
       + '<div class="card" style="margin-bottom:14px;display:grid;gap:10px">'
       + '<div class="tb"><select onchange="accYear(this.value)" aria-label="Year">' + yopt + '</select><input type="date" value="' + acc.from + '" onchange="accSet(\'from\',this.value)" aria-label="From"><span class="sub">to</span><input type="date" value="' + acc.to + '" onchange="accSet(\'to\',this.value)" aria-label="To">'
-      + (acc.group === 'expense' || acc.group === 'all' ? '<select onchange="accSet(\'ded\',this.value)" aria-label="Tax treatment"><option value="all">Deductible + non-deductible</option><option value="ded"' + (acc.ded === 'ded' ? ' selected' : '') + '>Tax-deductible only</option><option value="non"' + (acc.ded === 'non' ? ' selected' : '') + '>Non-deductible only</option></select>' : '')
-      + (acc.group === 'expense' || acc.group === 'all' ? fIcon('<select onchange="accSet(\'cat\',this.value)" aria-label="Tax category">' + catOpts + '</select>', !!acc.cat, 'Filter by tax category') : '')
+      + (acc.group === 'expense' || acc.group === 'all' ? '<span class="accfl"><select onchange="accSet(\'ded\',this.value)" aria-label="Tax treatment"><option value="all">All Expenses</option><option value="ded"' + (acc.ded === 'ded' ? ' selected' : '') + '>Tax-deductible only</option><option value="non"' + (acc.ded === 'non' ? ' selected' : '') + '>Non-deductible only</option></select>' : '')
+      + (acc.group === 'expense' || acc.group === 'all' ? fIcon('<select onchange="accSet(\'cat\',this.value)" aria-label="Tax category">' + catOpts + '</select>', !!acc.cat, 'Filter by tax category') + '</span>' : '')
       + '<input type="search" id="accQ" placeholder="Search item, shop, category, amount…" value="' + esc(acc.q) + '" oninput="accSearch(this.value)" style="flex:1;min-width:200px"></div>'
-      + '<div class="tb"><button class="btn" onclick="accReportPdf()">Expense Summary</button><button class="btn" onclick="accEvidencePdf()">Expense (Documents)</button><button class="btn" onclick="accExpenseReport()">Expense Report</button><span class="sub">for: ' + esc(scopeLabel()) + ', ' + range() + ' (' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ')</span></div></div>'
+      + '<div class="tb"><button class="btn" onclick="accReportPdf()">Expense Statement</button><button class="btn" onclick="accEvidencePdf()">Evidence</button><button class="btn" onclick="accExpenseReport()">Tax Records</button><span class="sub">for: ' + esc(scopeLabel()) + ', ' + range() + ' (' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ')</span></div></div>'
       + '<div class="grid" style="margin-bottom:6px">' + k('Total', rm(sum(list)), list.length + ' entries') + k('Tax-deductible', rm(ded), 'Including reliefs') + k('Non-deductible', rm(non), 'Not claimable') + k('Evidence missing', miss, miss ? 'Add the missing files' : 'All complete') + '</div>'
       + note + body
       + '<div class="hint" style="margin-top:16px">Category suggestions follow general LHDN rules (sections 33 and 39 of the Income Tax Act 1967) and are not tax advice. Relief limits shown are the YA 2025 amounts: confirm the current limits with LHDN or your tax agent. Keep receipts for 7 years.</div>';
@@ -847,18 +847,6 @@
       return true;
     }).sort(function (x, y) { return x.date < y.date ? -1 : x.date > y.date ? 1 : 0; });
   }
-  window.accExpenseReport = async function () {
-    var per = await periodBox('Expense Report', expYears(), 'Gives a ZIP with the full expense report (PDF, a header for each month) and every receipt and proof in folders. It uses the category and tax filters now selected: ' + esc(scopeLabel()) + '.', 'Download');
-    if (!per) return;
-    var list = expList(per.from, per.to, true); if (!list.length) { toast('There are no expenses in that period.', true); return; }
-    try {
-      msg('Building the expense report…');
-      var doc = expenseReportDoc(list, per.from, per.to, scopeLabel()), nm = 'Expense Report ' + per.from + ' to ' + per.to;
-      var z = await zipEntries(list, false, [{ name: nm + '.pdf', data: doc.bytes() }]);
-      await L.saveBlob(L.safeName(nm) + '.zip', z); msg('Expense Report ready');
-    } catch (x) { toast(x.message || String(x), true); }
-  };
-
   /* ----- Full Income Report: every bill by month, and the payment proofs ----- */
   async function placeFile(doc, f) {
     var d = { label: 'Payment proof', img: null, note: '' }, c = await fetchFile(f);
@@ -881,9 +869,12 @@
     });
     return out;
   }
-  async function incomeReportDoc(from, to, embed) {
-    var months = incomeBills(from, to); if (!months.length) return null;
-    var R = new L.Report({ title: 'Full Income Report', subtitle: monthLabel(from) + (from === to ? '' : ' to ' + monthLabel(to)), right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk income report' });
+  async function incomeReportDoc(from, to, embed, opt) {
+    opt = opt || {};
+    var months = incomeBills(from, to);
+    if (opt.label) months = months.map(function (x) { return { m: x.m, gs: x.gs.filter(function (b) { return b.g.label === opt.label; }) }; }).filter(function (x) { return x.gs.length; });
+    if (!months.length) return null;
+    var R = new L.Report({ title: opt.title || 'Full Income Report', subtitle: (opt.label ? opt.label + '  |  ' : '') + monthLabel(from) + (from === to ? '' : ' to ' + monthLabel(to)), right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk income report' });
     var rows = [], billed = 0, got = 0;
     months.forEach(function (x) {
       var mb = r2(x.gs.reduce(function (a, b) { return a + b.g.total; }, 0)), mr = r2(x.gs.reduce(function (a, b) { return a + (b.g.paid ? b.g.total : 0); }, 0));
@@ -896,6 +887,10 @@
     R.table([{ key: 'a', label: 'Item', w: 4 }, { key: 'b', label: 'Amount', w: 2, align: 'right' }], [{ a: 'Total billed', b: rm(r2(billed)) }, { a: 'Received', b: rm(r2(got)) }, { a: 'Outstanding', b: rm(r2(billed - got)), __type: 'total' }], { size: 9 });
     R.para('The payment proofs follow, one page for each paid bill. Records must be kept for 7 years. This report is a record aid and not tax advice.', { size: 8 });
     var doc = R.doc;
+    if (opt.docs) months.forEach(function (x) { x.gs.forEach(function (b) {
+      R.newPage(false); R.heading('Invoice: ' + monthLabel(x.m) + (b.g.wk ? ' (week ' + b.g.wk + ')' : ''), { size: 14 }); invoiceBody(R, x.m, b);
+      if (b.g.paid) { R.newPage(false); R.heading('Receipt: ' + monthLabel(x.m) + (b.g.wk ? ' (week ' + b.g.wk + ')' : ''), { size: 14 }); receiptBody(R, x.m, b); }
+    }); });
     if (embed) {
       await prefetchF(months.reduce(function (a, x) { return a.concat(x.gs.map(function (b) { return b.proof; })); }, []));
       for (var i = 0; i < months.length; i++) for (var j = 0; j < months[i].gs.length; j++) {
@@ -969,6 +964,102 @@
     if (window.CFG && S && ((S.expenses || []).length || (S.payments || []).length)) { window.__retDone = 1; setTimeout(retentionCheck, 2500); }
     else if (n < 40) setTimeout(function () { wait(n + 1); }, 3000);
   })(0);
+
+  /* ----- Invoice and receipt PDFs, made from the billing data (so they exist for old months too) ----- */
+  function invoiceBody(R, m, b) {
+    var g = b.g;
+    R.para('Bill to: ' + g.label, { size: 11, bold: true });
+    R.para('Billing period: ' + (g.wk ? g.wk + ', ' : '') + monthLabel(m) + '     Status: ' + (g.paid ? 'Paid' + (b.paidOn ? ' on ' + dmy(b.paidOn) : '') : 'Unpaid'), { size: 9.5 });
+    R.space(6);
+    var rows = g.items.map(function (i) { return { s: i.st.name, c: String(i.count), h: String(r2(i.hours)), r: Object.keys(i.byRate).map(Number).sort(function (x, y) { return x - y; }).map(function (r) { return rm(r); }).join(' / ') || '-', a: rm(i.amount) }; });
+    rows.push({ s: 'Total', c: '', h: '', r: '', a: rm(g.total), __type: 'total' });
+    R.table([{ key: 's', label: 'Student', w: 3 }, { key: 'c', label: 'Classes', w: 1.1, align: 'right' }, { key: 'h', label: 'Hours', w: 1.1, align: 'right' }, { key: 'r', label: 'Rate / hour', w: 1.7, align: 'right' }, { key: 'a', label: 'Amount', w: 1.6, align: 'right' }], rows, { size: 9.5 });
+    var bank = String((S.settings || {}).bankDetails || '').trim();
+    if (bank) { R.space(8); R.heading('Payment details', { size: 11 }); bank.split(/\r?\n/).forEach(function (l) { if (l.trim()) R.para(l.trim(), { size: 9.5 }); }); }
+  }
+  function receiptBody(R, m, b) {
+    var g = b.g;
+    R.table([{ key: 'k', label: 'Receipt', w: 2 }, { key: 'v', label: '', w: 5 }], [
+      { k: 'Received from', v: g.label },
+      { k: 'For', v: (g.wk ? g.wk + ', ' : '') + monthLabel(m) + ': ' + g.items.map(function (i) { return i.st.name; }).join(', ') },
+      { k: 'Amount received', v: rm(g.total) },
+      { k: 'Date received', v: b.paidOn ? dmy(b.paidOn) : '-' },
+      { k: 'Payment proof', v: b.proof ? 'Attached' : (b.need ? 'Missing' : 'Not required') }
+    ], { size: 10 });
+    R.para('Thank you for your payment.', { size: 9.5 });
+  }
+  async function invoicePdf(m, b, receipt) {
+    var R = new L.Report({ title: receipt ? 'Receipt' : 'Invoice', subtitle: b.g.label + '  |  ' + monthLabel(m), right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk ' + (receipt ? 'receipt' : 'invoice') });
+    if (receipt) receiptBody(R, m, b); else invoiceBody(R, m, b);
+    return R.finish().bytes();
+  }
+
+  /* ----- Tax Records: a ZIP with a folder for each tax year ----- */
+  var MS3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  function mShort(m) { return MS3[+m.slice(5) - 1] + ' ' + m.slice(0, 4); }
+  async function capturePdf(fn) {
+    var orig = L.saveBlob, got = null;
+    L.saveBlob = function (n, b) { got = b; return Promise.resolve(); };
+    try { await fn(); } catch (x) { got = null; } finally { L.saveBlob = orig; }
+    return got ? new Uint8Array(await got.arrayBuffer()) : null;
+  }
+  window.accExpenseReport = async function () {
+    var ys = {}; expYears().concat(incYears()).forEach(function (y) { ys[y] = 1; });
+    var per = await periodBox('Tax Records', Object.keys(ys).map(Number).sort(), 'Gives a ZIP with a folder for each tax year: the financial, income and expense statements, an Income folder (attendance and payment statements, then each student or Bill to with monthly statements, invoices, receipts and payment proofs) and an Expenses folder with every receipt and proof. It always includes all expenses and all income in the period.', 'Download');
+    if (!per) return;
+    var out = [], keep = { from: acc.from, to: acc.to, group: acc.group, ded: acc.ded, cat: acc.cat, q: acc.q };
+    try {
+      var y1 = +per.from.slice(0, 4), y2 = +per.to.slice(0, 4), made = 0;
+      for (var y = y1; y <= y2; y++) {
+        var a = per.from > y + '-01' ? per.from : y + '-01', b = per.to < y + '-12' ? per.to : y + '-12', per_ = ' (' + mShort(a) + ' - ' + mShort(b) + ')', root = 'Tax Records/' + y + '/';
+        var exps = expList(a, b, false), bills = incomeBills(a, b);
+        if (!exps.length && !bills.length) continue;
+        made++;
+        function put(path, bytes) { if (bytes) out.push({ name: root + path, data: bytes }); }
+        acc.from = a + '-01'; acc.to = lastDay(b); acc.group = 'all'; acc.ded = 'all'; acc.cat = ''; acc.q = '';
+        msg('Tax Records ' + y + ': statements…');
+        put('Financial Statement ' + y + per_ + '.pdf', await capturePdf(function () { buildFinStatement(a + '-01', lastDay(b)); }));
+        put('Income Statement ' + y + per_ + '.pdf', await capturePdf(function () { buildPaySummary(a + '-01', lastDay(b)); }));
+        put('Expense Statement ' + y + per_ + '.pdf', await capturePdf(function () { window.accReportPdf(); }));
+        /* Income */
+        msg('Tax Records ' + y + ': income…');
+        await new Promise(function (res) { window.buildSummary(a, b, '', function (bytes) { put('Income/Attendance Statement ' + y + per_ + '.pdf', bytes); res(); }); });
+        var pay = await incomeReportDoc(a, b, true); if (pay) put('Income/Payment Statement ' + y + per_ + '.pdf', pay.bytes());
+        var byWho = {}, order = [];
+        bills.forEach(function (x) { x.gs.forEach(function (bb) { var k = bb.g.label; if (!byWho[k]) { byWho[k] = []; order.push(k); } byWho[k].push({ m: x.m, b: bb }); }); });
+        await prefetchF(bills.reduce(function (r, x) { return r.concat(x.gs.reduce(function (q, bb) { return q.concat(bb.proof ? [bb.proof, bb.proof.slip].filter(function (f) { return f && f.id; }) : []); }, [])); }, []));
+        for (var wi = 0; wi < order.length; wi++) {
+          var who = order[wi], dir = 'Income/Payment proofs/' + sf(who) + '/', used = {};
+          msg('Tax Records ' + y + ': ' + who + '…');
+          var full = await incomeReportDoc(a, b, true, { label: who, docs: true, title: 'Full Income Statement' }); if (full) put(dir + '00. Full Income Statement - ' + sf(who) + '.pdf', full.bytes());
+          var seenM = {};
+          for (var bi = 0; bi < byWho[who].length; bi++) {
+            var it = byWho[who][bi], m = it.m, bb = it.b, yy = m.slice(2, 4) + m.slice(5, 7), tail = bb.g.wk ? ' (week ' + bb.g.wk.replace(/\//g, '-') + ')' : '';
+            function uname(base, ext) { var n = base + '.' + ext, c = 2; while (used[n]) n = base + ' ' + (c++) + '.' + ext; used[n] = 1; return n; }
+            if (!seenM[m]) { seenM[m] = 1; var md = await incomeReportDoc(m, m, true, { label: who, docs: true, title: MONTHS[+m.slice(5) - 1] + ' Income Statement' }); if (md) put(dir + m.slice(5) + '. ' + MONTHS[+m.slice(5) - 1] + ' Income Statement.pdf', md.bytes()); }
+            put(dir + uname(yy + ' Invoice - ' + sf(who) + tail, 'pdf'), await invoicePdf(m, bb, false));
+            if (bb.g.paid) put(dir + uname(yy + ' Receipt - ' + sf(who) + tail, 'pdf'), await invoicePdf(m, bb, true));
+            if (bb.proof) {
+              try { var c1 = await fetchFile(bb.proof); put(dir + uname(yy + ' Payment Proof - ' + sf(who) + tail, extOf({ name: c1.name, mime: c1.mime })), c1.bytes); } catch (x) {}
+              if (bb.proof.slip && bb.proof.slip.id) { try { var c2 = await fetchFile(bb.proof.slip); put(dir + uname(yy + ' Payment Slip - ' + sf(who) + tail, extOf({ name: c2.name, mime: c2.mime })), c2.bytes); } catch (x) {} }
+            }
+          }
+        }
+        /* Expenses: the same layout as the Drive folders */
+        if (exps.length) {
+          msg('Tax Records ' + y + ': expenses…');
+          await prefetch(exps);
+          put('Expenses/00. Detailed Expense Statement (Documents) ' + y + per_ + '.pdf', await capturePdf(function () { return window.accEvidencePdf(); }));
+          var eu = {};
+          exps.forEach(function (e) { expPlan(e).forEach(function (f) { var c = cache[f.id]; if (!c) return; var n = f.path[2] + '/' + f.name, k = 2, base = n; while (eu[n]) n = base.replace(/(\.[A-Za-z0-9]+)$/, ' ' + (k++) + '$1'); eu[n] = 1; put('Expenses/' + n, c.bytes); }); });
+        }
+      }
+      if (!made) { toast('There is nothing to include in that period.', true); return; }
+      msg('Packing the ZIP…');
+      var z = await L.zip(out); await L.saveBlob('Tax Records ' + per.from + ' to ' + per.to + '.zip', z); msg('Tax Records ready');
+    } catch (x) { toast(x.message || String(x), true); }
+    finally { acc.from = keep.from; acc.to = keep.to; acc.group = keep.group; acc.ded = keep.ded; acc.cat = keep.cat; acc.q = keep.q; render(); }
+  };
 
   /* ---------- Drive folders ----------
      Student Desk Evidence / Resources                         (files from the Resources tab)

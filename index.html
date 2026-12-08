@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=146" defer></script>
-<script src="accounts.js?v=146" defer></script>
-<script src="layout.js?v=146" defer></script>
-<script src="planner2.js?v=146" defer></script>
-<script src="v38.js?v=146" defer></script>
-<script src="pay.js?v=146" defer></script>
-<script src="exams.js?v=146" defer></script>
-<script src="portfolio.js?v=146" defer></script>
-<script src="resources.js?v=146" defer></script>
-<script src="reorg.js?v=146" defer></script>
+<script src="lib.js?v=147" defer></script>
+<script src="accounts.js?v=147" defer></script>
+<script src="layout.js?v=147" defer></script>
+<script src="planner2.js?v=147" defer></script>
+<script src="v38.js?v=147" defer></script>
+<script src="pay.js?v=147" defer></script>
+<script src="exams.js?v=147" defer></script>
+<script src="portfolio.js?v=147" defer></script>
+<script src="resources.js?v=147" defer></script>
+<script src="reorg.js?v=147" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -487,6 +487,14 @@ input,select,textarea{background:#fff;border-radius:10px}
  .rsh .btn{display:flex;align-items:center;justify-content:center;text-align:center}
  .rcbar input[type=month]{flex:1 1 0;min-width:0;width:auto!important;max-width:none!important}.rcbar .explus{flex:none;display:inline-flex;align-items:center;justify-content:center}
 }
+/* v147: Accounts layout and dropdown arrows */
+.accH{margin-bottom:8px}.accbar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:nowrap}.accbar .btn{white-space:nowrap}.accbar .btn:nth-child(2){flex:1 1 auto}
+.accfl{display:flex;gap:10px;align-items:center;flex:1 1 100%;min-width:0}.accfl>select{flex:1 1 0;min-width:0}.accfl .fic{flex:none}
+@media (max-width:720px){
+ select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2312343B' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 20px center;background-size:16px;padding-right:50px!important;text-overflow:ellipsis}
+ .fic select{background-image:none!important;padding:0!important}
+ input[type=date]{padding-right:14px}.tb input[type=date]{flex:1 1 0;min-width:0;width:auto}input[type=date]::-webkit-calendar-picker-indicator{margin-left:10px;margin-right:4px}
+}
 </style>
 </head>
 <body>
@@ -503,7 +511,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 146</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 147</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
