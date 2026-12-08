@@ -196,7 +196,7 @@
   };
   window.sgSel = function (first) {
     var more = $('pSgMore'); if (!more) return; var E = window._thEdit, on = !$('pSgD').checked, h = '';
-    if (!on) { delete E.data.song; more.innerHTML = '<div class="hint">The default song is set in Settings → Alarm sound (the phone\'s alarm sound if none is chosen).</div>'; return; }
+    if (!on) { delete E.data.song; more.innerHTML = '<div class="hint">The default song is set in Planner settings → Alarm → Alarm sound (the phone\'s alarm sound if none is chosen).</div>'; return; }
     if (!window.AndroidAlarm || !AndroidAlarm.toneInfoFor) {
       var sg = E.data.song; more.innerHTML = '<div class="hint">' + (sg ? 'Song: <b>' + esc(sg.name) + '</b>. ' : '') + 'Songs are chosen in the Android app, because they come from the songs on your phone. Open this event there to choose one.</div>';
       if (!sg) { $('pSgD').checked = true; } return;
@@ -258,7 +258,7 @@
     $('stN' + k).style.display = $('stN' + k + 'D').checked ? 'none' : '';
     $('stT' + k).style.display = $('stT' + k + 'D').checked ? 'none' : '';
     var m = $('stS' + k + 'M'), on = !$('stS' + k + 'D').checked; if (!m) return;
-    if (!on) { m.innerHTML = '<div class="hint">The default song is set in Settings → Alarm sound.</div>'; return; }
+    if (!on) { m.innerHTML = '<div class="hint">The default song is set in Planner settings → Alarm → Alarm sound.</div>'; return; }
     var tid = 'st:' + window._stId + ':' + k;
     if (!window.AndroidAlarm || !AndroidAlarm.toneInfoFor) { m.innerHTML = '<div class="hint">' + (o.song ? 'Song: <b>' + esc(o.song.name) + '</b>. ' : '') + 'Songs are chosen in the Android app, because they come from your phone.</div>'; if (!o.song) $('stS' + k + 'D').checked = true; return; }
     var t = sgInfo(tid), nm = t.name || (o.song && o.song.name) || '', part = t.name ? t.end > 0 : !!(o.song && o.song.end > 0), st0 = t.name ? t.start : (o.song && o.song.start) || 0, en0 = t.name ? t.end : (o.song && o.song.end) || 0;

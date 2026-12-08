@@ -5,16 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=139" defer></script>
-<script src="accounts.js?v=139" defer></script>
-<script src="layout.js?v=139" defer></script>
-<script src="planner2.js?v=139" defer></script>
-<script src="v38.js?v=139" defer></script>
-<script src="pay.js?v=139" defer></script>
-<script src="exams.js?v=139" defer></script>
-<script src="portfolio.js?v=139" defer></script>
-<script src="resources.js?v=139" defer></script>
-<script src="reorg.js?v=139" defer></script>
+<script src="lib.js?v=140" defer></script>
+<script src="accounts.js?v=140" defer></script>
+<script src="layout.js?v=140" defer></script>
+<script src="planner2.js?v=140" defer></script>
+<script src="v38.js?v=140" defer></script>
+<script src="pay.js?v=140" defer></script>
+<script src="exams.js?v=140" defer></script>
+<script src="portfolio.js?v=140" defer></script>
+<script src="resources.js?v=140" defer></script>
+<script src="reorg.js?v=140" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -240,6 +240,10 @@ input,select,textarea{background:#fff;border-radius:10px}
 .pill{display:inline-block;border-radius:999px;padding:2px 12px;color:#fff;font-weight:600;font-size:13px;background:var(--pc,#6B7B7E)}
 .buls{display:inline-flex;gap:4px;align-items:center;flex:none}
 .bul{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--bc,#6B7B7E);flex:none}
+.rptm{position:relative;display:inline-block}.rptm summary{list-style:none;cursor:pointer;user-select:none;text-align:center}.rptm summary::-webkit-details-marker{display:none}
+.rptl{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:100%;background:var(--panel,#fff);border:1px solid var(--bd);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.14);padding:6px;display:grid;gap:2px}
+.legend2 .grp>*{flex:none}
+.rptl button{border:0;background:none;text-align:left;padding:10px 14px;border-radius:8px;font:inherit;color:var(--tx);cursor:pointer;white-space:nowrap}.rptl button:hover{background:rgba(0,0,0,.06)}
 .legend2{display:flex;flex-direction:column;gap:12px;margin-top:2px}
 .legend2 .grp{display:flex;gap:14px;flex-wrap:nowrap;align-items:center;overflow-x:auto;white-space:nowrap}
 .legend2 .lt{font-weight:600;font-size:13px;color:var(--tx)}
@@ -454,6 +458,20 @@ input,select,textarea{background:#fff;border-radius:10px}
 .mch{border:1px solid var(--bd);background:#FFF6D6;color:var(--tx);border-radius:999px;padding:3px 10px;font-size:12px;min-height:30px;cursor:pointer}
 .mch:hover{background:#FBE9A8}
 .bill.hl{box-shadow:0 0 0 3px #F2B01E}
+/* v140 layout helpers */
+.plb,.billb{display:contents}.billc{flex-basis:100%;display:flex;justify-content:flex-end}.rsh{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}
+.explus{width:44px;height:44px;padding:0;font-size:24px;line-height:1;touch-action:manipulation;-webkit-touch-callout:none;user-select:none}
+@media (max-width:720px){
+ .plb,.billb{display:flex;gap:10px;flex:1 1 100%}.plb .btn,.billb .btn{flex:1 1 0;justify-content:center;text-align:center}
+ .billc{justify-content:flex-start}
+ .plnav{flex-wrap:nowrap;align-items:center;gap:8px}.plnav .pld{flex:1;margin:0!important;min-width:0;font-size:15px}
+ .rsh{display:grid;gap:14px;width:100%;flex:1 1 100%}.rsh select,.rsh .btn{width:100%;box-sizing:border-box}
+ .head .explus{display:inline-flex;align-items:center;justify-content:center}
+ .plh h1,.exh h1{font-size:24px}.plh .seg button,.exh .seg button{padding:8px 11px;font-size:14px}
+ .plh{gap:8px}.exh{gap:8px 8px}
+ .head input[type=month]{width:auto!important;flex:1 1 140px;max-width:200px}
+ .exq{position:relative}.exq input{padding-right:40px}.exq svg{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--tx)}
+}
 </style>
 </head>
 <body>
@@ -470,7 +488,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 139</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 140</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -945,7 +963,7 @@ PAGES.students=function(){
       +'<td>'+(fut?'<span class="badge b-a">'+rm(fut.rate)+' from '+dmy(fut.effectiveFrom)+'</span>':'')+'</td>'
       +'<td class="num mono">'+r2(s.defaultHours)+'</td><td>'+stBadge(s)+'</td></tr>';
   }).join('');
-  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" onclick="summaryReport()">Income Summary</button><button class="btn" onclick="incomeFull()">Full Income Report (PDF)</button>'+fIcon('<select onchange="ui.sf=this.value;render()" aria-label="Show students"><option value="active"'+(sf==='active'?' selected':'')+'>Active students</option><option value="all"'+(sf==='all'?' selected':'')+'>All students</option><option value="archived"'+(sf==='archived'?' selected':'')+'>Archived students</option></select>',sf!=='active','Show: '+(sf==='all'?'all':sf)+' students')+'<button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
+  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><details class="rptm"><summary class="btn">Report <span aria-hidden="true">▾</span></summary><div class="rptl"><button onclick="this.closest(\'details\').open=false;summaryReport()">Lesson log</button><button onclick="this.closest(\'details\').open=false;incomeFull()">Payment statement</button></div></details>'+fIcon('<select onchange="ui.sf=this.value;render()" aria-label="Show students"><option value="active"'+(sf==='active'?' selected':'')+'>Active students</option><option value="all"'+(sf==='all'?' selected':'')+'>All students</option><option value="archived"'+(sf==='archived'?' selected':'')+'>Archived students</option></select>',sf!=='active','Show: '+(sf==='all'?'all':sf)+' students')+'<button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
    +(shown.length?'<div class="tw"><table><thead><tr><th>Name</th><th>Bill to</th><th>Class days</th><th class="num">Rate / hr</th><th>Since</th><th>Upcoming change</th><th class="num">Default hrs</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table></div>'
    :'<div class="card empty">'+(S.students.length?'No '+(sf==='all'?'':sf+' ')+'students to show. Use the filter beside + New student to change the list.':'No students yet. Add one with a starting hourly rate.')+'</div>');
 };

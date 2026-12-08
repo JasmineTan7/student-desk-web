@@ -51,19 +51,35 @@
   /* ---- page ---- */
   function filterBar() {
     var f = ui.ex;
-    var lv = '<select onchange="exSet(\'lvl\',this.value)" aria-label="Level"><option value="">All levels</option>' + LEVELS.map(function (l) { return '<option' + (f.lvl === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select>';
-    var st = '<select onchange="exSet(\'sid\',this.value)" aria-label="Students"><option value="">All students</option>' + (S.students || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { return '<option value="' + s.id + '"' + (f.sid === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>';
-    return fIcon(lv, !!f.lvl, 'Level', 'Level') + fIcon(st, !!f.sid, 'Students', 'Students');
+    return fIcon('', !!(f.lvl || f.sid), 'Filter exams').replace('</span>', '<button type="button" onclick="exFilter()" aria-label="Filter exams" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;background:none"></button></span>');
   }
+  /* one filter icon: level and student are chosen together */
+  window.exFilter = function () {
+    var f = ui.ex;
+    var lv = '<select id="exfL"><option value="">All levels</option>' + LEVELS.map(function (l) { return '<option' + (f.lvl === l ? ' selected' : '') + '>' + l + '</option>'; }).join('') + '</select>';
+    var st = '<select id="exfS"><option value="">All students</option>' + (S.students || []).slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { return '<option value="' + s.id + '"' + (f.sid === s.id ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select>';
+    openDrawer('Filter exams', '<label>Level</label>' + lv + '<label style="margin-top:12px">Students</label>' + st,
+      '<button class="btn" onclick="exFilterGo(1)">Clear</button><span style="flex:1"></span><button class="btn pri" onclick="exFilterGo()">Apply</button>');
+  };
+  window.exFilterGo = function (clear) {
+    ui.ex.lvl = clear ? '' : ($('exfL') || {}).value || ''; ui.ex.sid = clear ? '' : ($('exfS') || {}).value || ''; ui.ex.day = ''; closeDrawer(); render();
+  };
+  /* "+" (phone): a short press adds an exam, a long press adds the exams widget to the dashboard */
+  var plusT = null, plusLong = false;
+  window.exPlusD = function () { plusLong = false; clearTimeout(plusT); plusT = setTimeout(function () { plusLong = true; if (navigator.vibrate) try { navigator.vibrate(30); } catch (e) {} wgPicker('exams'); }, 550); };
+  window.exPlusC = function () { clearTimeout(plusT); };
+  window.exPlusK = function () { clearTimeout(plusT); if (plusLong) { plusLong = false; return; } examForm(); };
   var SEARCH_SVG = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>';
 
   PAGES.exams = function () {
     var f = ui.ex, v = f.view;
-    var head = '<div class="head"><h1>Exams</h1><div class="seg">'
+    var head = '<div class="head exh"><h1>Exams</h1><div class="seg">'
       + [['list', 'List'], ['cal', 'Calendar'], ['count', 'Countdown']].map(function (x) { return '<button class="' + (v === x[0] ? 'on' : '') + '" onclick="exSet(\'view\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('')
-      + '</div><button class="btn" aria-label="Search" title="Search" onclick="exSearch()">' + SEARCH_SVG + '</button>' + filterBar()
-      + '<button class="btn" onclick="wgPicker(\'exams\')">Add as widget</button><button class="btn pri" onclick="examForm()">+ Add exam</button></div>';
-    var search = f.qOpen ? '<div style="margin:8px 0"><input id="exQ" type="search" placeholder="Search subject, paper, student, level…" value="' + esc(f.q) + '" oninput="exQ(this.value)" style="width:100%"></div>' : '';
+      + '</div><button class="btn only-d" aria-label="Search" title="Search" onclick="exSearch()">' + SEARCH_SVG + '</button>' + filterBar()
+      + '<button class="btn only-d" onclick="wgPicker(\'exams\')">Add as widget</button><button class="btn pri only-d" onclick="examForm()">+ Add exam</button>'
+      + '<button class="btn pri only-m explus" aria-label="Add exam (hold to add as a dashboard widget)" title="Tap: add exam. Hold: add as dashboard widget" onpointerdown="exPlusD()" onpointerup="exPlusC()" onpointerleave="exPlusC()" onpointercancel="exPlusC()" oncontextmenu="return false" onclick="exPlusK()">+</button></div>';
+    var phone = window.matchMedia && matchMedia('(max-width:720px)').matches;   // on a phone the search box is always shown
+    var search = (f.qOpen || phone) ? '<div class="exq" style="margin:8px 0"><input id="exQ" type="search" placeholder="Search subject, paper, student, level…" value="' + esc(f.q) + '" oninput="exQ(this.value)" style="width:100%">' + (phone ? SEARCH_SVG : '') + '</div>' : '';
     var body = v === 'cal' ? calView() : v === 'count' ? countView() : listView();
     return head + search + '<div id="exBody">' + body + '</div><div class="hint" style="margin-top:10px">Exams are removed automatically 2 weeks after their date.</div>';
   };

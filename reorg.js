@@ -4,7 +4,7 @@
   'use strict';
   var allSettings = PAGES.settings;
   var KEYS = [['appver', /^App version/], ['head', /^Settings$/], ['bank', /^Bank details/], ['device', /^This device/], ['alerts', /^Alerts on this device/], ['planner', /^Planner alerts/],
-    ['ai', /^Free AI|^AI API keys/], ['colours', /^Subject colours/], ['classend', /^Class-end alarm/], ['hol', /^Personal Holiday message/], ['defaults', /^Default alarm settings/]];
+    ['ai', /^Free AI|^AI API keys/], ['colours', /^Subject colours/], ['classend', /^Class-end alarm/], ['hol', /^Personal Holiday message/], ['defaults', /^Default alarm settings/], ['sound', /^Alarm sound/]];
   function cards() {
     var box = document.createElement('div'), out = {}, rest = [];
     box.innerHTML = allSettings();
@@ -46,28 +46,36 @@
     if (!m) return h;
     var head = m[0], mon = /<input type="month"[^>]*>/.exec(head), pay = /<button class="btn dark" onclick="paySummary\(\)">[\s\S]*?<\/button>/.exec(head), lab = /<label class="chk">[\s\S]*?<\/label>/.exec(head);
     if (!mon || !pay || !lab) return h;
-    var nh = '<div class="head"><h1>Billing</h1><div class="tb" style="flex-wrap:wrap;justify-content:flex-end;gap:10px">' + mon[0]
-      + '<button class="btn dark" onclick="billTpl()">Template</button>' + pay[0]
-      + '<div style="flex-basis:100%;display:flex;justify-content:flex-end">' + lab[0] + '</div></div></div>';
+    var nh = '<div class="head"><h1>Billing</h1>' + mon[0]
+      + '<div class="billb"><button class="btn dark" onclick="billTpl()">Template</button>' + pay[0] + '</div>'
+      + '<div class="billc">' + lab[0] + '</div></div>';
     return h.replace(head, nh);
   };
 
   /* ---- Planner: + Schedule, gear ---- */
   var GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
+  var GEARBTN = '<button class="btn" onclick="plSet()" aria-label="Planner settings" title="Event colours, alarm and message templates" style="padding:0 12px">' + GEAR + '</button>';
   var planner0 = PAGES.planner;
   PAGES.planner = function () {
     var h = planner0();
-    h = h.replace(/<button class="btn" onclick="classForm\([^)]*\)">Add class<\/button>/, '');
-    h = h.replace(/(<button class="btn pri" onclick="planForm\(null,[^)]*\)">)\+ New item<\/button>/, '$1+ Schedule</button><button class="btn" onclick="plSet()" aria-label="Planner settings" title="Alarm and message templates" style="padding:0 12px">' + GEAR + '</button>');
+    h = h.replace(/<button class="btn" onclick="classForm\([^)]*\)">Add class<\/button>/, '').replace(/<button class="btn" onclick="msgHol\(\)">From message[^<]*<\/button>/, '');
+    h = h.replace(/(<button class="btn" onclick="availTimes\(\)">Available timings<\/button>)(<button class="btn pri" onclick="planForm\(null,[^)]*\)">)\+ New item<\/button>/, '<span class="plb">$1$2+ Schedule</button></span>');
+    h = h.replace('<div class="head">', '<div class="head plh">').replace('<div class="seg">', GEARBTN + '<div class="seg">');
     return h.replace('Tap “New item” to add something.', 'Tap “+ Schedule” to add something.');
   };
+  var EVC = [['work', 'Work'], ['commute', 'Commute'], ['personal', 'Personal'], ['wake', 'Wake-up'], ['phol', 'Personal holiday'], ['shol', 'Student holiday'], ['extra', 'Replacement / extra']];
+  function evColours() {
+    return '<div class="card" style="display:grid;gap:10px"><strong>Event colours</strong><div class="sub">How each kind of event is coloured in the planner.</div><div style="display:flex;flex-wrap:wrap;gap:8px">'
+      + EVC.map(function (x) { return '<span class="chip c-' + x[0] + '" style="font-size:13px;padding:5px 12px;border-radius:999px;cursor:default">' + x[1] + '</span>'; }).join('') + '</div></div>';
+  }
   window.plSet = function (tab) {
-    tab = tab || window._plsTab || 'alarm'; window._plsTab = tab;
+    tab = tab || window._plsTab || 'col'; window._plsTab = tab;
     var c = cards();
-    var alarm = bare(c.alerts) + bare(c.planner) + bare(c.classend) + bare(c.defaults);
+    var alarm = bare(c.alerts) + bare(c.planner) + bare(c.classend) + bare(c.defaults) + bare(c.sound);
     var msg = bare(c.hol);
-    var tabs = '<div class="seg" style="margin-bottom:12px;flex:none;position:sticky;top:0;z-index:3;background:var(--panel)"><button class="' + (tab === 'alarm' ? 'on' : '') + '" onclick="plSet(\'alarm\')">Alarm</button><button class="' + (tab === 'msg' ? 'on' : '') + '" onclick="plSet(\'msg\')">Message Templates</button></div>';
-    drawer('Planner settings', tabs + (tab === 'alarm' ? alarm : msg), '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Close</button>', function () { window.plSet(); });
+    var on = function (t) { return tab === t ? 'on' : ''; };
+    var tabs = '<div class="seg" style="margin-bottom:12px;flex:none;position:sticky;top:0;z-index:3;background:var(--panel)"><button class="' + on('col') + '" onclick="plSet(\'col\')">Event Colours</button><button class="' + on('alarm') + '" onclick="plSet(\'alarm\')">Alarm</button><button class="' + on('msg') + '" onclick="plSet(\'msg\')">Message Templates</button></div>';
+    drawer('Planner settings', tabs + (tab === 'col' ? evColours() : tab === 'alarm' ? alarm : msg), '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Close</button>', function () { window.plSet(); });
     var bd = document.getElementById('dbody'); if (bd) bd.scrollTop = 0;
   };
 
@@ -75,22 +83,33 @@
   var planForm0 = window.planForm, pcat0 = window.pcat;
   window.planForm = function (id) {
     var r = planForm0.apply(this, arguments);
+    if (!id) addFromMsg();
     var sel = document.getElementById('pC');
     if (!id && sel && !sel.querySelector('option[value="__class"]')) { var o = document.createElement('option'); o.value = '__class'; o.textContent = 'Class: extra or replacement'; sel.insertBefore(o, sel.firstChild); sel.value = 'work'; }
     return r;
   };
+  /* "From message" sits at the bottom of the manual entries of + Schedule */
+  function addFromMsg() {
+    var bd = document.getElementById('dbody'); if (!bd || bd.querySelector('#plFromMsg')) return;
+    var n = typeof mqCount === 'function' ? mqCount() : 0;
+    var d = document.createElement('div'); d.id = 'plFromMsg'; d.style.cssText = 'margin-top:16px;padding-top:14px;border-top:1px solid var(--bd);display:grid;gap:8px';
+    d.innerHTML = '<div class="sub">Or add holidays and class dates from a message</div><button class="btn" style="width:100%" onclick="closeDrawer();setTimeout(msgHol,60)">From message' + (n ? ' (' + n + ')' : '') + '</button>';
+    bd.appendChild(d);
+  }
   window.pcat = function () {
     var sel = document.getElementById('pC');
     if (sel && sel.value === '__class') { var d = (document.getElementById('pD') || {}).value || ''; closeDrawer(); setTimeout(function () { window.classForm(d); }, 60); return; }
     return pcat0.apply(this, arguments);
   };
 
+  document.addEventListener('click', function (e) { [].forEach.call(document.querySelectorAll('details.rptm[open]'), function (d) { if (!d.contains(e.target)) d.open = false; }); });
+
   /* ---- Subjects and Syllabus legend (colours can be changed here) on the Students page, under the Students / Portfolio tabs ---- */
   function legend() {
     var subs = allSubjects();
-    return '<div class="card" style="margin-bottom:14px"><div class="legend2" style="display:grid;gap:12px"><div class="grp"><span class="lt">Subjects</span>'
+    return '<div class="card" style="margin-bottom:14px"><div class="legend2" style="display:grid;gap:12px"><div class="grp" style="overflow-x:auto;touch-action:pan-x;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:2px"><span class="lt">Subjects</span>'
       + (subs.length ? subs.map(function (n) { return '<label class="it" style="cursor:pointer;position:relative" title="Click to change the colour"><i class="bul" style="--bc:' + subjColor(n) + '"></i>' + esc(n) + '<input type="color" value="' + subjColor(n) + '" onchange="setSubjColor(\'' + esc(n).replace(/'/g, "\\'") + '\',this.value);render()" style="position:absolute;opacity:0;width:0;height:0;pointer-events:none"></label>'; }).join('') : '<span class="sub">Add a subject to each student to see colours here.</span>')
-      + '</div><div class="grp"><span class="lt">Syllabus</span>' + SYL.map(function (y) { return '<span class="pill" style="--pc:' + y.c + '">' + y.k + '</span>'; }).join('') + '</div></div></div>';
+      + '</div><div class="grp" style="overflow-x:auto;touch-action:pan-x;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;padding-bottom:2px"><span class="lt">Syllabus</span>' + SYL.map(function (y) { return '<span class="pill" style="--pc:' + y.c + '">' + y.k + '</span>'; }).join('') + '</div></div></div>';
   }
   var students0 = PAGES.students;
   PAGES.students = function () {

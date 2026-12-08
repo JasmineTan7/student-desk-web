@@ -84,7 +84,7 @@
     var boards = Array.from(new Set(o.groups.map(function (g) { return g.board; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); }), levels = Array.from(new Set(o.groups.map(function (g) { return g.level; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); });
     var vis = gs.filter(function (g) { return (!f.board || g.board === f.board) && (!f.level || g.level === f.level); });
     function sel(id, arr, val, label) { return '<select onchange="ui.rs.' + id + '=this.value;render()" aria-label="' + label + '"><option value="">All ' + label.toLowerCase() + 's</option>' + arr.map(function (x) { return '<option' + (x === val ? ' selected' : '') + '>' + eh(x) + '</option>'; }).join('') + '</select>'; }
-    return '<div class="head"><h1>Resources</h1><span>' + (boards.length ? sel('board', boards, f.board, 'Exam board') + ' ' + sel('level', levels, f.level, 'Level') + ' ' : '') + btn('+ Add subject', 'rs.addG()', 'pri') + '</span></div>'
+    return '<div class="head"><h1>Resources</h1><span class="rsh">' + (boards.length ? sel('board', boards, f.board, 'Exam board') + ' ' + sel('level', levels, f.level, 'Level') + ' ' : '') + btn('+ Add subject', 'rs.addG()', 'pri') + '</span></div>'
       + (vis.length ? vis.map(groupHtml).join('') : '<div class="card empty">' + (o.groups.length ? 'Nothing matches these filters.' : 'Add a subject for an exam board and level, then keep its syllabus and teaching-material links here.') + '</div>');
   };
 

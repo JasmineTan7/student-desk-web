@@ -651,7 +651,7 @@
   window.summaryReport = function () {
     var def = reportDueMonth() || ui.month, y = def.slice(0, 4), m = def.slice(5);
     var stu = S.students.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('');
-    confirmBox('Summary report',
+    confirmBox('Lesson log',
       '<div class="row2"><div><label>From</label><div class="row2">' + monthSel('srFm', m) + yearSel('srFy', y) + '</div></div><div><label>To</label><div class="row2">' + monthSel('srTm', m) + yearSel('srTy', y) + '</div></div></div>'
       + '<div class="tb" style="margin-top:10px"><button class="btn sm" onclick="srPreset(\'tm\')">This month</button><button class="btn sm" onclick="srPreset(\'lm\')">Last month</button><button class="btn sm" onclick="srPreset(\'ty\')">This year</button><button class="btn sm" onclick="srPreset(\'ly\')">Last year</button></div>'
       + '<div style="margin-top:10px"><label>Student</label><select id="srS"><option value="">All students</option>' + stu + '</select></div>'
@@ -853,7 +853,7 @@
     return R.finish();
   }
   window.incomeFull = async function () {
-    var per = await periodBox('Full Income Report (PDF)', incYears(), 'A PDF with every bill month by month (billed, paid, paid on) followed by the payment proof of each paid bill.', 'Download PDF');
+    var per = await periodBox('Payment statement', incYears(), 'A PDF with every bill month by month (billed, paid, paid on) followed by the payment proof of each paid bill.', 'Download PDF');
     if (!per) return;
     try {
       msg('Building the income report…');

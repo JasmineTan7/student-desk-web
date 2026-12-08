@@ -343,6 +343,24 @@
     var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(gTitle).join(', ') + '</span>' : '';
     return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm">' + esc(p.title || CATS[p.category]) + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
   }
+  /* a group class is one event with the group's name; its students are listed under it like a note (display only) */
+  function grpKey(c, iso) {
+    if (c.kind !== 'class' || c.holiday || c.hidden) return '';
+    var st = stu(c.sid); if (!st || !window.slotParts || !window.groupsOf || !groupsOf(st).length) return '';
+    var pt = slotParts(st, { date: iso }); return pt.length === 1 && /^g:/.test(pt[0].v) ? pt[0].v.slice(2) : '';
+  }
+  function groupMerge(list, iso) {
+    var seen = {}, out = [];
+    list.forEach(function (c) {
+      var g = grpKey(c, iso), nm = (stu(c.sid) || {}).name;
+      if (!g) { out.push(c); return; }
+      var key = g.toLowerCase() + '|' + c.time + '|' + c.endTime, m = seen[key];
+      if (m) { if (nm && m._ns.indexOf(nm) < 0) m._ns.push(nm); m.who = m._ns.join(', '); return; }
+      m = Object.assign({}, c, { title: typeof gbName === 'function' ? gbName(g.toLowerCase()) : g, _ns: nm ? [nm] : [], who: nm || '' });
+      seen[key] = m; out.push(m);
+    });
+    return out;
+  }
   PAGES.planner = function () {
     var v = ui.pv, t = todayISO(), label, body = '';
     if (v === 'month') {
@@ -351,7 +369,7 @@
       body = '<div class="cal">' + DOW7.map(function (d) { return '<div class="dh2">' + d + '</div>'; }).join('');
       for (var i = 0; i < lead; i++) body += '<div class="cell off"></div>';
       for (var d = 1; d <= nd; d++) {
-        var iso = y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + d).slice(-2), ps = dayEvents(iso).filter(function (p) { return p.category !== 'commute'; });
+        var iso = y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + d).slice(-2), ps = groupMerge(dayEvents(iso), iso).filter(function (p) { return p.category !== 'commute'; });
         body += '<div class="cell' + (iso === t ? ' today' : '') + '" onclick="pDay(\'' + iso + '\')" style="cursor:pointer"><button class="dn" onclick="event.stopPropagation();pDay(\'' + iso + '\')" aria-label="Open day">' + d + '</button>'
           + ps.slice(0, 4).map(function (p) {
             if (p.virtual) window._pvMap[p.id] = p;
@@ -364,11 +382,11 @@
     } else if (v === 'week') {
       var ws = wkStart(ui.pd); label = dmy(ws) + ' – ' + dmy(addD(ws, 6));
       body = '<div class="tw">' + [0, 1, 2, 3, 4, 5, 6].map(function (i) {
-        var iso = addD(ws, i), ps = dayEvents(iso);
+        var iso = addD(ws, i), ps = groupMerge(dayEvents(iso), iso);
         return '<div class="dayh">' + FULLDAY[dowOf(iso)] + ' ' + dmy(iso) + (iso === t ? ' · Today' : '') + '</div>' + (ps.length ? ps.map(pRow2).join('') : '<div class="sub" style="padding:10px 14px">Nothing planned</div>');
       }).join('') + '</div>';
     } else {
-      var ps2 = dayEvents(ui.pd); label = FULLDAY[dowOf(ui.pd)] + ' ' + dmy(ui.pd);
+      var ps2 = groupMerge(dayEvents(ui.pd), ui.pd); label = FULLDAY[dowOf(ui.pd)] + ' ' + dmy(ui.pd);
       body = '<div class="tw">' + (ps2.length ? ps2.map(pRow2).join('') : '<div class="empty">Nothing planned. Tap “New item” to add something.</div>') + '</div>';
     }
     var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
@@ -376,10 +394,10 @@
     var noTime = (S.students || []).filter(function (s) { return isActive(s) && schedDays(s).length && !schedDays(s).some(function (d) { return studentTimes(s)[d]; }); });
     var tip = noTime.length ? '<div class="card" style="margin-bottom:12px;border-color:var(--amb)">' + noTime.length + ' student' + (noTime.length === 1 ? ' has' : 's have') + ' class days but no class time, so ' + (noTime.length === 1 ? 'it is' : 'they are') + ' not on the planner yet: <b>' + noTime.map(function (s) { return esc(s.name); }).join(', ') + '</b>. Open Students and set the time for each class day.</div>' : '';
     return '<div class="head"><h1>Planner</h1><div class="seg">' + ['month', 'week', 'day'].map(function (x) { return '<button class="' + (v === x ? 'on' : '') + '" onclick="pView(\'' + x + '\')">' + x[0].toUpperCase() + x.slice(1) + '</button>'; }).join('') + '</div>'
-      + '<button class="btn" onclick="classForm(\'' + (v === 'day' ? ui.pd : t) + '\')">Add class</button><button class="btn" onclick="msgHol()">From message' + (typeof mqCount === 'function' && mqCount() ? ' (' + mqCount() + ')' : '') + '</button><button class="btn pri" onclick="planForm(null,\'' + (v === 'day' ? ui.pd : t) + '\')">+ New item</button></div>' + banner + tip
-      + '<div class="tb" style="margin-bottom:14px"><button class="btn" onclick="pNav(-1)" aria-label="Previous">‹</button><button class="btn" onclick="ui.pd=todayISO();render()">Today</button><button class="btn" onclick="pNav(1)" aria-label="Next">›</button><b style="margin:0 8px">' + label + '</b>'
+      + '<button class="btn pri" onclick="planForm(null,\'' + (v === 'day' ? ui.pd : t) + '\')">+ New item</button></div>' + banner + tip
+      + '<div class="tb plnav" style="margin-bottom:14px">'
       + fIcon('<select onchange="ui.pc=this.value;render()" aria-label="Filter"><option value="">All</option><option value="personal"' + (ui.pc === 'personal' ? ' selected' : '') + '>Personal</option><option value="work"' + (ui.pc === 'work' ? ' selected' : '') + '>Work</option></select>', !!ui.pc, 'Filter: all, work or personal')
-      + '<span class="legend"><span><i style="background:var(--red)"></i>Work</span><span><i style="background:#F0A99B"></i>Commute</span><span><i style="background:var(--blue)"></i>Personal</span><span><i style="background:#FFD400"></i>Wake-up</span><span><i style="background:#B6A48D"></i>Personal holiday</span><span><i style="background:#9AA0A6"></i>Student holiday</span><span><i style="background:#F4A261"></i>Replacement / extra</span></span></div>' + body;
+      + '<b class="pld" style="margin:0 8px">' + label + '</b><button class="btn" onclick="pNav(-1)" aria-label="Previous">‹</button><button class="btn" onclick="ui.pd=todayISO();render()">Today</button><button class="btn" onclick="pNav(1)" aria-label="Next">›</button></div>' + body;
   };
 
   /* ---- new / edit form ---- */
