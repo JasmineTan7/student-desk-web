@@ -175,13 +175,14 @@
     var sum = cols.reduce(function (a, c) { return a + c.w; }, 0);
     var xs = [], x = M; cols.forEach(function (c) { c._w = W * c.w / sum; xs.push(x); x += c._w; });
     function header() {
-      self.ensure(24);
-      self.page.rect(M, self.y, W, 20, { fill: ACCENT });
+      var hl = cols.map(function (c) { return wrap(c.label, c._w - 2 * pad, size, true); }), hh = Math.max.apply(null, hl.map(function (a) { return a.length; })) * lh + 8;
+      self.ensure(hh + 4);
+      self.page.rect(M, self.y, W, hh, { fill: ACCENT });
       cols.forEach(function (c, i) {
         var tx = c.align === 'right' ? xs[i] + c._w - pad : xs[i] + pad;
-        self.page.text(tx, self.y + 13.5, c.label, { size: size, bold: true, color: '#FFFFFF', align: c.align === 'right' ? 'right' : 'left' });
+        hl[i].forEach(function (t, k) { self.page.text(tx, self.y + 4 + size + k * lh + 1, t, { size: size, bold: true, color: '#FFFFFF', align: c.align === 'right' ? 'right' : 'left' }); });
       });
-      self.y += 20;
+      self.y += hh;
     }
     header();
     rows.forEach(function (r) {
