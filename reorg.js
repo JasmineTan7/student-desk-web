@@ -115,8 +115,13 @@
   PAGES.students = function () {
     var h = students0();
     if (ui.stTab === 'pf') return h;
+    var tg = /^<div style="display:flex;justify-content:flex-end;margin-bottom:12px">(<div class="stsw[\s\S]*?<\/div>)<\/div>/.exec(h);
+    if (tg) h = h.slice(tg[0].length);
     var i = h.indexOf('<div class="head"');
-    return i < 0 ? h + legend() : h.slice(0, i) + legend() + h.slice(i);
+    var top = '<div class="head"><h1>Students</h1>' + (tg ? tg[1] : '') + '</div>';
+    if (i < 0) return top + h + legend();
+    var rest = h.slice(i).replace('<h1>Students</h1>', '').replace(/^<div class="head">/, '<div class="head stbar">');
+    return top + h.slice(0, i) + legend() + rest;
   };
 
   /* ---- replacement / extra class: clicking it in the planner edits it (date, times, note) instead of opening Attendance ---- */
