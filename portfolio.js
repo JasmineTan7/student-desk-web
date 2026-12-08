@@ -729,7 +729,12 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     var secs = ordered(sid, P, st), n = 1;
     return hero(sid, P, st, list) + secs.map(function (s) { return (s.f ? s.h : s.h.replace('</span><span class="pfact"', '</span><span class="pfnf">Not filled yet</span><span class="pfact"')).replace(/@@N@@/g, function () { return pad(++n); }); }).join('');
   }
-  function tabs() { var a = ui.stTab === 'pf'; return '<div style="display:flex;gap:8px;margin-bottom:12px"><button class="btn' + (a ? '' : ' pri') + '" onclick="ui.stTab=\'list\';render()">Students</button><button class="btn' + (a ? ' pri' : '') + '" onclick="ui.stTab=\'pf\';render()">Portfolio</button></div>'; }
+  function tabs() {
+    var a = ui.stTab === 'pf', ic = 'width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+    var people = '<svg ' + ic + '><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></svg>';
+    var folio = '<svg ' + ic + '><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M3 13h18"/></svg>';
+    return '<div style="display:flex;justify-content:flex-end;margin-bottom:12px"><div class="stsw' + (a ? ' pf' : '') + '" role="switch" aria-checked="' + a + '" aria-label="Students or Portfolio" tabindex="0" onclick="ui.stTab=\'' + (a ? 'list' : 'pf') + '\';render()" onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();this.click()}"><i class="stk"></i><span class="' + (a ? '' : 'on') + '" title="Students">' + people + '</span><span class="' + (a ? 'on' : '') + '" title="Portfolio">' + folio + '</span></div></div>';
+  }
   var prevStudents = PAGES.students;
   PAGES.students = function () {
     if (ui.stTab !== 'pf') return tabs() + prevStudents();
