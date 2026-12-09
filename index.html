@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=152" defer></script>
-<script src="accounts.js?v=152" defer></script>
-<script src="layout.js?v=152" defer></script>
-<script src="planner2.js?v=152" defer></script>
-<script src="v38.js?v=152" defer></script>
-<script src="pay.js?v=152" defer></script>
-<script src="exams.js?v=152" defer></script>
-<script src="portfolio.js?v=152" defer></script>
-<script src="resources.js?v=152" defer></script>
-<script src="reorg.js?v=152" defer></script>
-<script src="sendbills.js?v=152" defer></script>
+<script src="lib.js?v=153" defer></script>
+<script src="accounts.js?v=153" defer></script>
+<script src="layout.js?v=153" defer></script>
+<script src="planner2.js?v=153" defer></script>
+<script src="v38.js?v=153" defer></script>
+<script src="pay.js?v=153" defer></script>
+<script src="exams.js?v=153" defer></script>
+<script src="portfolio.js?v=153" defer></script>
+<script src="resources.js?v=153" defer></script>
+<script src="reorg.js?v=153" defer></script>
+<script src="sendbills.js?v=153" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -512,7 +512,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 152</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 153</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -1014,6 +1014,7 @@ function studentForm(id){
   var s=id?S.students.find(function(x){return x.id===id}):{name:'',billTo:'',defaultHours:1,active:true,notes:''}, s2=syl2Of(s);
   var h='<div><label>Student name</label><input id="sName" value="'+esc(s.name)+'"></div>'
    +'<div><label>Bill to (addressee in the message)</label><input id="sBill" value="'+esc(s.billTo)+'" placeholder="e.g. Mrs Tan"><div class="hint">Students with the same Bill to are combined into one message.</div></div>'
+   +'<div><label>Phone number (WhatsApp)</label><input id="sPhone" type="tel" inputmode="tel" value="'+esc(id&&window.pf&&pf.phoneFor?pf.phoneFor(id):'')+'" placeholder="e.g. 012-345 6789"></div>'
    +'<div class="row2"><div><label>Default hours per lesson</label><input id="sHrs" type="number" step="0.25" min="0.25" value="'+s.defaultHours+'"></div>'
    +'<div><label>Status</label><select id="sAct" onchange="stDateHint()"><option value="1"'+(stState(s)==='archived'?'':' selected')+'>Active</option><option value="0"'+(stState(s)==='archived'?' selected':'')+'>Archived</option></select></div></div>'
    +'<div><label>Payment</label><select id="sPay"><option value="m"'+(isWeekly(s)?'':' selected')+'>Monthly</option><option value="w"'+(isWeekly(s)?' selected':'')+'>Weekly (a bill every week)</option></select></div>'
@@ -1096,6 +1097,7 @@ function saveStudent(id){
     p.rate=$('sRate').value;p.effectiveFrom=iso;
   }
   // show the change straight away; the Google Sheet is updated in the background
+  var phv=$('sPhone')?$('sPhone').value.trim():null;
   var nid=id||window._stId||uid(), loc={id:nid,alarmCfg:p.alarmCfg,name:p.name.trim(),billTo:(p.billTo||'').trim()||p.name.trim(),defaultHours:+p.defaultHours||1,active:p.active,notes:p.notes,days:p.days,times:p.times,commute:p.commute,location:p.location,address:p.address,level:p.level,subject:p.subject,syllabus:p.syllabus,sitting:p.sitting,sitYear:p.sitYear,syl2:p.syl2,grp:p.grp,slotFor:p.slotFor};
   if(!loc.name){toast('Student name is required.',true);return}
   var ix=S.students.findIndex(function(x){return x.id===nid});
@@ -1105,6 +1107,7 @@ function saveStudent(id){
   if(!id)p.newId=nid;
   var lastIso=(!p.active&&stLast({id:nid})&&stLast({id:nid})<todayISO())?stLast({id:nid}):'';if(p.active&&$('sLast').value.trim()){lastIso=parseDMY($('sLast').value);if(!lastIso){toast('Enter the last class date as DD/MM/YY, for example 20/12/26.',true);return}}
   setStFrom(nid,fromIso);setLast(nid,lastIso);if(!p.active&&wasOn)setArch(nid,todayISO());else if(p.active)setArch(nid,'');setWeekly(nid,$('sPay').value==='w');
+  if(phv!==null&&window.pf&&pf.setPhone)pf.setPhone(nid,phv);
   window._stId_new=null;stash();closeDrawer();toast('Student saved');render();
   op('saveStudent',p);   // sent in the background with the other changes
 

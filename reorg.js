@@ -36,8 +36,16 @@
   function drawer(title, html, foot, again) { openDrawer(title, html, foot); keep = again; }
 
   /* ---- Billing: Template button ---- */
+  var mst = document.createElement('style');
+  mst.textContent = '.mlist{background:var(--panel,#fff);border:1px solid var(--bd);border-radius:16px;overflow:hidden;margin-bottom:12px}'
+    + '.mrow{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;padding:14px 16px;background:none;border:0;border-bottom:1px solid var(--bd);border-radius:0;font:inherit;color:inherit;text-align:left;cursor:pointer}'
+    + '.mlist>.mrow:last-child,.mlist>.mitem:last-child>.mrow:last-child{border-bottom:0}.mitem>.mrow{border-bottom:1px solid var(--bd)}.mitem:last-child>.mrow:not(.open){border-bottom:0}'
+    + '.mrow svg{flex:none;color:var(--mut);transition:transform .15s}.mrow.open svg{transform:rotate(90deg)}'
+    + '.mbody{padding:12px 16px 16px;border-bottom:1px solid var(--bd)}.mitem:last-child>.mbody{border-bottom:0}.mnest{margin:0;border:0;border-radius:0;border-top:1px solid var(--bd)}.mnest .mrow{padding-left:28px}';
+  document.head.appendChild(mst);
+  var CHEV = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
   /* the Billing template drawer: Bank Details and Billing Message (one message box for each kind of bill; the line repeated for each student sits inside it) */
-  var TP = { tab: 'bank', sub: 'm1', d: {} };
+  var TP = { open: '', sub: '', d: {} };
   var SUBS = [['m1', 'Monthly: one student', 'billTemplate', 'billLine'], ['mn', 'Monthly: multiple students', 'billTemplateMulti', 'billLineMulti'], ['w1', 'Weekly: one student', 'billTemplateWeek', 'billLineWeek']];
   function tpDef(id) { return id === 'mn' ? [BILL_TPL_M, BILL_LINE_M] : [BILL_TPL, BILL_LINE]; }
   function tpNow(id) {   // the wording in use now: [template, line]
@@ -50,26 +58,30 @@
     var m = /\{each student\}\n?([\s\S]*?)\n?\{\/each\}/.exec(text);
     return m ? [text.replace(m[0], '{breakdown}'), m[1]] : [text, l0];
   }
-  function tpKeep() {   // remember what is typed before another tab is shown
+  function tpKeep() {   // remember what is typed before another row is opened
     var b = document.getElementById('tpBank'), t = document.getElementById('tpTxt');
     if (b) TP.d.bank = b.value;
-    if (t) TP.d[TP.sub] = t.value;
+    if (t && TP.sub) TP.d[TP.sub] = t.value;
   }
   function tpDraw() {
-    var seg = function (cur, items, fn) { return '<div class="seg" style="margin-bottom:12px;display:flex;flex-wrap:nowrap;width:100%">' + items.map(function (i) { return '<button style="flex:1 1 0;min-width:0;padding:8px 6px;font-size:13px;line-height:1.25;text-align:center" class="' + (cur === i[0] ? 'on' : '') + '" onclick="' + fn + '(\'' + i[0] + '\')">' + i[1] + '</button>'; }).join('') + '</div>'; };
-    var h = seg(TP.tab, [['bank', 'Bank Details'], ['msg', 'Billing Message']], 'tpTab'), mono = 'font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px';
-    if (TP.tab === 'bank') {
-      h += '<textarea id="tpBank" style="min-height:140px" placeholder="Bank name&#10;Account name&#10;Account number">' + esc(TP.d.bank != null ? TP.d.bank : (S.settings.bankDetails || '')) + '</textarea>';
-    } else {
-      var n = tpNow(TP.sub), txt = TP.d[TP.sub] != null ? TP.d[TP.sub] : tpJoin(n[0], n[1]);
-      h += seg(TP.sub, SUBS.map(function (x) { return [x[0], x[1]]; }), 'tpSub') + '<textarea id="tpTxt" spellcheck="false" style="min-height:360px;' + mono + '">' + esc(txt) + '</textarea>';
+    var mono = 'font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px';
+    var row = function (label, open, fn) { return '<button class="mrow' + (open ? ' open' : '') + '" onclick="' + fn + '"><span>' + label + '</span>' + CHEV + '</button>'; };
+    var h = '<div class="mlist"><div class="mitem">' + row('Bank Details', TP.open === 'bank', "tpTog('bank')")
+      + (TP.open === 'bank' ? '<div class="mbody"><textarea id="tpBank" style="min-height:140px" placeholder="Bank name&#10;Account name&#10;Account number">' + esc(TP.d.bank != null ? TP.d.bank : (S.settings.bankDetails || '')) + '</textarea></div>' : '') + '</div>'
+      + '<div class="mitem">' + row('Billing Message', TP.open === 'msg', "tpTog('msg')");
+    if (TP.open === 'msg') {
+      h += '<div class="mlist mnest">' + SUBS.map(function (x) {
+        var n = tpNow(x[0]), o = TP.sub === x[0];
+        return '<div class="mitem">' + row(x[1], o, "tpSub('" + x[0] + "')") + (o ? '<div class="mbody"><textarea id="tpTxt" spellcheck="false" style="min-height:340px;' + mono + '">' + esc(TP.d[x[0]] != null ? TP.d[x[0]] : tpJoin(n[0], n[1])) + '</textarea></div>' : '') + '</div>';
+      }).join('') + '</div>';
     }
+    h += '</div></div>';
     drawer('Billing template', h, '<button class="btn" onclick="tpReset()">Reset</button><span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="tpSave()">Save</button>', tpDraw);
   }
-  window.tpTab = function (t) { tpKeep(); TP.tab = t; tpDraw(); };
-  window.tpSub = function (t) { tpKeep(); TP.sub = t; tpDraw(); };
+  window.tpTog = function (k) { tpKeep(); TP.open = TP.open === k ? '' : k; if (TP.open !== 'msg') TP.sub = ''; tpDraw(); };
+  window.tpSub = function (k) { tpKeep(); TP.sub = TP.sub === k ? '' : k; tpDraw(); };
   window.tpReset = function () {
-    if (TP.tab === 'bank') { TP.d.bank = ''; } else { var d = tpDef(TP.sub); TP.d[TP.sub] = tpJoin(d[0], d[1]); }
+    if (TP.open === 'bank') { TP.d.bank = ''; } else if (TP.sub) { var d = tpDef(TP.sub); TP.d[TP.sub] = tpJoin(d[0], d[1]); } else { toast('Open a row first, then press Reset.'); return; }
     tpDraw(); toast('Original wording restored. Press Save to keep it.');
   };
   window.tpSave = function () {
@@ -85,7 +97,7 @@
     S.settings = Object.assign(S.settings || {}, p); op('saveSettings', p); stash();
     TP.d = {}; closeDrawer(); toast('Billing template saved'); render();
   };
-  window.billTpl = function () { TP.d = {}; TP.tab = 'bank'; TP.sub = 'm1'; tpDraw(); };
+  window.billTpl = function () { TP.d = {}; TP.open = ''; TP.sub = ''; tpDraw(); };
   var billing0 = PAGES.billing;
   PAGES.billing = function () {
     var h = billing0(), m = /<div class="head"><h1>Billing<\/h1>[\s\S]*?<\/div><\/div>/.exec(h);
@@ -114,14 +126,18 @@
     return '<div class="card" style="display:grid;gap:10px"><strong>Event colours</strong><div class="sub">How each kind of event is coloured in the planner.</div><div style="display:flex;flex-wrap:wrap;gap:8px">'
       + EVC.map(function (x) { return '<span class="chip c-' + x[0] + '" style="font-size:13px;padding:5px 12px;border-radius:999px;cursor:default">' + x[1] + '</span>'; }).join('') + '</div></div>';
   }
+  var PLS = [['col', 'Event Colours'], ['alarm', 'Alarm'], ['msg', 'Message Templates']];
   window.plSet = function (tab) {
-    tab = tab || window._plsTab || 'col'; window._plsTab = tab;
-    var c = cards();
-    var alarm = bare(c.alerts) + bare(c.planner) + bare(c.classend) + bare(c.defaults) + bare(c.sound);
-    var msg = bare(c.hol);
-    var on = function (t) { return tab === t ? 'on' : ''; };
-    var tabs = '<div class="seg" style="margin-bottom:12px;flex:none;position:sticky;top:0;z-index:3;background:var(--panel)"><button class="' + on('col') + '" onclick="plSet(\'col\')">Event Colours</button><button class="' + on('alarm') + '" onclick="plSet(\'alarm\')">Alarm</button><button class="' + on('msg') + '" onclick="plSet(\'msg\')">Message Templates</button></div>';
-    drawer('Planner settings', tabs + (tab === 'col' ? evColours() : tab === 'alarm' ? alarm : msg), '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Close</button>', function () { window.plSet(); });
+    tab = tab || 'menu'; window._plsTab = tab;
+    var c = cards(), body, title = 'Planner settings';
+    if (tab === 'menu') {
+      body = '<div class="mlist">' + PLS.map(function (x) { return '<button class="mrow" onclick="plSet(\'' + x[0] + '\')"><span>' + x[1] + '</span>' + CHEV + '</button>'; }).join('') + '</div>';
+    } else {
+      var alarm = bare(c.alerts) + bare(c.planner) + bare(c.classend) + bare(c.defaults) + bare(c.sound);
+      title = PLS.filter(function (x) { return x[0] === tab; })[0][1];
+      body = '<div style="margin-bottom:12px"><button class="btn sm" onclick="plSet(\'menu\')">‹ Planner settings</button></div>' + (tab === 'col' ? evColours() : tab === 'alarm' ? alarm : bare(c.hol));
+    }
+    drawer(title, body, '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Close</button>', function () { window.plSet(window._plsTab); });
     var bd = document.getElementById('dbody'); if (bd) bd.scrollTop = 0;
   };
 
