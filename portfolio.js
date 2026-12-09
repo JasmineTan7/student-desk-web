@@ -750,6 +750,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
 
   /* ---- actions ---- */
   var P_ = window.pf = {};
+  P_.phoneFor = function (sid) { try { return phoneOf(sid, get(sid)); } catch (e) { return ''; } };
   function listNow() { return activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; }); }
   function resetNav() { ui.pf.y = ''; ui.pf.sit = ''; ui.pf.sub = 0; }
   P_.pickEntry = function (v) {
