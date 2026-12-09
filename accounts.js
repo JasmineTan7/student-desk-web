@@ -648,10 +648,10 @@
     r = k === 'tm' ? [y, m, y, m] : k === 'lm' ? [p[0], p[1], p[0], p[1]] : k === 'ty' ? [y, 1, y, 12] : [y - 1, 1, y - 1, 12];
     $('srFm').value = r[1]; $('srFy').value = r[0]; $('srTm').value = r[3]; $('srTy').value = r[2];
   };
-  window.summaryReport = function () {
-    var def = reportDueMonth() || ui.month, y = def.slice(0, 4), m = def.slice(5);
+  window.summaryReport = function (m0) {
+    var def = m0 || reportDueMonth() || ui.month, y = def.slice(0, 4), m = def.slice(5);
     var stu = S.students.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('');
-    confirmBox('Lesson log',
+    confirmBox(m0 ? 'Attendance Statement' : 'Lesson log',
       '<div class="row2"><div><label>From</label><div class="row2">' + monthSel('srFm', m) + yearSel('srFy', y) + '</div></div><div><label>To</label><div class="row2">' + monthSel('srTm', m) + yearSel('srTy', y) + '</div></div></div>'
       + '<div class="tb" style="margin-top:10px"><button class="btn sm" onclick="srPreset(\'tm\')">This month</button><button class="btn sm" onclick="srPreset(\'lm\')">Last month</button><button class="btn sm" onclick="srPreset(\'ty\')">This year</button><button class="btn sm" onclick="srPreset(\'ly\')">Last year</button></div>'
       + '<div style="margin-top:10px"><label>Student</label><select id="srS"><option value="">All students</option>' + stu + '</select></div>'
