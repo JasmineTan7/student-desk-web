@@ -351,7 +351,7 @@
     var t = todayISO(), up = upcomingExams(sid), near = up.some(function (e) { return diffDays(t, e.date) <= 60; });
     var rows = up.map(function (e) { var d = diffDays(t, e.date); return '<tr><td class="mono">' + ddmy(e.date) + (e.time ? ' ' + eh(e.time) : '') + '</td><td>' + eh([e.board, e.level, e.subject].filter(Boolean).join(' ')) + (e.paper ? ' <span class="sub">' + eh(e.paper) + '</span>' : '') + '</td><td class="num">' + (d === 0 ? 'Today' : d + ' day' + (d === 1 ? '' : 's')) + '</td></tr>'; }).join('');
     var h = up.length ? '<div class="tw"><table><thead><tr><th>Date</th><th>Exam</th><th class="num">Countdown</th></tr></thead><tbody>' + rows + '</tbody></table></div>' + (near ? '' : '<div class="sub" style="margin-top:6px">The next exam is more than 60 days away, so this section sits lower until it gets closer.</div>') : '<div class="sub">No upcoming exams for this student.</div>';
-    return { f: near, h: card('Exam', h, btn('Add Exam', 'pf.addExam()') + btn('Select Exams', 'pf.selExams()')) };
+    return { f: near, h: card('Exam', h, btn('+ Exam', 'pf.addExam()') + btn('Select Exams', 'pf.selExams()')) };
   }
   function secGrades(sid, P) {
     var tier = P.trk.tier, ts = P.tests.slice().sort(function (a, b) { return a.date < b.date ? -1 : 1; });
@@ -360,7 +360,7 @@
     var bd = cfg()[tier === 'C' ? 'C' : 'E'], h = '<div class="sub" style="margin-bottom:6px">Grades use the ' + (tier === 'C' ? 'Core (C to G)' : 'Extended (A* to G)') + ' boundaries' + (P.tier ? '' : ' (tier not confirmed yet)') + '. Test percentages are rounded to a whole number. '+ '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + Object.keys(bd).map(function (g) { return '<span class="badge">' + g + ' from ' + bd[g] + '%</span>'; }).join('') + '</div>'
       + (ts.length ? '<div class="tw"><table><thead><tr><th>Date</th><th>Test</th><th class="num">Mark</th><th class="num">%</th><th>Grade</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="sub">No tests yet.</div>')
       + (pts.length > 1 ? '<div style="margin-top:8px">' + chart(pts, tier, '#4F46C8') + '</div>' : '');
-    return { f: ts.length > 0, h: card('Grades and Test results', h, btn('Boundaries', 'pf.bounds()') + btn('Add Test', 'pf.editTest()')) };
+    return { f: ts.length > 0, h: card('Grades and Test results', h, btn('Boundaries', 'pf.bounds()') + btn('+ Test', 'pf.editTest()')) };
   }
   function secTracker(sid, P) {
     var t = P.trk, any = false, h = '';
@@ -375,7 +375,7 @@
       nav = '<div class="sub" style="margin-bottom:6px">Press a year, then a sitting, then fill in the papers.</div><div style="display:flex;gap:8px;flex-wrap:wrap">' + (t.years || []).map(function (yy) {
         var tot = 0, got = 0; SITS.forEach(function (s) { rowsFor(t, yy, s[0]).forEach(function (c) { tot++; if (filled(item(t, yy, s[0], c))) got++; }); });
         return '<button class="btn" style="min-width:96px;display:flex;flex-direction:column;gap:2px;align-items:center" onclick="pf.openYear(' + yy + ')"><b style="font-size:16px">' + yy + '</b><span class="sub">' + got + ' / ' + tot + '</span></button>';
-      }).join('') + (Math.max.apply(null, t.years.concat([0])) < +todayISO().slice(0, 4) + 1 ? btn('+ Add ' + (Math.max.apply(null, t.years) + 1), 'pf.addYear()') : '') + '</div>';
+      }).join('') + (Math.max.apply(null, t.years.concat([0])) < +todayISO().slice(0, 4) + 1 ? btn('+ ' + (Math.max.apply(null, t.years) + 1), 'pf.addYear()') : '') + '</div>';
     } else if (!sit) {
       nav = '<div style="margin-bottom:8px">' + btn('‹ All years', 'pf.openYear(0)') + ' <b style="margin-left:6px">' + y + '</b></div><div style="display:flex;gap:8px;flex-wrap:wrap">' + SITS.map(function (s) {
         var rs = rowsFor(t, y, s[0]), got = rs.filter(function (c) { return filled(item(t, y, s[0], c)); }).length, fin = variantsFor(t, y, s[0]).map(function (v) { var r = variantResult(t, y, s[0], v); return r ? 'V' + v + ' ' + r.grade : ''; }).filter(Boolean).join(' · ');
@@ -413,7 +413,7 @@
     var h = '';
     if (subs.length > 1) h += '<div style="margin-bottom:8px"><select onchange="ui.pf.sub=this.selectedIndex;render()" aria-label="Subject">' + subs.map(function (x, k) { return '<option' + (k === i ? ' selected' : '') + '>' + eh(x) + '</option>'; }).join('') + '</select></div>';
     if (!pg.blocks.length) {
-      h += '<div class="sub" style="margin-bottom:8px">No topics for ' + eh(subj) + ' yet.</div>' + (outlineFor2(P, st, subj) ? btn('Load the ' + eh(sylLabel(st, subj)) + ' syllabus outline', 'pf.loadOutline()', 'pri') + ' ' : (window.rs && rs.find && rs.find(st.board, window.resLevel ? resLevel(st.syllabus) : st.syllabus, subj, examYears(st)[0]) ? btn('Read the ' + eh(sylLabel(st, subj)) + ' syllabus for the topics', 'pf.readTopics()', 'pri') + ' ' : '<div class="hint">Upload the ' + eh(sylLabel(st, subj)) + ' syllabus in Resources and the topics are read from it.</div>')) + btn('+ Add block', 'pf.addBlock()');
+      h += '<div class="sub" style="margin-bottom:8px">No topics for ' + eh(subj) + ' yet.</div>' + (outlineFor2(P, st, subj) ? btn('Load the ' + eh(sylLabel(st, subj)) + ' syllabus outline', 'pf.loadOutline()', 'pri') + ' ' : (window.rs && rs.find && rs.find(st.board, window.resLevel ? resLevel(st.syllabus) : st.syllabus, subj, examYears(st)[0]) ? btn('Read the ' + eh(sylLabel(st, subj)) + ' syllabus for the topics', 'pf.readTopics()', 'pri') + ' ' : '<div class="hint">Upload the ' + eh(sylLabel(st, subj)) + ' syllabus in Resources and the topics are read from it.</div>')) + btn('+ Block', 'pf.addBlock()');
     } else {
       h += '<div class="sub" style="margin-bottom:8px" id="pgt">' + c[0] + ' of ' + c[1] + ' ticks done (' + (c[1] ? Math.round(c[0] / c[1] * 100) : 0) + '%)</div>';
       h += pg.blocks.map(function (b) {
@@ -421,7 +421,7 @@
         return '<details style="border:1px solid var(--bd);border-radius:8px;margin-bottom:6px;padding:6px 10px"><summary style="cursor:pointer;display:flex;gap:8px;align-items:center"><b style="flex:1">' + eh(b.t) + '</b><span class="sub" id="pgb-' + b.id + '">' + bc + '/' + b.s.length * 2 + '</span></summary><div style="margin-top:6px">'
           + b.s.map(function (s) { return '<div style="display:flex;gap:12px;align-items:center;padding:4px 0;border-top:1px solid var(--bd);flex-wrap:wrap"><span style="flex:1 1 200px">' + eh(s.t) + '</span><label class="chk"><input type="checkbox"' + (s.c ? ' checked' : '') + ' onchange="pf.tick(\'' + b.id + '\',\'' + s.id + '\',\'c\',this.checked)"> Class</label><label class="chk"><input type="checkbox"' + (s.w ? ' checked' : '') + ' onchange="pf.tick(\'' + b.id + '\',\'' + s.id + '\',\'w\',this.checked)"> Worksheets</label><button class="btn" style="padding:1px 7px" onclick="pf.editSub(\'' + b.id + '\',\'' + s.id + '\')" aria-label="Edit">✎</button></div>'; }).join('')
           + '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + btn('+ Sub-block', 'pf.addSub(\'' + b.id + '\')') + btn('Rename block', 'pf.renameBlock(\'' + b.id + '\')') + btn('Delete block', 'pf.delBlock(\'' + b.id + '\')', 'dng') + '</div></div></details>';
-      }).join('') + '<div style="margin-top:6px">' + btn('+ Add block', 'pf.addBlock()') + '</div>';
+      }).join('') + '<div style="margin-top:6px">' + btn('+ Block', 'pf.addBlock()') + '</div>';
     }
     return { f: any, h: card('Progress Notes', h), inner: h };
   }
@@ -533,7 +533,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   };
   function secDocs(sid, P) {
     var h = P.docs.length ? P.docs.map(function (d) { return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--bd)"><a href="' + eh(d.url) + '" target="_blank" rel="noopener" style="flex:1;word-break:break-all">' + eh(d.name || d.url) + '</a><button class="btn" style="padding:1px 7px" onclick="pf.delDoc(\'' + d.id + '\')" aria-label="Remove">✕</button></div>'; }).join('') : '<div class="sub">No documents yet. Add a link to a file in Google Drive (reports, scripts, marked papers).</div>';
-    return { f: P.docs.length > 0, h: card('Documents', h, btn('Add link', 'pf.addDoc()')) };
+    return { f: P.docs.length > 0, h: card('Documents', h, btn('+ Link', 'pf.addDoc()')) };
   }
 
 
@@ -888,7 +888,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   P_.delSub = function (bid, sid2) { var sj = curSub(); closeDrawer(); mut(function (P) { var b = progOf(P, sj).blocks.filter(function (x) { return x.id === bid; })[0]; b.s = b.s.filter(function (x) { return x.id !== sid2; }); }); render(); };
 
   /* documents (links to files kept in Google Drive) */
-  P_.addDoc = function () { openDrawer('Add document link', field('pfDn', 'Name', '') + field('pfDu', 'Link (Google Drive or any web address)', '', 'url', 'placeholder="https://"'), '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.saveDoc()">Add</button>'); };
+  P_.addDoc = function () { openDrawer('Add document link', field('pfDn', 'Name', '') + field('pfDu', 'Link (Google Drive or any web address)', '', 'url', 'placeholder="https://"'), '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.saveDoc()">+ Link</button>'); };
   P_.saveDoc = function () { var u = V('pfDu'); if (!/^https?:\/\//i.test(u)) { toast('The link must start with http:// or https://', true); return; } mut(function (P) { P.docs.push({ id: uid(), name: V('pfDn') || u, url: u }); }); closeDrawer(); render(); };
   P_.delDoc = function (id) { mut(function (P) { P.docs = P.docs.filter(function (d) { return d.id !== id; }); }); render(); };
 
@@ -954,7 +954,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     var b = list.length ? '<div class="hint">Tick the exams from the Exams tab to show in this portfolio, then press Confirm. Exams already entered for this student are always shown.</div>' + list.map(function (e) {
       var s2 = e.studentId ? stuOf(e.studentId) : null;
       return '<label class="chk" style="display:flex;gap:10px;align-items:flex-start;padding:8px 0;border-top:1px solid var(--bd)"><input type="checkbox" class="pfEx" value="' + e.id + '"' + (sel.indexOf(e.id) >= 0 ? ' checked' : '') + '><span><b>' + ddmy(e.date) + (e.time ? ' ' + eh(e.time) : '') + '</b> ' + eh([e.board, e.level, e.subject].filter(Boolean).join(' ')) + (e.paper ? ' <span class="sub">' + eh(e.paper) + '</span>' : '') + (s2 ? '<div class="sub">' + eh(s2.name) + '</div>' : '') + '</span></label>';
-    }).join('') : '<div class="sub">There are no other upcoming exams in the Exams tab. Add them there, or use Add Exam.</div>';
+    }).join('') : '<div class="sub">There are no other upcoming exams in the Exams tab. Add them there, or use + Exam.</div>';
     openDrawer('Select Exams', b, '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button>' + (list.length ? '<button class="btn pri" onclick="pf.selOk()">Confirm</button>' : ''));
   };
   P_.selOk = function () { var ids = Array.prototype.slice.call(document.querySelectorAll('.pfEx')).filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); mut(function (P) { P.examSel = ids; }); closeDrawer(); render(); };
@@ -1068,7 +1068,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     drawTh(justRead === true ? 'Read from the file. Please check it against the document, then press Save.' : '');
   };
   function drawTh(msg) {
-    var b = '<div class="hint">' + (msg || 'The grade each option needs on its own mark scale. The final grade of each variant follows the option that matches its papers. The components decide which variants appear in the tracker for this sitting (leave empty to show all).') + '</div>' + (thTmp.length ? thRows(thTmp) : '<div class="sub">Nothing was read. Add the option from the document.</div>') + '<button class="btn" onclick="pf.thAdd()">+ Add option</button>';
+    var b = '<div class="hint">' + (msg || 'The grade each option needs on its own mark scale. The final grade of each variant follows the option that matches its papers. The components decide which variants appear in the tracker for this sitting (leave empty to show all).') + '</div>' + (thTmp.length ? thRows(thTmp) : '<div class="sub">Nothing was read. Add the option from the document.</div>') + '<button class="btn" onclick="pf.thAdd()">+ Option</button>';
     if ($('thN0') || $('thEd')) { $('dbody').innerHTML = '<div id="thEd">' + b + '</div>'; } else openDrawer('Grade threshold · ' + ui.pf.y + ' ' + ui.pf.sit, '<div id="thEd">' + b + '</div>', '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.thSave()">Save</button>');
   }
   P_.thAdd = function () { thTmp = thCollect(); var g = {}; SCALE.forEach(function (k) { g[k] = ''; }); thTmp.push({ name: '', lvl: '', papers: [], codes: [], max: 0, g: g }); drawTh(); };

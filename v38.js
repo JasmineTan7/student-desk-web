@@ -591,7 +591,7 @@
       + '<div class="row2"><div><label>Start time</label><input type="time" id="cfT" onchange="cfAuto(1)"></div><div><label>End time</label><input type="time" id="cfE"></div></div>'
       + '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>Note</b><textarea id="cfN" style="min-height:80px" maxlength="200" placeholder="Anything to remember for this class (for example the message)"></textarea></div>'
       + '<div class="hint" id="cfH">The class is added to the planner and Attendance. If it overlaps something, you are told before anything changes.</div>',
-      '<span style="flex:1"></span><button class="btn" onclick="cfCancel()">' + (q && q.items.length > 1 ? 'Skip' : 'Cancel') + '</button><button class="btn pri" onclick="cfSave()">Add</button>');
+      '<span style="flex:1"></span><button class="btn" onclick="cfCancel()">' + (q && q.items.length > 1 ? 'Skip' : 'Cancel') + '</button><button class="btn pri" onclick="cfSave()">+ Class</button>');
     if (preset.kind) { $('cfK').value = preset.kind; cfType(); }
     if (preset.sid) $('cfS').value = preset.sid;
     if (preset.orig) $('cfO').value = preset.orig;

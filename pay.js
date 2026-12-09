@@ -82,7 +82,7 @@
     var rows = ids.map(function (id) { return rowOf(id, m); }).filter(Boolean), pr = rows.map(proofOf).filter(Boolean)[0];
     var idj = JSON.stringify(ids).replace(/"/g, '&quot;');
     if (pr) return '<button class="btn sm" onclick="payView(' + idj + ',\'' + m + '\')">View proof</button><button class="btn sm" onclick="payUpload(' + idj + ',\'' + m + '\')">Replace proof</button>'
-      + (pr.slip && pr.slip.id ? '<button class="btn sm" onclick="paySlipView(' + idj + ',\'' + m + '\')">View slip</button><button class="btn sm" onclick="paySlipUpload(' + idj + ',\'' + m + '\')">Replace slip</button>' : '<button class="btn sm" onclick="paySlipUpload(' + idj + ',\'' + m + '\')">Add payment slip</button>');
+      + (pr.slip && pr.slip.id ? '<button class="btn sm" onclick="paySlipView(' + idj + ',\'' + m + '\')">View slip</button><button class="btn sm" onclick="paySlipUpload(' + idj + ',\'' + m + '\')">Replace slip</button>' : '<button class="btn sm" onclick="paySlipUpload(' + idj + ',\'' + m + '\')">+ Payment slip</button>');
     var need = rows.some(required);
     return '<button class="btn sm pri" onclick="payUpload(' + idj + ',\'' + m + '\')">Upload payment proof</button>' + (need ? '<span class="badge b-a">Proof needed</span>' : '');
   };
@@ -120,7 +120,7 @@
   };
   /* ---- optional payment slip (the slip of paper, as a photo or PDF), kept with the proof ---- */
   window.paySlipAsk = function (ids, m) {
-    var pr = confirmBox('Payment slip (optional)', '<div>Payment proof saved. Do you also want to add the payment slip?</div><div class="sub" style="margin-top:6px">The proof is the compulsory one. The slip is extra (a photo or PDF of the slip of paper). You can add it later from the bill.</div>', 'Add slip');
+    var pr = confirmBox('Payment slip (optional)', '<div>Payment proof saved. Do you also want to add the payment slip?</div><div class="sub" style="margin-top:6px">The proof is the compulsory one. The slip is extra (a photo or PDF of the slip of paper). You can add it later from the bill.</div>', '+ Slip');
     var no = $('mno'), old = no.textContent; no.textContent = 'Skip';
     pr.then(function (ok) { no.textContent = old || 'Cancel'; if (ok) window.paySlipUpload(ids, m); });
   };

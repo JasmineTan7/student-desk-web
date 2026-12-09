@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=153" defer></script>
-<script src="accounts.js?v=153" defer></script>
-<script src="layout.js?v=153" defer></script>
-<script src="planner2.js?v=153" defer></script>
-<script src="v38.js?v=153" defer></script>
-<script src="pay.js?v=153" defer></script>
-<script src="exams.js?v=153" defer></script>
-<script src="portfolio.js?v=153" defer></script>
-<script src="resources.js?v=153" defer></script>
-<script src="reorg.js?v=153" defer></script>
-<script src="sendbills.js?v=153" defer></script>
+<script src="lib.js?v=154" defer></script>
+<script src="accounts.js?v=154" defer></script>
+<script src="layout.js?v=154" defer></script>
+<script src="planner2.js?v=154" defer></script>
+<script src="v38.js?v=154" defer></script>
+<script src="pay.js?v=154" defer></script>
+<script src="exams.js?v=154" defer></script>
+<script src="portfolio.js?v=154" defer></script>
+<script src="resources.js?v=154" defer></script>
+<script src="reorg.js?v=154" defer></script>
+<script src="sendbills.js?v=154" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -491,9 +491,14 @@ input,select,textarea{background:#fff;border-radius:10px}
 /* v147: Accounts layout and dropdown arrows */
 .accH{margin-bottom:8px}.accbar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:nowrap}.accbar .btn{white-space:nowrap}.accbar .btn:nth-child(2){flex:1 1 auto}
 .accfl{display:flex;gap:10px;align-items:center;flex:1 1 100%;min-width:0}.accfl>select{flex:1 1 0;min-width:0}.accfl .fic{flex:none}
+/* v154: one default gap for every arrow inside a box (15px from the outer edge: 1px border + 14px) */
+:root{--arrow-gap:14px}
+select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%2312343B' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right var(--arrow-gap) center;background-size:18px;padding-right:calc(var(--arrow-gap) + 18px + 8px)!important;text-overflow:ellipsis}
+.fic select{background-image:none!important;padding:0!important}
+.fic select,.fic select option{color:#12343b}
+.rptm summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-left:15px;padding-right:var(--arrow-gap)}
+.rptm summary svg{flex:none}
 @media (max-width:720px){
- select{-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2312343B' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 20px center;background-size:16px;padding-right:50px!important;text-overflow:ellipsis}
- .fic select{background-image:none!important;padding:0!important}
  input[type=date]{padding-right:14px}.tb input[type=date]{flex:1 1 0;min-width:0;width:auto}input[type=date]::-webkit-calendar-picker-indicator{margin-left:10px;margin-right:4px}
 }
 </style>
@@ -512,7 +517,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 153</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 154</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -995,7 +1000,7 @@ PAGES.students=function(){
       +'<td>'+(fut?'<span class="badge b-a">'+rm(fut.rate)+' from '+dmy(fut.effectiveFrom)+'</span>':'')+'</td>'
       +'<td class="num mono">'+r2(s.defaultHours)+'</td><td>'+stBadge(s)+'</td></tr>';
   }).join('');
-  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><details class="rptm"><summary class="btn">Report <span aria-hidden="true">▾</span></summary><div class="rptl"><button onclick="this.closest(\'details\').open=false;summaryReport()">Lesson log</button><button onclick="this.closest(\'details\').open=false;incomeFull()">Payment statement</button></div></details>'+fIcon('<select onchange="ui.sf=this.value;render()" aria-label="Show students"><option value="active"'+(sf==='active'?' selected':'')+'>Active students</option><option value="all"'+(sf==='all'?' selected':'')+'>All students</option><option value="archived"'+(sf==='archived'?' selected':'')+'>Archived students</option></select>',sf!=='active','Show: '+(sf==='all'?'all':sf)+' students')+'<button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
+  return '<div class="head"><h1>Students</h1><span style="display:flex;gap:10px;flex-wrap:wrap"><details class="rptm"><summary class="btn">Report <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="rptl"><button onclick="this.closest(\'details\').open=false;summaryReport()">Lesson log</button><button onclick="this.closest(\'details\').open=false;incomeFull()">Payment statement</button></div></details>'+fIcon('<select onchange="ui.sf=this.value;render()" aria-label="Show students"><option value="active"'+(sf==='active'?' selected':'')+'>Active students</option><option value="all"'+(sf==='all'?' selected':'')+'>All students</option><option value="archived"'+(sf==='archived'?' selected':'')+'>Archived students</option></select>',sf!=='active','Show: '+(sf==='all'?'all':sf)+' students')+'<button class="btn pri" onclick="studentForm()">+ New student</button></span></div>'
    +(shown.length?'<div class="tw"><table><thead><tr><th>Name</th><th>Bill to</th><th>Class days</th><th class="num">Rate / hr</th><th>Since</th><th>Upcoming change</th><th class="num">Default hrs</th><th>Status</th></tr></thead><tbody>'+body+'</tbody></table></div>'
    :'<div class="card empty">'+(S.students.length?'No '+(sf==='all'?'':sf+' ')+'students to show. Use the filter beside + New student to change the list.':'No students yet. Add one with a starting hourly rate.')+'</div>');
 };
@@ -1004,7 +1009,7 @@ function segsOf(v){v=String(v||'');if(v.indexOf('split:')===0){try{return JSON.p
 function segName(v){return String(v||'').replace(/^[sg]:/,'')}
 function groupsOf(s){var g=String(s&&s.grp||'').trim();if(!g)return [];if(g.charAt(0)==='['){try{return JSON.parse(g).map(function(x){return String(x).trim()}).filter(Boolean)}catch(e){}}return g.split(/\s*[;,]\s*/).filter(Boolean)}
 function groupNames(){var o={};(S.students||[]).forEach(function(x){groupsOf(x).forEach(function(g){o[g.toLowerCase()]=g})});return Object.keys(o).map(function(k){return o[k]}).sort()}
-function grpRows(list){var el=$('sGrpL');if(!el)return;el.innerHTML=list.map(function(g,i){return '<div style="display:flex;gap:6px;margin-top:6px"><input class="grpi" list="grpList" maxlength="80" value="'+esc(g)+'" placeholder="Group name, e.g. M28 Physics (CN) 9-10.30AM" oninput="timesRefresh()" style="flex:1"><button class="btn sm" type="button" onclick="grpDel('+i+')" aria-label="Remove group">✕</button></div>'}).join('')+'<div style="margin-top:6px"><button class="btn sm" type="button" onclick="grpAdd()">+ Add another group class</button></div>'}
+function grpRows(list){var el=$('sGrpL');if(!el)return;el.innerHTML=list.map(function(g,i){return '<div style="display:flex;gap:6px;margin-top:6px"><input class="grpi" list="grpList" maxlength="80" value="'+esc(g)+'" placeholder="Group name, e.g. M28 Physics (CN) 9-10.30AM" oninput="timesRefresh()" style="flex:1"><button class="btn sm" type="button" onclick="grpDel('+i+')" aria-label="Remove group">✕</button></div>'}).join('')+'<div style="margin-top:6px"><button class="btn sm" type="button" onclick="grpAdd()">+ Another group class</button></div>'}
 function grpVals(){return [].slice.call(document.querySelectorAll('.grpi')).map(function(i){return i.value.trim()}).filter(Boolean)}
 function grpAdd(){var v=[].slice.call(document.querySelectorAll('.grpi')).map(function(i){return i.value});v.push('');grpRows(v)}
 function grpDel(i){var v=[].slice.call(document.querySelectorAll('.grpi')).map(function(i2){return i2.value});v.splice(i,1);grpRows(v.length?v:[''] );timesRefresh()}
@@ -1069,7 +1074,7 @@ function timesRefresh(){
     var sel=op.length>1?' <select class="dayf" data-d="'+d+'" onchange="timesRefresh()" aria-label="Subject or group class for '+d+'">'+op.map(function(o,i){return '<option value="'+esc(o.v)+'"'+((has?o.v===want:o.v===dflt)?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'<option value="__split"'+(want==='__split'?' selected':'')+'>Split between subjects…</option></select>':'';
     var spl='';
     if(op.length>1&&want==='__split'){var segs=curS[d]||(bw.indexOf('split:')===0?segsOf(bw):null)||[{v:op[0].v,h:Math.round(hrs/2*100)/100},{v:op[1].v,h:Math.round(hrs/2*100)/100}];
-      spl='<div class="spl" data-d="'+d+'" style="margin:2px 0 10px 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><div class="sub">Parts of the '+d+' class, in order from the start time</div>'+segs.map(function(x){return segRow(op,x.v,x.h)}).join('')+'<div style="margin-top:6px;display:flex;gap:10px;align-items:center" class="segadd"><button type="button" class="btn sm" onclick="segAdd(\''+d+'\')">+ Add part</button><span class="sub segt"></span></div></div>'}
+      spl='<div class="spl" data-d="'+d+'" style="margin:2px 0 10px 8px;padding:8px 10px;border:1px solid var(--bd);border-radius:10px"><div class="sub">Parts of the '+d+' class, in order from the start time</div>'+segs.map(function(x){return segRow(op,x.v,x.h)}).join('')+'<div style="margin-top:6px;display:flex;gap:10px;align-items:center" class="segadd"><button type="button" class="btn sm" onclick="segAdd(\''+d+'\')">+ Part</button><span class="sub segt"></span></div></div>'}
     var tog=op.length>1?'<label class="chk" style="margin:2px 0 4px 8px"><input type="checkbox" '+(want==='__split'?'checked ':'')+'onchange="splitTog(\''+d+'\',this.checked)"> Split this '+d+' class between subjects (you can edit the hours of each part)</label>':'';
     return '<div><label class="chk" style="color:var(--tx)">'+d+' <input type="time" class="dayt" data-d="'+d+'" value="'+esc(cur[d]||base[d]||'')+'">'+sel+'</label>'+tog+spl+'</div>'}).join(''):'<span class="sub">Tick the class days above first.</span>';
   el.querySelectorAll('.spl').forEach(function(w){segTot(w.querySelector('.segh'))});
@@ -1549,7 +1554,7 @@ PAGES.settings=function(){
   +'<div class="hint">Applies to the whole planner. The attendance reminder (11pm) is separate.</div></div>'
   +'<div><label>Exception dates: '+(en?'alerts are muted on these dates':'alerts still ring on these dates')+'</label>'
   +(ex.length?'<div class="tw" style="margin-bottom:8px"><table style="min-width:0"><tbody>'+ex.map(function(r,i){return '<tr><td class="mono">'+dmy(r.from)+(r.to!==r.from?' – '+dmy(r.to):'')+'</td><td class="num"><button class="btn sm dng" onclick="delEx('+i+')">Remove</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="sub" style="margin-bottom:8px">No exception dates.</div>')
-  +'<div class="tb"><input type="date" id="exF" aria-label="From"><input type="date" id="exT" aria-label="To (optional)"><button class="btn" onclick="addEx()">Add dates</button></div>'
+  +'<div class="tb"><input type="date" id="exF" aria-label="From"><input type="date" id="exT" aria-label="To (optional)"><button class="btn" onclick="addEx()">+ Dates</button></div>'
   +'<div class="hint">Leave “To” empty for a single day.</div></div></div>';
 };
 

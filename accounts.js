@@ -155,7 +155,7 @@
     var catOpts = '<option value="">All tax categories</option>' + (acc.group === 'expense' || acc.group === 'all'
       ? '<optgroup label="Tax-deductible">' + TAXCATS.filter(function (c) { return c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup><optgroup label="Not deductible">' + TAXCATS.filter(function (c) { return !c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup>' : '');
     var body = '';
-    if (!list.length) body = '<div class="card empty">' + (all().length ? 'Nothing matches these filters.' : 'No entries yet. Press “Add entry” and attach the receipt and payment proof.') + '</div>';
+    if (!list.length) body = '<div class="card empty">' + (all().length ? 'Nothing matches these filters.' : 'No entries yet. Press “+ Entry” and attach the receipt and payment proof.') + '</div>';
     years.forEach(function (y) {
       body += yearHead(y.year, y.items, acc.group);
       if (acc.group === 'expense' || acc.group === 'all') {

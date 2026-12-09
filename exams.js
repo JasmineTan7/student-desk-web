@@ -76,7 +76,7 @@
     var head = '<div class="head exh"><h1>Exams</h1><div class="seg">'
       + [['list', 'List'], ['cal', 'Calendar'], ['count', 'Countdown']].map(function (x) { return '<button class="' + (v === x[0] ? 'on' : '') + '" onclick="exSet(\'view\',\'' + x[0] + '\')">' + x[1] + '</button>'; }).join('')
       + '</div><button class="btn only-d" aria-label="Search" title="Search" onclick="exSearch()">' + SEARCH_SVG + '</button>' + filterBar()
-      + '<button class="btn only-d" onclick="wgPicker(\'exams\')">Add as widget</button><button class="btn pri only-d" onclick="examForm()">+ Add exam</button>'
+      + '<button class="btn only-d" onclick="wgPicker(\'exams\')">+ Widget</button><button class="btn pri only-d" onclick="examForm()">+ Exam</button>'
       + '<button class="btn pri only-m explus" aria-label="Add exam (hold to add as a dashboard widget)" title="Tap: add exam. Hold: add as dashboard widget" onpointerdown="exPlusD()" onpointerup="exPlusC()" onpointerleave="exPlusC()" onpointercancel="exPlusC()" oncontextmenu="return false" onclick="exPlusK()">+</button></div>';
     var phone = window.matchMedia && matchMedia('(max-width:720px)').matches;   // on a phone the search box is always shown
     var search = (f.qOpen || phone) ? '<div class="exq" style="margin:8px 0"><input id="exQ" type="search" placeholder="Search subject, paper, student, level…" value="' + esc(f.q) + '" oninput="exQ(this.value)" style="width:100%">' + (phone ? SEARCH_SVG : '') + '</div>' : '';
@@ -95,7 +95,7 @@
   }
   function listView() {
     var l = filtered();
-    if (!l.length) return '<div class="card" style="margin-top:10px"><div class="sub">' + ((S.exams || []).length ? 'No exams match the filters or search.' : 'No exams yet. Tap “+ Add exam”.') + '</div></div>';
+    if (!l.length) return '<div class="card" style="margin-top:10px"><div class="sub">' + ((S.exams || []).length ? 'No exams match the filters or search.' : 'No exams yet. Tap “+ Exam”.') + '</div></div>';
     var out = '', last = '';
     l.forEach(function (e) {
       var m = e.date.slice(0, 7);
@@ -212,7 +212,7 @@
     var a = wgGet(), ex = from === 'exams';
     var keys = Object.keys(WG).filter(function (k) { return !ex || WG[k].page === 'exams'; });
     var html = '<div class="hint">Widgets show on your Dashboard' + (window.AndroidAlarm ? ' and can also be put on the Android home screen: touch and hold an empty spot on the home screen, choose Widgets, then Student Desk.' : '. On the Android app they can also go on the phone’s home screen.') + '</div>'
-      + keys.map(function (k) { var on = a.indexOf(k) >= 0; return '<div class="trow"><div style="flex:1"><b>' + WG[k].name + '</b><div class="sub">' + WG[k].sub + '</div></div><button class="btn sm' + (on ? ' pri' : '') + '" onclick="wgToggle(\'' + k + '\')">' + (on ? 'Added' : 'Add') + '</button></div>'; }).join('');
+      + keys.map(function (k) { var on = a.indexOf(k) >= 0; return '<div class="trow"><div style="flex:1"><b>' + WG[k].name + '</b><div class="sub">' + WG[k].sub + '</div></div><button class="btn sm' + (on ? ' pri' : '') + '" onclick="wgToggle(\'' + k + '\')">' + (on ? 'Added' : '+') + '</button></div>'; }).join('');
     openDrawer('Widgets', html, '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Done</button>');
   };
   /* settings for each widget: background, opacity, colours, text size, size, and (planner lists) which parts of a line to show */
@@ -332,7 +332,7 @@
   window.wgWeek = function () { window._wgWk = window._wgWk ? 0 : 1; render(); };
   function wgHtml() {
     var a = wgGet();
-    var head = '<div style="display:flex;align-items:center;gap:8px;margin:18px 0 8px"><h2 style="margin:0;font-size:16px;flex:1">Widgets</h2><button class="btn sm" onclick="wgPicker()">+ Add widget</button></div>';
+    var head = '<div style="display:flex;align-items:center;gap:8px;margin:18px 0 8px"><h2 style="margin:0;font-size:16px;flex:1">Widgets</h2><button class="btn sm" onclick="wgPicker()">+ Widget</button></div>';
     if (!a.length) return head + '<div class="sub">Add exam and planner widgets here.</div>';
     return head + '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start">' + a.map(function (k) { return wgCard(k, wgBody(k), WG[k].page); }).join('') + '</div>';
   }
