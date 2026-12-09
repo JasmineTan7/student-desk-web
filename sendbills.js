@@ -3,6 +3,13 @@
   var SB = { q: [], i: 0, t: null, delay: 4, auto: true };
   var mobile = !!window.AndroidAlarm || /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || '');
 
+  var st = document.createElement('style');
+  st.textContent = '.sbrow{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--bd);margin:0;color:inherit;font-size:15px;cursor:pointer}'
+    + '.sbrow input.sbck{width:24px;height:24px;min-height:0;padding:0;flex:none;accent-color:var(--teal,#0f4c5c)}'
+    + '.sbrow .sbn{flex:1 1 auto;min-width:0}.sbrow .sbn b{display:block;overflow-wrap:anywhere}.sbrow .sbn .sub{margin-top:2px}'
+    + '.sbrow .sba{flex:none;white-space:nowrap;text-align:right}.sbq{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--bd)}'
+    + '.sbq .sbn{flex:1 1 auto;min-width:0}.sbq .sbn b{display:block;overflow-wrap:anywhere}.sbq .sba{flex:none;white-space:nowrap}.sbq .badge{flex:none}';
+  document.head.appendChild(st);
   function digits(v) {   // Malaysian numbers: 012-345 6789 or +6012... become 6012...
     var raw = String(v || '').trim(), d = raw.replace(/\D/g, '');
     if (!d) return '';
@@ -36,10 +43,10 @@
   function pick(all) {
     var rows = all.map(function (b) {
       var ok = !!b.phone;
-      return '<label class="sbrow" style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd);' + (ok ? '' : 'opacity:.6') + '">'
+      return '<label class="sbrow"' + (ok ? '' : ' style="opacity:.6;cursor:default"') + '>'
         + '<input type="checkbox" class="sbck" data-i="' + b.gi + '"' + (ok && !b.paid ? ' checked' : '') + (ok ? '' : ' disabled') + '>'
-        + '<span style="flex:1;min-width:0"><b>' + esc(b.label) + '</b><div class="sub">' + (ok ? '+' + esc(b.phone) : 'No phone number') + (b.paid ? ' · Paid' : ' · Unpaid') + '</div></span>'
-        + '<span class="mono">' + rm(b.total) + '</span></label>';
+        + '<span class="sbn"><b>' + esc(b.label) + '</b><div class="sub">' + (ok ? '+' + esc(b.phone) : 'No phone number') + ' · ' + (b.paid ? 'Paid' : 'Unpaid') + '</div></span>'
+        + '<span class="mono sba">' + rm(b.total) + '</span></label>';
     }).join('');
     var miss = all.some(function (b) { return !b.phone; });
     return '<div class="hint">Tick the Bill tos to send to. Each chat opens in WhatsApp with the message typed in. You press Send yourself.</div>'
@@ -72,7 +79,7 @@
   function panel() {
     var rows = SB.q.map(function (b, k) {
       var st = SB.done[k] ? '<span class="badge b-g">Opened</span>' : (k === SB.i && SB.t ? '<span class="badge b-a">Next…</span>' : '<span class="badge">Waiting</span>');
-      return '<div style="display:flex;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd)"><span style="flex:1;min-width:0"><b>' + esc(b.label) + '</b><div class="sub">+' + esc(b.phone) + '</div></span><span class="mono">' + rm(b.total) + '</span>' + st + '</div>';
+      return '<div class="sbq"><span class="sbn"><b>' + esc(b.label) + '</b><div class="sub">+' + esc(b.phone) + '</div></span><span class="mono sba">' + rm(b.total) + '</span>' + st + '</div>';
     }).join('');
     var fin = SB.i >= SB.q.length;
     var foot = '<span style="flex:1"></span>' + (fin ? '' : '<button class="btn" onclick="sbStop()">' + (SB.t ? 'Pause' : 'Close') + '</button>') + (fin ? '<button class="btn pri" onclick="closeDrawer()">Done</button>' : '<button class="btn pri" onclick="sbNext()">' + (SB.i ? 'Open next' : 'Open first') + '</button>');
