@@ -36,10 +36,56 @@
   function drawer(title, html, foot, again) { openDrawer(title, html, foot); keep = again; }
 
   /* ---- Billing: Template button ---- */
-  window.billTpl = function () {
-    var c = cards();
-    drawer('Billing template', bare(c.bank) || '<div class="sub">Nothing to show.</div>', '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Close</button>', window.billTpl);
+  /* the Billing template drawer: Bank Details and Billing Message (one message box for each kind of bill; the line repeated for each student sits inside it) */
+  var TP = { tab: 'bank', sub: 'm1', d: {} };
+  var SUBS = [['m1', 'Monthly: one student', 'billTemplate', 'billLine'], ['mn', 'Monthly: multiple students', 'billTemplateMulti', 'billLineMulti'], ['w1', 'Weekly: one student', 'billTemplateWeek', 'billLineWeek']];
+  function tpDef(id) { return id === 'mn' ? [BILL_TPL_M, BILL_LINE_M] : [BILL_TPL, BILL_LINE]; }
+  function tpNow(id) {   // the wording in use now: [template, line]
+    var k = SUBS.filter(function (x) { return x[0] === id; })[0], d = tpDef(id);
+    if (id === 'w1') { var m = tpNow('m1'); return [tplOf(k[2], m[0]), tplOf(k[3], m[1])]; }
+    return [tplOf(k[2], d[0]), tplOf(k[3], d[1])];
+  }
+  function tpJoin(t, l) { return t.indexOf('{breakdown}') >= 0 ? t.replace('{breakdown}', '{each student}\n' + l + '\n{/each}') : t; }
+  function tpSplit(text, l0) {
+    var m = /\{each student\}\n?([\s\S]*?)\n?\{\/each\}/.exec(text);
+    return m ? [text.replace(m[0], '{breakdown}'), m[1]] : [text, l0];
+  }
+  function tpKeep() {   // remember what is typed before another tab is shown
+    var b = document.getElementById('tpBank'), t = document.getElementById('tpTxt');
+    if (b) TP.d.bank = b.value;
+    if (t) TP.d[TP.sub] = t.value;
+  }
+  function tpDraw() {
+    var seg = function (cur, items, fn) { return '<div class="seg" style="margin-bottom:12px;display:flex;flex-wrap:nowrap;width:100%">' + items.map(function (i) { return '<button style="flex:1 1 0;min-width:0;padding:8px 6px;font-size:13px;line-height:1.25;text-align:center" class="' + (cur === i[0] ? 'on' : '') + '" onclick="' + fn + '(\'' + i[0] + '\')">' + i[1] + '</button>'; }).join('') + '</div>'; };
+    var h = seg(TP.tab, [['bank', 'Bank Details'], ['msg', 'Billing Message']], 'tpTab'), mono = 'font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px';
+    if (TP.tab === 'bank') {
+      h += '<textarea id="tpBank" style="min-height:140px" placeholder="Bank name&#10;Account name&#10;Account number">' + esc(TP.d.bank != null ? TP.d.bank : (S.settings.bankDetails || '')) + '</textarea>';
+    } else {
+      var n = tpNow(TP.sub), txt = TP.d[TP.sub] != null ? TP.d[TP.sub] : tpJoin(n[0], n[1]);
+      h += seg(TP.sub, SUBS.map(function (x) { return [x[0], x[1]]; }), 'tpSub') + '<textarea id="tpTxt" spellcheck="false" style="min-height:360px;' + mono + '">' + esc(txt) + '</textarea>';
+    }
+    drawer('Billing template', h, '<button class="btn" onclick="tpReset()">Reset</button><span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="tpSave()">Save</button>', tpDraw);
+  }
+  window.tpTab = function (t) { tpKeep(); TP.tab = t; tpDraw(); };
+  window.tpSub = function (t) { tpKeep(); TP.sub = t; tpDraw(); };
+  window.tpReset = function () {
+    if (TP.tab === 'bank') { TP.d.bank = ''; } else { var d = tpDef(TP.sub); TP.d[TP.sub] = tpJoin(d[0], d[1]); }
+    tpDraw(); toast('Original wording restored. Press Save to keep it.');
   };
+  window.tpSave = function () {
+    tpKeep();
+    var p = {}, cur = {};
+    SUBS.forEach(function (x) { var n = tpNow(x[0]); cur[x[0]] = TP.d[x[0]] != null ? tpSplit(TP.d[x[0]], n[1]) : n; });
+    if (TP.d.bank != null) p.bankDetails = TP.d.bank;
+    SUBS.forEach(function (x) {
+      var def = x[0] === 'w1' ? cur.m1 : tpDef(x[0]), c = cur[x[0]];
+      p[x[2]] = c[0].trim() === def[0].trim() ? '' : c[0];
+      p[x[3]] = c[1].trim() === def[1].trim() ? '' : c[1];
+    });
+    S.settings = Object.assign(S.settings || {}, p); op('saveSettings', p); stash();
+    TP.d = {}; closeDrawer(); toast('Billing template saved'); render();
+  };
+  window.billTpl = function () { TP.d = {}; TP.tab = 'bank'; TP.sub = 'm1'; tpDraw(); };
   var billing0 = PAGES.billing;
   PAGES.billing = function () {
     var h = billing0(), m = /<div class="head"><h1>Billing<\/h1>[\s\S]*?<\/div><\/div>/.exec(h);

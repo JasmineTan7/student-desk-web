@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=151" defer></script>
-<script src="accounts.js?v=151" defer></script>
-<script src="layout.js?v=151" defer></script>
-<script src="planner2.js?v=151" defer></script>
-<script src="v38.js?v=151" defer></script>
-<script src="pay.js?v=151" defer></script>
-<script src="exams.js?v=151" defer></script>
-<script src="portfolio.js?v=151" defer></script>
-<script src="resources.js?v=151" defer></script>
-<script src="reorg.js?v=151" defer></script>
-<script src="sendbills.js?v=151" defer></script>
+<script src="lib.js?v=152" defer></script>
+<script src="accounts.js?v=152" defer></script>
+<script src="layout.js?v=152" defer></script>
+<script src="planner2.js?v=152" defer></script>
+<script src="v38.js?v=152" defer></script>
+<script src="pay.js?v=152" defer></script>
+<script src="exams.js?v=152" defer></script>
+<script src="portfolio.js?v=152" defer></script>
+<script src="resources.js?v=152" defer></script>
+<script src="reorg.js?v=152" defer></script>
+<script src="sendbills.js?v=152" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -512,7 +512,7 @@ input,select,textarea{background:#fff;border-radius:10px}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 151</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 152</span></div>
   </aside>
   <div class="main">
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
@@ -702,7 +702,7 @@ var OLD_TPL=['Good {greeting} {name}, the fees for {month} is RM{total} in total
 function tplOf(key,def){var v=String((S.settings&&S.settings[key])||'').trim();return !v||OLD_TPL.indexOf(v)>=0?def:v}
 function buildMessage(g,month){
   var h=hourNow(), greet=h<12?'morning':h<18?'afternoon':'evening', multi=g.items.length>1, anyD=false, anyMore=false;
-  var line=tplOf(multi?'billLineMulti':'billLine',multi?BILL_LINE_M:BILL_LINE);
+  var wk1=!!g.wk&&!multi,line=tplOf(multi?'billLineMulti':wk1?'billLineWeek':'billLine',multi?BILL_LINE_M:tplOf('billLine',BILL_LINE));
   /* a date with 2 or more classes on the same day gets a star */
   function mk(i,ds){return ds.map(function(d){var n=i.dblN&&i.dblN[d];if(n){anyD=true;if(n>2)anyMore=true;return d+'*'}return d})}
   function one(ln,i,hh,ds,cnt){return ln.split('{student}').join(i.st.name).split('{hours}').join(hrs(hh)).split('{lessons}').join(cnt).split('{totalhours}').join(hrs(i.hours)).split('{amount}').join(r2(i.amount).toFixed(2)).split('{dates}').join(mk(i,ds).join(', '))}
@@ -715,7 +715,7 @@ function buildMessage(g,month){
   }).join('\n\n');
   var note=anyD?(anyMore?'*means more than one class in one day.':'*means 2 classes in one day.'):'';
   var bank=String(S.settings.bankDetails||'').trim();
-  var tpl=tplOf(multi?'billTemplateMulti':'billTemplate',multi?BILL_TPL_M:BILL_TPL);
+  var tpl=tplOf(multi?'billTemplateMulti':wk1?'billTemplateWeek':'billTemplate',multi?BILL_TPL_M:tplOf('billTemplate',BILL_TPL));
   if(!bank)tpl=tpl.replace(/\n?\{bank\}/g,'');
   if(note&&tpl.indexOf('{note}')<0)tpl=tpl.replace('{breakdown}','{breakdown}\n\n{note}');
   return tpl.split('{greeting}').join(greet).split('{name}').join(g.label).split('{month}').join(g.wk?(g.wk+' '+MONTHS[+month.slice(5)-1]):MONTHS[+month.slice(5)-1]).split('{total}').join(g.total.toFixed(2)).split('{breakdown}').join(body).split('{note}').join(note).split('{bank}').join(bank).replace(/\n{3,}/g,'\n\n');
