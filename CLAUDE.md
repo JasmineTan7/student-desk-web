@@ -59,9 +59,17 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - Extra settings that need no Apps Script change are stored as JSON inside `S.settings.alarmDefaults` under underscore keys (`_lc`, `_ar`, `_st`, `_pw`, `_td`), then saved with `op('saveSettings', {alarmDefaults})`.
 - Forms open in the side drawer (`openDrawer(title, html, footer)`); confirmations use `confirmBox()`.
 - Keep touch targets at least 44px and text contrast at WCAG AA; respect `prefers-reduced-motion`.
-- Do not commit tooling or skill folders into this repo.
+- Do not commit tooling or skill folders into this repo. The one exception is `.claude/settings.json`, which holds the end-of-session hook below.
+
+## Session handoff
+At the end of every session, before the last reply, update **Current Status** below: what was done (with the version number), what is not yet verified, and the next task. Commit it with the work and push. A Stop hook in `.claude/settings.json` reminds you when code was committed after the last CLAUDE.md change.
 
 ## Current Status
-- Working: Version 162 is live on `main` (month picker with collapsible years, desktop/touch planner swipe, To-do page, pin-to-desktop note).
-- Not yet verified: the always-on-top note in real Chrome/Edge (only the pop-up fallback was tested); repo `Code.gs` is still outdated.
-- Next task: merge `claude/add-claude-md` into `main`, then check the pinned note in Chrome on desktop.
+_Last updated: 2026-12-12_
+- Working: Version 163 is live on `main`.
+  - Student Holidays ring no alarm (the 18:00 "Student Holiday tomorrow" reminder was removed).
+  - New Class start alarm (`start` in `ALARM_DEF`, `planner2.js` `alarmPlans()`): off by default, can ring for every class (Planner settings → Alarm → Default alarm settings). A class with a commute before it always rings at its start. Personal events are not affected. Per-student (`alarmCfg.s`) and per-event (`_ov[key].s`) title, scene and song work like the commute and class-end alarms.
+  - Earlier (Version 162): month picker with collapsible years, desktop/touch planner swipe, To-do page, pin-to-desktop note.
+- Not yet verified: the class start alarm on a real Android phone; the always-on-top note in real Chrome/Edge (only the pop-up fallback was tested). Repo `Code.gs` is still outdated.
+- Known behaviour: when "every class" is off, a class without a commute still shows a Class start section in its alarm screen, but nothing rings. When one class ends as the next starts, the class-end and class-start alarms ring at the same minute.
+- Next task: check the class start alarm on the phone, then check the pinned note in Chrome on desktop. The Android repo's `CLAUDE.md` is still only on its `claude/add-claude-md` branch.
