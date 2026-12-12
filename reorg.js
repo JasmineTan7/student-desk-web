@@ -1,9 +1,9 @@
 /* Page layout: Settings keeps only App version, This device and AI API keys.
-   Billing gets a Template button (bank details + billing messages). The Planner gets "+ Schedule" and a gear (Alarm / Message Templates). */
+   Billing gets an Edit bill message button (bank details + billing messages). The Planner gets "+ Add to planner" and a gear (Alarm / Message Templates). */
 (function () {
   'use strict';
   var allSettings = PAGES.settings;
-  var KEYS = [['appver', /^App version/], ['head', /^Settings$/], ['bank', /^Bank details/], ['device', /^This device/], ['alerts', /^Alerts on this device/], ['planner', /^Planner alerts/],
+  var KEYS = [['appver', /^App version/], ['head', /^Settings$/], ['bank', /^Bank details/], ['device', /^This device/], ['alarms', /^Alarms on this device/], ['alerts', /^Alerts on this device/], ['planner', /^Planner alerts/],
     ['ai', /^Free AI|^AI API keys/], ['colours', /^Subject colours/], ['classend', /^Class-end alarm/], ['hol', /^Personal Holiday message/], ['defaults', /^Default alarm settings/], ['sound', /^Alarm sound/]];
   function cards() {
     var box = document.createElement('div'), out = {}, rest = [];
@@ -20,7 +20,8 @@
   /* ---- Settings ---- */
   PAGES.settings = function () {
     var c = cards();
-    return (c.appver || '') + (c.head || '<div class="head"><h1>Settings</h1></div>') + (c.device || '') + (c.ai || '').replace('Free AI (optional)', 'AI API keys') + (c.rest || '');
+    /* everyday settings first; disconnecting this device goes last, away from the alarm buttons */
+    return (c.appver || '') + (c.head || '<div class="head"><h1>Settings</h1></div>') + (c.alarms || '') + (c.ai || '').replace('Free AI (optional)', 'AI API keys') + (c.rest || '') + (c.device || '');
   };
 
   /* ---- a drawer that is drawn again after the page redraws, so switches inside it show their new state ---- */
@@ -105,21 +106,21 @@
     var head = m[0], mon = /<input type="month"[^>]*>/.exec(head), pay = /<button class="btn dark" onclick="paySummary\(\)">[\s\S]*?<\/button>/.exec(head), lab = /<label class="chk">[\s\S]*?<\/label>/.exec(head);
     if (!mon || !pay || !lab) return h;
     var nh = '<div class="head"><h1>Billing</h1>' + mon[0]
-      + '<div class="billb"><button class="btn dark" onclick="billTpl()">Template</button>' + pay[0] + '</div>'
+      + '<div class="billb"><button class="btn" onclick="billTpl()">Edit bill message</button>' + pay[0].replace('btn dark', 'btn').replace('Payment Summary', 'Payment summary') + '</div>'
       + '<div class="billc">' + lab[0] + '</div></div>';
     return h.replace(head, nh);
   };
 
-  /* ---- Planner: + Schedule, gear ---- */
+  /* ---- Planner: + Add to planner, gear ---- */
   var GEAR = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>';
   var GEARBTN = '<button class="btn" onclick="plSet()" aria-label="Planner settings" title="Event colours, alarm and message templates" style="padding:0 12px">' + GEAR + '</button>';
   var planner0 = PAGES.planner;
   PAGES.planner = function () {
     var h = planner0();
     h = h.replace(/<button class="btn" onclick="classForm\([^)]*\)">Add class<\/button>/, '').replace(/<button class="btn" onclick="msgHol\(\)">From message[^<]*<\/button>/, '');
-    h = h.replace(/(<button class="btn" onclick="availTimes\(\)">Available timings<\/button>)(<button class="btn pri" onclick="planForm\(null,[^)]*\)">)\+ New item<\/button>/, '<span class="plb">$1$2+ Schedule</button></span>');
+    h = h.replace(/(<button class="btn" onclick="availTimes\(\)">Available timings<\/button>)(<button class="btn pri" onclick="planForm\(null,[^)]*\)">)\+ New item<\/button>/, '<span class="plb">$1$2+ Add to planner</button></span>');
     h = h.replace('<div class="head">', '<div class="head plh">').replace('<div class="seg">', GEARBTN + '<div class="seg">');
-    return h.replace('Tap “New item” to add something.', 'Tap “+ Schedule” to add something.');
+    return h.replace('Tap “New item” to add something.', 'Tap “+ Add to planner” to add something.');
   };
   var EVC = [['work', 'Work'], ['commute', 'Commute'], ['personal', 'Personal'], ['wake', 'Wake-up'], ['phol', 'Personal holiday'], ['shol', 'Student holiday'], ['extra', 'Replacement / extra']];
   function evColours() {

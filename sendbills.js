@@ -100,7 +100,7 @@
   var b0 = PAGES.billing;
   PAGES.billing = function () {
     var h = b0();
-    if (h.indexOf('class="billb"') >= 0) return h.replace('<div class="billb">', '<div class="billb"><button class="btn pri" onclick="sendBills()">Send Bills</button>');
-    return h.replace('<div class="tb">', '<div class="tb"><button class="btn pri" onclick="sendBills()">Send Bills</button>');
+    if (h.indexOf('class="billb"') >= 0) return h.replace('<div class="billb">', '<div class="billb"><button class="btn pri" onclick="sendBills()">Send bills</button>');
+    return h.replace('<div class="tb">', '<div class="tb"><button class="btn pri" onclick="sendBills()">Send bills</button>');
   };
 })();

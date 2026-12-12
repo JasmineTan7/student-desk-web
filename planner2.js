@@ -396,7 +396,7 @@
       body = '<div class="tw">' + (ps2.length ? ps2.map(pRow2).join('') : '<div class="empty">Nothing planned. Tap “New item” to add something.</div>') + '</div>';
     }
     var perm = ('Notification' in window) ? Notification.permission : 'unsupported';
-    var banner = (window.AndroidAlarm ? !nativeOk() : perm !== 'granted') ? '<div class="card" style="margin-bottom:12px;border-color:var(--amb)">Alarms need notifications and sound enabled on this device. <button class="btn sm" onclick="enableAlerts()">Enable</button></div>' : '';
+    var banner = (window.AndroidAlarm ? !nativeOk() : perm !== 'granted') ? '<div class="card" style="margin-bottom:12px;border-color:var(--amb)">Alarms need notifications and sound enabled on this device. <button class="btn sm" onclick="enableAlerts()">Turn on alarms</button></div>' : '';
     var noTime = (S.students || []).filter(function (s) { return isActive(s) && schedDays(s).length && !schedDays(s).some(function (d) { return studentTimes(s)[d]; }); });
     var tip = noTime.length ? '<div class="card" style="margin-bottom:12px;border-color:var(--amb)">' + noTime.length + ' student' + (noTime.length === 1 ? ' has' : 's have') + ' class days but no class time, so ' + (noTime.length === 1 ? 'it is' : 'they are') + ' not on the planner yet: <b>' + noTime.map(function (s) { return esc(s.name); }).join(', ') + '</b>. Open Students and set the time for each class day.</div>' : '';
     return '<div class="head"><h1>Planner</h1><div class="seg">' + ['month', 'week', 'day'].map(function (x) { return '<button class="' + (v === x ? 'on' : '') + '" onclick="pView(\'' + x + '\')">' + x[0].toUpperCase() + x.slice(1) + '</button>'; }).join('') + '</div>'

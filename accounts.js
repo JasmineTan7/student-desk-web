@@ -155,7 +155,7 @@
     var catOpts = '<option value="">All tax categories</option>' + (acc.group === 'expense' || acc.group === 'all'
       ? '<optgroup label="Tax-deductible">' + TAXCATS.filter(function (c) { return c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup><optgroup label="Not deductible">' + TAXCATS.filter(function (c) { return !c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup>' : '');
     var body = '';
-    if (!list.length) body = '<div class="card empty">' + (all().length ? 'Nothing matches these filters.' : 'No entries yet. Press “+ Entry” and attach the receipt and payment proof.') + '</div>';
+    if (!list.length) body = '<div class="card empty">' + (all().length ? 'Nothing matches these filters.' : 'No entries yet. Press “+ Add expense” and attach the receipt and payment proof.') + '</div>';
     years.forEach(function (y) {
       body += yearHead(y.year, y.items, acc.group);
       if (acc.group === 'expense' || acc.group === 'all') {
@@ -174,14 +174,14 @@
     }
     var note = acc.group !== 'all' && GROUPS[acc.group].note ? '<div class="hint" style="margin:6px 0">' + esc(GROUPS[acc.group].note) + '</div>' : '';
     var k = function (t, v, s) { return '<div class="card"><h3 style="color:var(--tx)">' + t + '</h3><div class="big" style="font-size:24px">' + v + '</div><div class="sub">' + s + '</div></div>'; };
-    return '<div class="head accH"><h1>Accounts</h1></div><div class="accbar"><button class="btn" onclick="evDrive()">Backup</button><button class="btn" onclick="finStatement()">Financial Statement</button><button class="btn dark" onclick="accForm()">+ Entry</button></div>'
+    return '<div class="head accH"><h1>Accounts</h1><div class="accbar">' + rptMenu('Reports', [['Financial statement', 'finStatement()'], ['Expense report (PDF)', 'accReportPdf()'], ['Expense receipts (PDF)', 'accEvidencePdf()'], ['Tax year pack (ZIP)', 'accExpenseReport()'], ['Save to Google Drive', 'evDrive()']], 'r') + '<button class="btn dark" onclick="accForm()">+ Add expense</button></div></div>'
       + '<div style="margin-bottom:12px;overflow-x:auto">' + tabs + '</div>'
       + '<div class="card" style="margin-bottom:14px;display:grid;gap:10px">'
       + '<div class="tb"><select onchange="accYear(this.value)" aria-label="Year">' + yopt + '</select><input type="date" value="' + acc.from + '" onchange="accSet(\'from\',this.value)" aria-label="From"><span class="sub">to</span><input type="date" value="' + acc.to + '" onchange="accSet(\'to\',this.value)" aria-label="To">'
       + (acc.group === 'expense' || acc.group === 'all' ? '<span class="accfl"><select onchange="accSet(\'ded\',this.value)" aria-label="Tax treatment"><option value="all">All Expenses</option><option value="ded"' + (acc.ded === 'ded' ? ' selected' : '') + '>Tax-deductible only</option><option value="non"' + (acc.ded === 'non' ? ' selected' : '') + '>Non-deductible only</option></select>' : '')
       + (acc.group === 'expense' || acc.group === 'all' ? fIcon('<select onchange="accSet(\'cat\',this.value)" aria-label="Tax category">' + catOpts + '</select>', !!acc.cat, 'Filter by tax category') + '</span>' : '')
       + '<input type="search" id="accQ" placeholder="Search item, shop, category, amount…" value="' + esc(acc.q) + '" oninput="accSearch(this.value)" style="flex:1;min-width:200px"></div>'
-      + '<div class="tb"><button class="btn" onclick="accReportPdf()">Expense Statement</button><button class="btn" onclick="accEvidencePdf()">Evidence</button><button class="btn" onclick="accExpenseReport()">Tax Records</button><span class="sub">for: ' + esc(scopeLabel()) + ', ' + range() + ' (' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ')</span></div></div>'
+      + '<div class="tb"><span class="sub">Reports use this selection: ' + esc(scopeLabel()) + ', ' + range() + ' (' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ')</span></div></div>'
       + '<div class="grid" style="margin-bottom:6px">' + k('Total', rm(sum(list)), list.length + ' entries') + k('Tax-deductible', rm(ded), 'Including reliefs') + k('Non-deductible', rm(non), 'Not claimable') + k('Evidence missing', miss, miss ? 'Add the missing files' : 'All complete') + '</div>'
       + note + body
       + '<div class="hint" style="margin-top:16px">Category suggestions follow general LHDN rules (sections 33 and 39 of the Income Tax Act 1967) and are not tax advice. Relief limits shown are the YA 2025 amounts: confirm the current limits with LHDN or your tax agent. Keep receipts for 7 years.</div>';
@@ -491,8 +491,8 @@
         cb(from, to);
       });
   }
-  window.paySummary = function () { periodPicker('Payment Summary', 'Download PDF', buildPaySummary); };
-  window.finStatement = function () { periodPicker('Financial Statement', 'Download PDF', buildFinStatement); };
+  window.paySummary = function () { periodPicker('Payment summary', 'Download PDF', buildPaySummary); };
+  window.finStatement = function () { periodPicker('Financial statement', 'Download PDF', buildFinStatement); };
   function buildFinStatement(from, to) {
     var months = [], d = from.slice(0, 7), end = to.slice(0, 7);
     while (d <= end) { months.push(d); var p = d.split('-'); d = new Date(Date.UTC(+p[0], +p[1], 1)).toISOString().slice(0, 7); }
@@ -572,7 +572,7 @@
     Promise.all(jobs).then(done, done);
   };
   PAGES.settings = function () {
-    return '<div class="card" style="max-width:640px;margin-bottom:12px;display:grid;gap:8px"><strong>App version</strong><div class="sub">This copy is version ' + ((document.querySelector('script[src^="lib.js"]') || {}).src || '').replace(/^.*[?&]v=(\d+).*$/, '$1') + '. If a change you were told about is missing, upload the latest <b>web</b> folder to Netlify, then press the button below.</div><div><button class="btn" onclick="refreshApp()">Refresh app</button></div></div>' + _s() + '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Free AI (optional)</strong>'
+    return '<div class="card" style="max-width:640px;margin-bottom:12px;display:grid;gap:8px"><strong>App version</strong><div class="sub">This copy is version ' + ((document.querySelector('script[src^="lib.js"]') || {}).src || '').replace(/^.*[?&]v=(\d+).*$/, '$1') + '. If a change you were told about is missing, upload the latest <b>web</b> folder to Netlify, then press the button below.</div><div><button class="btn" onclick="refreshApp()">Load latest version</button></div></div>' + _s() + '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:10px"><strong>Free AI (optional)</strong>'
       + '<div class="sub">Paste a free API key. The app recognises it: a Gemini key (starts with AQ. or AIza) reads receipt photos, PDFs and WhatsApp messages; a Groq key (starts with gsk_) is a backup for WhatsApp messages only, used when Gemini fails. Photos and PDFs only ever go to Gemini. Keys stay private inside your Apps Script.</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
       + (S.geminiReady ? '<span class="badge b-g">Gemini: ' + esc(S.llmModel || 'saved') + '</span><button class="btn sm dng" onclick="saveClaudeKey(true,\'gemini\')">Remove</button>' : '<span class="badge b-m">Gemini: not set</span>')
@@ -651,7 +651,7 @@
   window.summaryReport = function (m0) {
     var def = m0 || reportDueMonth() || ui.month, y = def.slice(0, 4), m = def.slice(5);
     var stu = S.students.slice().sort(function (a, b) { return a.name.localeCompare(b.name); }).map(function (s) { return '<option value="' + s.id + '">' + esc(s.name) + '</option>'; }).join('');
-    confirmBox(m0 ? 'Attendance Statement' : 'Lesson log',
+    confirmBox('Attendance report',
       '<div class="row2"><div><label>From</label><div class="row2">' + monthSel('srFm', m) + yearSel('srFy', y) + '</div></div><div><label>To</label><div class="row2">' + monthSel('srTm', m) + yearSel('srTy', y) + '</div></div></div>'
       + '<div class="tb" style="margin-top:10px"><button class="btn sm" onclick="srPreset(\'tm\')">This month</button><button class="btn sm" onclick="srPreset(\'lm\')">Last month</button><button class="btn sm" onclick="srPreset(\'ty\')">This year</button><button class="btn sm" onclick="srPreset(\'ly\')">Last year</button></div>'
       + '<div style="margin-top:10px"><label>Student</label><select id="srS"><option value="">All students</option>' + stu + '</select></div>'
@@ -904,7 +904,7 @@
     return R.finish();
   }
   window.incomeFull = async function () {
-    var per = await periodBox('Payment statement', incYears(), 'A PDF with every bill month by month (billed, paid, paid on) followed by the payment proof of each paid bill.', 'Download PDF');
+    var per = await periodBox('Payments with proof', incYears(), 'A PDF with every bill month by month (billed, paid, paid on) followed by the payment proof of each paid bill.', 'Download PDF');
     if (!per) return;
     try {
       msg('Building the income report…');
@@ -1005,7 +1005,7 @@
   }
   window.accExpenseReport = async function () {
     var ys = {}; expYears().concat(incYears()).forEach(function (y) { ys[y] = 1; });
-    var per = await periodBox('Tax Records', Object.keys(ys).map(Number).sort(), 'Gives a ZIP with a folder for each tax year: the financial, income and expense statements, an Income folder (attendance and payment statements, then each student or Bill to with monthly statements, invoices, receipts and payment proofs) and an Expenses folder with every receipt and proof. It always includes all expenses and all income in the period.', 'Download');
+    var per = await periodBox('Tax year pack', Object.keys(ys).map(Number).sort(), 'Gives a ZIP with a folder for each tax year: the financial, income and expense statements, an Income folder (attendance and payment statements, then each student or Bill to with monthly statements, invoices, receipts and payment proofs) and an Expenses folder with every receipt and proof. It always includes all expenses and all income in the period.', 'Download');
     if (!per) return;
     var out = [], keep = { from: acc.from, to: acc.to, group: acc.group, ded: acc.ded, cat: acc.cat, q: acc.q };
     try {
@@ -1173,7 +1173,7 @@
   })(0);
   window.evDrive = function () {
     var yo = evYears().map(function (y) { return '<option>' + y + '</option>'; }).join('');
-    openDrawer('Drive folders', '<div class="hint">Student Desk Evidence has a <b>Resources</b> folder and one folder for each tax year (for example <b>2026</b>). Inside a tax year: the statements (named starting “00.”), an <b>Expenses</b> folder (one folder for each tax category or relief type) and an <b>Incomes</b> folder (one folder for each student). Files are named starting with the date as YYMMDD. A folder is made only when a file needs it.</div>'
+    openDrawer('Save to Google Drive', '<div class="hint">Student Desk Evidence has a <b>Resources</b> folder and one folder for each tax year (for example <b>2026</b>). Inside a tax year: the statements (named starting “00.”), an <b>Expenses</b> folder (one folder for each tax category or relief type) and an <b>Incomes</b> folder (one folder for each student). Files are named starting with the date as YYMMDD. A folder is made only when a file needs it.</div>'
       + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Statements</h3><div class="sub">Saves the Financial Statement, Income Summary, Full Income Report, Expense Summary and Detailed Expense Summary (with documents) for a tax year. Saving again replaces the older copy.</div><div class="tb"><select id="evY" aria-label="Tax year">' + yo + '</select><button class="btn dark" onclick="evSaveSt()">Save statements to Drive</button></div></div>'
       + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Existing files</h3><div class="sub">Moves and renames the files already in Drive into these folders, using the dates and names saved in the app. Files the app does not know about are left where they are. Safe to run again.</div><div class="tb"><button class="btn dark" onclick="evOrganise()">Organise existing files</button></div></div>'
       + '<div class="card" style="margin-top:12px;display:grid;gap:10px"><h3>Moved to a new Drive?</h3><div class="sub">If the files were copied into this Drive, the app still points at the old copies. This matches each record to the copy in this Drive by file name and reconnects it. It only reads this Drive. Files it cannot match are listed so you can upload them again.</div><div class="tb"><button class="btn" onclick="evRelink()">Reconnect files</button></div></div>'

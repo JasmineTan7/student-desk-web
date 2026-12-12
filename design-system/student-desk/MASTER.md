@@ -82,3 +82,15 @@ Stat card (label, figure, comparison; no icon glow) · Pill (syllabus only) · S
 (Paid / Unpaid / Active, text + colour) · Drawer (role="dialog", aria-modal, focus trap,
 return focus) · Confirm modal (same) · Toast (`role="status"` / `aria-live="polite"`,
 `role="alert"` for errors).
+
+## Button names and placement
+- One page header holds at most one main action (dark fill) and one **Reports ▾** menu (`rptMenu()`).
+  Other actions are outlined buttons.
+- Add buttons read "+ Add …": + Add student, + Add expense, + Add exam, + Add subject,
+  + Add to planner, + Add widget, + Add extra class.
+- One name per thing, everywhere: **Attendance report** (Dashboard, Attendance, Students),
+  **Payment summary** (Dashboard, Billing). A dialog's title matches the button that opened it.
+- Say what happens: "Turn on reminder", "Turn on alarms", "Edit bill message",
+  "Reset to template", "Load latest version", "Save to Google Drive".
+- Destructive actions sit in their own card at the end of a page, never beside everyday buttons.
+- Sentence case for labels ("Send bills", not "Send Bills").
