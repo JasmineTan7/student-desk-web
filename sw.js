@@ -1,5 +1,5 @@
-const C = 'student-desk-v161';
-const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'lib.js', 'accounts.js', 'layout.js', 'planner2.js', 'v38.js', 'pay.js', 'exams.js', 'portfolio.js', 'resources.js', 'reorg.js', 'sendbills.js'];
+const C = 'student-desk-v162';
+const FILES = ['./', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'lib.js', 'accounts.js', 'layout.js', 'planner2.js', 'v38.js', 'pay.js', 'exams.js', 'portfolio.js', 'resources.js', 'reorg.js', 'sendbills.js', 'todo.js'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(C).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => {})))));
   self.skipWaiting();

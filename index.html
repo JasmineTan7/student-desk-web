@@ -5,17 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=161" defer></script>
-<script src="accounts.js?v=161" defer></script>
-<script src="layout.js?v=161" defer></script>
-<script src="planner2.js?v=161" defer></script>
-<script src="v38.js?v=161" defer></script>
-<script src="pay.js?v=161" defer></script>
-<script src="exams.js?v=161" defer></script>
-<script src="portfolio.js?v=161" defer></script>
-<script src="resources.js?v=161" defer></script>
-<script src="reorg.js?v=161" defer></script>
-<script src="sendbills.js?v=161" defer></script>
+<script src="lib.js?v=162" defer></script>
+<script src="accounts.js?v=162" defer></script>
+<script src="layout.js?v=162" defer></script>
+<script src="planner2.js?v=162" defer></script>
+<script src="v38.js?v=162" defer></script>
+<script src="pay.js?v=162" defer></script>
+<script src="exams.js?v=162" defer></script>
+<script src="portfolio.js?v=162" defer></script>
+<script src="resources.js?v=162" defer></script>
+<script src="reorg.js?v=162" defer></script>
+<script src="sendbills.js?v=162" defer></script>
+<script src="todo.js?v=162" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -569,6 +570,48 @@ td,.big,.num,.oamt,.tot{font-variant-numeric:tabular-nums}
 .accbar{justify-content:flex-end;margin:0 0 0 auto}.accH{justify-content:space-between}.accbar .btn:nth-child(2){flex:0 0 auto}.accbar .rptm{flex:0 0 auto}
 .athb{justify-content:space-between}.athb>.btn.attst{flex:0 0 auto;justify-content:center;padding:0 16px}
 .head input[type=month]{width:auto;max-width:220px}
+.explus{display:inline-flex;align-items:center;justify-content:center}
+#view.pdrag{cursor:grabbing;user-select:none}
+/* ===== month picker with collapsible years ===== */
+.mpkov{position:fixed;inset:0;z-index:90;background:transparent}
+.mpk{position:fixed;z-index:91;width:300px;max-height:min(440px,70vh);display:flex;flex-direction:column;background:var(--panel,#fff);border:1px solid var(--bd);border-radius:14px;box-shadow:0 10px 32px rgba(18,52,59,.18);color:var(--tx)}
+.mpkh{display:flex;align-items:center;justify-content:space-between;padding:10px 10px 6px 16px;font-size:16px}
+.mpkx{width:40px;height:40px;border:0;background:none;border-radius:10px;font-size:24px;line-height:1;color:var(--mut);cursor:pointer}.mpkx:hover{background:var(--panel2)}
+.mpkb{overflow:auto;padding:0 8px 4px}
+.mpkyr{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 8px;border:0;background:none;border-radius:10px;font:inherit;font-size:16px;font-weight:600;color:var(--tx);cursor:pointer;text-align:left}
+.mpkyr:hover{background:var(--panel2)}
+.mpkyr svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .15s}
+.mpkyr[aria-expanded=true] svg{transform:rotate(90deg)}
+.mpkg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:2px 6px 10px}.mpkg[hidden]{display:none}
+.mpkm{min-height:44px;border:1px solid var(--bd);background:var(--panel,#fff);border-radius:10px;font:inherit;font-size:14px;color:var(--tx);cursor:pointer}
+.mpkm:hover{background:var(--panel2)}.mpkm.now{border-color:var(--teal);font-weight:600}
+.mpkm[aria-pressed=true]{background:var(--teal);border-color:var(--teal);color:#fff;font-weight:600}
+.mpkm[disabled]{opacity:.4;cursor:not-allowed}
+.mpkf{display:flex;justify-content:flex-end;padding:8px 12px 12px;border-top:1px solid var(--bd)}
+.mpk button:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.mpk.sheet{left:0;right:0;bottom:0;top:auto;width:auto;max-height:75vh;border-radius:18px 18px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+.mpk.sheet~.mpkov,.mpkov:has(+.mpk.sheet){background:rgba(18,52,59,.35)}
+@media (prefers-reduced-motion:reduce){.mpkyr svg{transition:none}}
+
+/* ===== to-do ===== */
+.tdH{justify-content:space-between}.tdbar{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
+.tdpi{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;margin-right:6px;vertical-align:-3px}
+.tdq{display:grid;grid-template-columns:minmax(0,1fr) 150px 110px 170px auto;gap:10px;align-items:end;margin-bottom:14px}
+.tdq label{margin-bottom:4px}.tdq input,.tdq select{width:100%}
+.tdf{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 6px}.tdf select{width:auto}
+.tdob{border-color:#F0C6BC;color:var(--red);background:#FDF0EC}
+.tdg h2{font-size:14px;font-weight:600;color:var(--mut);margin:18px 0 6px}.tdg h2.od{color:var(--red)}
+.tdl{list-style:none;margin:0;padding:0;background:var(--panel,#fff);border:1px solid var(--bd);border-radius:12px;overflow:hidden}
+.tdr{display:flex;align-items:center;gap:12px;padding:10px 14px;border-top:1px solid var(--bd)}.tdr:first-child{border-top:0}
+.tdc{flex:none;width:28px;height:28px;padding:0;border:2px solid var(--mut);border-radius:7px;background:transparent;display:grid;place-items:center;cursor:pointer;position:relative}
+.tdc::after{content:"";position:absolute;inset:-8px}
+.tdc svg{width:16px;height:16px;stroke:#fff;fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round;opacity:0}
+.tdr.x .tdc{background:var(--g);border-color:var(--g)}.tdr.x .tdc svg{opacity:1}
+.tdm{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.tdt{font-size:16px;word-wrap:break-word}
+.tdr.x .tdt{text-decoration:line-through;color:var(--mut)}
+.tdi{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13px;color:var(--mut)}.tdd.od{color:var(--red);font-weight:600}
+.tde{color:var(--mut)}.tdhint{margin-top:16px}
+@media (max-width:720px){.tdq{grid-template-columns:1fr 1fr}.tdqt{grid-column:1/-1}.tdqb{grid-column:1/-1}.tdqb .btn{width:100%}.tdr{padding:10px 12px}}
 </style>
 </head>
 <body>
@@ -585,7 +628,7 @@ td,.big,.num,.oamt,.tot{font-variant-numeric:tabular-nums}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 161</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 162</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -1477,6 +1520,28 @@ function pNav(n){
     var n=dx<0?1:-1;pNav(n);slide(n);
   },{passive:true});
   v.addEventListener('touchcancel',function(){on=false},{passive:true});
+  /* desktop: a two-finger sideways swipe on a trackpad, or click and drag sideways with a mouse */
+  var wx=0,wT=0,wLock=false;
+  v.addEventListener('wheel',function(e){
+    if(ui.page!=='planner'||Math.abs(e.deltaX)<=Math.abs(e.deltaY)||blocked(e.target))return;
+    e.preventDefault();clearTimeout(wT);wT=setTimeout(function(){wx=0;wLock=false},250);   // one gesture = one move
+    if(wLock)return;wx+=e.deltaX;
+    if(Math.abs(wx)>=120){var n=wx>0?1:-1;wLock=true;wx=0;pNav(n);slide(n)}
+  },{passive:false});
+  var mx=0,my=0,mOn=false,mDrag=false;
+  v.addEventListener('pointerdown',function(e){
+    mOn=ui.page==='planner'&&e.pointerType==='mouse'&&e.button===0&&!blocked(e.target)&&!e.target.closest('button,a');
+    if(mOn){mx=e.clientX;my=e.clientY;mDrag=false}
+  });
+  v.addEventListener('pointermove',function(e){if(mOn&&!mDrag&&Math.abs(e.clientX-mx)>12){mDrag=true;v.classList.add('pdrag')}});
+  window.addEventListener('pointerup',function(e){
+    if(!mOn)return;mOn=false;v.classList.remove('pdrag');
+    var dx=e.clientX-mx,dy=e.clientY-my;
+    if(!mDrag||Math.abs(dx)<80||Math.abs(dx)<Math.abs(dy)*1.5){mDrag=false;return}
+    var n=dx<0?1:-1;pNav(n);slide(n);
+    setTimeout(function(){mDrag=false},0);
+  });
+  v.addEventListener('click',function(e){if(mDrag){e.stopPropagation();e.preventDefault();mDrag=false}},true);   // a drag is not a click on a lesson
   function slide(n){
     if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return;
     var el=v.querySelector('.tw,.cal');if(!el||!el.animate)return;
