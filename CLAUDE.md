@@ -3,6 +3,22 @@
 A tuition-business PWA: attendance, planner, students, billing, accounts, exams, to-dos.
 The Android app (repo `student-desk-android`) is a WebView wrapper around this site.
 
+## Project Map
+- `index.html`: app shell, base CSS, router (`go`/`render`/`PAGES`), core pages, sync.
+- `lib.js`: in-browser PDF/ZIP writers and download helpers.
+- `accounts.js`: Accounts page, receipts, reports.
+- `layout.js`: dashboard block move/resize.
+- `planner2.js`: planner timetable and class-end alarms.
+- `v38.js`: 24-hour time boxes, available timings, alarm defaults.
+- `pay.js`: payment proof and Outstanding jumps.
+- `exams.js`: Exams page and data push to Android widgets.
+- `portfolio.js`: student portfolio tab.
+- `resources.js`: syllabus and teaching files.
+- `reorg.js`: post-render HTML reordering (regex based).
+- `sendbills.js`: Send bills flow.
+- `todo.js`: month picker, To-do page, pin-to-desktop note.
+- `sw.js`: service worker cache (bump version on release).
+
 ## Tech stack
 - Plain HTML/CSS/JavaScript (ES5 style, IIFEs). No framework, no bundler, no npm dependencies.
 - Data lives in a Google Sheet behind a Google Apps Script web app. The browser calls it via `op(action, payload)`, which queues writes offline.
@@ -44,3 +60,8 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - Forms open in the side drawer (`openDrawer(title, html, footer)`); confirmations use `confirmBox()`.
 - Keep touch targets at least 44px and text contrast at WCAG AA; respect `prefers-reduced-motion`.
 - Do not commit tooling or skill folders into this repo.
+
+## Current Status
+- Working: Version 162 is live on `main` (month picker with collapsible years, desktop/touch planner swipe, To-do page, pin-to-desktop note).
+- Not yet verified: the always-on-top note in real Chrome/Edge (only the pop-up fallback was tested); repo `Code.gs` is still outdated.
+- Next task: merge `claude/add-claude-md` into `main`, then check the pinned note in Chrome on desktop.
