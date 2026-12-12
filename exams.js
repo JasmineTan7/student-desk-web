@@ -372,7 +372,8 @@
       var t0 = todayISO(), days = {}, i;
       for (i = 0; i < 35; i++) { var iso = addDays(t0, i - ((dOf(t0).getDay() + 6) % 7)); days[iso] = dayInfos(iso); }
       var ex = examsAll().map(function (e) { return { i: e.id, d: e.date, t: e.time || '', s: e.subject, b: e.board || '', p: e.paper || '', w: takers(e), l: e.level, h: +e.hours || 0 }; });
-      var js = JSON.stringify({ at: t0, ex: ex, days: days });
+      var td = window.todoWidget ? window.todoWidget() : [];
+      var js = JSON.stringify({ at: t0, ex: ex, days: days, td: td });
       if (js === lastW) return; lastW = js; AndroidAlarm.setWidgetData(js);
     } catch (e) {}
   }
