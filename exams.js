@@ -113,7 +113,7 @@
     for (var i = 0; i < lead; i++) h += '<div></div>';
     for (var d = 1; d <= days; d++) {
       var iso = ym + '-' + pad(d), n = (by[iso] || []).length, today = iso === todayISO();
-      h += '<div ' + (onDay && n ? 'style="cursor:pointer;' : 'style="') + 'padding:6px 0;border-radius:8px;' + (n ? 'background:#F26B2B;color:#fff;font-weight:700;' : '') + (today && !n ? 'outline:2px solid #0F4C5C;' : '') + '"' + (onDay && n ? ' onclick="' + onDay + '(\'' + iso + '\')"' : '') + '>' + d + (n > 1 ? '<sup style="font-size:9px">' + n + '</sup>' : '') + '</div>';
+      h += '<div ' + (onDay && n ? 'style="cursor:pointer;' : 'style="') + 'padding:6px 0;border-radius:8px;' + (n ? 'background:#B8481B;color:#fff;font-weight:700;' : '') + (today && !n ? 'outline:2px solid #0F4C5C;' : '') + '"' + (onDay && n ? ' onclick="' + onDay + '(\'' + iso + '\')"' : '') + '>' + d + (n > 1 ? '<sup style="font-size:9px">' + n + '</sup>' : '') + '</div>';
     }
     return h + '</div>';
   }
@@ -324,7 +324,7 @@
     if (k === 'pday') { var t = todayISO(), it = dayInfos(t), c0 = wgCfg(k); return '<div style="font-weight:700;margin-bottom:2px">' + dayHead(t) + '</div>' + (it.length ? it.map(function (p) { return evLine(p, c0); }).join('') : '<div class="sub">Nothing planned today.</div>'); }
     if (k === 'pweek') {
       var t0 = todayISO(), dow = (dOf(t0).getDay() + 6) % 7, ws = addDays(t0, -dow + 7 * (window._wgWk ? 1 : 0)), out = '<div class="sub" style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><b style="color:var(--teal)">' + (window._wgWk ? 'Next week' : 'This week') + '</b><button class="btn sm" style="padding:0 8px;font-size:16px;line-height:1.2" aria-label="' + (window._wgWk ? 'Back to this week' : 'Next week') + '" onclick="wgWeek()">' + (window._wgWk ? '‹' : '›') + '</button></div>';
-      var c1 = wgCfg(k); for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayInfos(iso); out += '<div><b' + (iso === t0 ? ' style="color:#F26B2B"' : '') + '>' + dayHead(iso) + '</b>' + (it2.length ? it2.map(function (p) { return evLine(p, c1); }).join('') : '<div class="sub">Free</div>') + '</div><div style="height:1em"></div>'; }
+      var c1 = wgCfg(k); for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayInfos(iso); out += '<div><b' + (iso === t0 ? ' style="color:#B8481B"' : '') + '>' + dayHead(iso) + '</b>' + (it2.length ? it2.map(function (p) { return evLine(p, c1); }).join('') : '<div class="sub">Free</div>') + '</div><div style="height:1em"></div>'; }
       return out;
     }
     return '';

@@ -104,7 +104,7 @@
     return 'U';
   }
   function testPct(t) { return t.mark === '' || t.mark == null || !(+t.total > 0) ? null : Math.round(+t.mark / +t.total * 100); }
-  function gcol(g) { return g === 'U' ? 'var(--red)' : (g === 'A*' || g === 'A' ? '#1F8F55' : 'inherit'); }
+  function gcol(g) { return g === 'U' ? 'var(--red)' : (g === 'A*' || g === 'A' ? 'var(--g)' : 'inherit'); }
   function gbadge(g) { return g ? '<span class="badge" style="font-weight:600;color:' + gcol(g) + '">' + eh(g) + '</span>' : ''; }
 
   function sylTxt(st) { if (!st.syllabus) return ''; var o = {}; try { o = JSON.parse(st.syl2 || '{}') || {}; } catch (e) {} var a = st.syllabus + (typeof sitLabel === 'function' ? ' ' + sitLabel(st) : ''); return o.syllabus ? a + ' · ' + o.syllabus + ' ' + (o.sitting || '') + (o.sitYear || '') : a; }
@@ -359,7 +359,7 @@
     var pts = ts.map(function (x) { var p = testPct(x); return p == null ? null : { v: p, l: ddmy(x.date).slice(0, 5), full: x.name }; }).filter(Boolean);
     var bd = cfg()[tier === 'C' ? 'C' : 'E'], h = '<div class="sub" style="margin-bottom:6px">Grades use the ' + (tier === 'C' ? 'Core (C to G)' : 'Extended (A* to G)') + ' boundaries' + (P.tier ? '' : ' (tier not confirmed yet)') + '. Test percentages are rounded to a whole number. '+ '</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">' + Object.keys(bd).map(function (g) { return '<span class="badge">' + g + ' from ' + bd[g] + '%</span>'; }).join('') + '</div>'
       + (ts.length ? '<div class="tw"><table><thead><tr><th>Date</th><th>Test</th><th class="num">Mark</th><th class="num">%</th><th>Grade</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="sub">No tests yet.</div>')
-      + (pts.length > 1 ? '<div style="margin-top:8px">' + chart(pts, tier, '#4F46C8') + '</div>' : '');
+      + (pts.length > 1 ? '<div style="margin-top:8px">' + chart(pts, tier, '#0F4C5C') + '</div>' : '');
     return { f: ts.length > 0, h: card('Grades and Test results', h, btn('Boundaries', 'pf.bounds()') + btn('+ Test', 'pf.editTest()')) };
   }
   function secTracker(sid, P) {
@@ -540,7 +540,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   var st = document.createElement('style');
   st.textContent = '.pfhero{display:flex;gap:16px;flex-wrap:wrap;align-items:center;background:var(--panel);border:1px solid var(--bd);border-radius:16px;padding:16px;margin-bottom:14px;box-shadow:0 1px 6px rgba(15,76,92,.06)}'
   + '.pfav{width:64px;height:64px;border-radius:50%;background:var(--sun,#F7E9A0);color:var(--teal);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:700;flex:none}'
-  + '.pfname{font-size:24px;font-weight:700;color:var(--teal)}.pfsyl{display:inline-block;background:#E9E6FB;color:#4F46C8;border-radius:8px;padding:1px 10px;font-size:12px;font-weight:600}'
+  + '.pfname{font-size:24px;font-weight:700;color:var(--teal)}.pfsyl{display:inline-block;background:var(--panel2);color:var(--teal);border-radius:8px;padding:1px 10px;font-size:12px;font-weight:600}'
   + '.pfcalc{background:none;border:0;cursor:pointer;color:var(--tx);opacity:.35;padding:4px;border-radius:8px}.pfcalc:hover,.pfcalc:focus-visible{opacity:.9;background:rgba(0,0,0,.05)}'
   + '.pffold{margin:18px 0}.pftabs{display:flex;gap:3px;padding:0 22px;flex-wrap:wrap;align-items:flex-end;position:relative;z-index:1;margin-bottom:-3px}'
   + '.pftab{border:3px solid #7A2F6B;border-bottom:0;border-radius:16px 16px 0 0;padding:7px 18px 6px;background:var(--c);color:#fff;font-weight:600;font-size:13px;cursor:pointer;font-family:inherit}'
@@ -1159,7 +1159,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
       R.heading('Past Year Paper Tracker', { size: 14 });
       if (!t.setup) { R.para('The tracker has not been set up yet.'); return; }
       R.para(t.subj + ' · ' + (t.tier === 'C' ? 'Core' : 'Extended') + ' · Papers ' + t.papers.slice().sort().join(', '), { size: 9 });
-      var cl = ['', '#E8622C', '#4F46C8', '#C2377D', '#2E9D5B', '#0E7C86', '#8A6D00'];
+      var cl = ['', '#B8481B', '#4A4FB0', '#A62D68', '#237A49', '#0E7C86', '#8A5A00'];
       t.papers.slice().sort().forEach(function (n) { var pts = trendPoints(t, n); if (pts.length) { R.space(6); pdfChart(R, pts, t.tier, cl[n], 'Paper ' + n + ' (' + pname(t, n) + '), in the order done (%)'); } });
       var rows = []; (t.years || []).forEach(function (y) { SITS.forEach(function (sv) {
         var th = t.th && t.th[y + '|' + sv[0]];
