@@ -503,11 +503,51 @@ select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;backg
 @media (max-width:720px){
  input[type=date]{padding-right:14px}.tb input[type=date]{flex:1 1 0;min-width:0;width:auto}input[type=date]::-webkit-calendar-picker-indicator{margin-left:10px;margin-right:4px}
 }
+
+/* ===== touch targets and phone layout ===== */
+.mtop{display:none}
+td.wrapc{white-space:normal;min-width:9em}
+@media (pointer:coarse){
+ /* floors, so they win over the many fixed heights set for desktop */
+ .btn,.nav,select,summary.btn,.mch,.pftab{min-height:44px!important}
+ .btn{min-width:44px!important}
+ input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=range]):not([type=hidden]){min-height:44px!important}
+ tr[onclick]>td{height:44px}
+ .seg button,.rptl button{min-height:44px!important}
+ .dash .alertbar .tb .btn,.dash .alertbar .tb select{height:44px}
+ .eye,.dash .eye-in{min-width:44px;min-height:44px}
+ /* outstanding rows: 44px rows, pill and amount sit centred with clear space around them */
+ .dash .ost{min-height:44px;align-items:center}
+ .dash .ost .pill,.dash .ost .oamt{min-height:32px;display:inline-flex;align-items:center}
+ label.chk,label.it,.trow label.nm{min-height:44px;display:inline-flex;align-items:center}
+}
+@media (max-width:720px){
+ /* the rail becomes a slide-in menu opened from the top bar, so pages get the full width */
+ .main{margin-left:0}
+ .mtop{display:flex;align-items:center;gap:8px;padding:6px 12px 0;flex:none;font-weight:600;color:var(--teal)}
+ .mnav{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:var(--panel2);color:var(--teal);cursor:pointer}
+ .mnav svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+ .side{width:260px;transform:translateX(-105%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
+ .side.open{width:260px;transform:none;visibility:visible;transition:transform .2s ease}
+ .side .dockbtn{width:44px;height:44px}
+ .side .brand span,.side .nav span,.side .sync span{display:inline}
+ .side .nav,.side .nav.subnav{justify-content:flex-start;padding:11px 14px;min-height:44px}
+ .side .sync{justify-content:flex-start;padding:6px 14px}
+ .side .verl{display:flex!important}
+ /* dashboard: let the page scroll instead of squeezing cards into one screen */
+ .dash{height:auto!important;overflow:visible!important;padding-top:8px}
+ .dash .two{flex:none!important}
+ .dash .two>.card:nth-child(2){min-height:0!important}
+ .dash .ol.only-m{max-height:40vh}
+ .dash .evc{flex:none!important;overflow:visible}
+ .dash .evlist{max-height:180px!important}
+}
+@media (max-width:720px) and (prefers-reduced-motion:reduce){.side,.side.open{transition:none}}
 </style>
 </head>
 <body>
 <div class="app"><div class="dockov" id="dockov" onclick="dock(false)"></div>
-  <aside class="side" id="side"><button class="dockbtn" id="dockbtn" aria-label="Open menu" aria-expanded="false" onclick="dock()"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <aside class="side" id="side"><button class="dockbtn" id="dockbtn" aria-label="Close menu" aria-controls="side" aria-expanded="false" onclick="dock(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <svg class="deco" viewBox="0 0 232 230" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120 C70 150 150 80 232 20 L232 230 L0 230Z" fill="#F26B2B"/><path d="M0 175 C80 190 170 150 232 95 L232 230 L0 230Z" fill="#4F46C8"/><path d="M0 205 C90 215 170 190 232 150 L232 230 L0 230Z" fill="#0F4C5C" opacity=".0"/></svg>
     <div class="brand"><div class="logo"><svg viewBox="0 0 76 64"><path d="M38 2 2 20l36 18 36-18z"/><path d="M16 30v14c0 8 10 14 22 14s22-6 22-14V30L38 42z" opacity=".85"/><path d="M70 22v18" stroke="#F7E9A6" stroke-width="3" fill="none"/></svg></div><span>Student Desk</span></div>
     <button class="nav" data-p="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></button>
@@ -522,6 +562,7 @@ select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;backg
     <div class="sync verl"><span style="opacity:.75">Version 158</span></div>
   </aside>
   <div class="main">
+    <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
     <div class="top"><span>Student Desk</span><span>/</span><b id="crumb">Dashboard</b></div>
     <div class="content" id="view"><div class="empty">Loading…</div></div>
   </div>
@@ -789,7 +830,9 @@ function confirmBox(title,html,yes){
 }
 
 /* ===== router ===== */
-function dock(o){var sd=$('side');if(!sd)return;var on=typeof o==='boolean'?o:!sd.classList.contains('open');sd.classList.toggle('open',on);$('dockov').classList.toggle('show',on);$('dockbtn').setAttribute('aria-expanded',on)}
+function dock(o){var sd=$('side');if(!sd)return;var was=sd.classList.contains('open'),on=typeof o==='boolean'?o:!was;sd.classList.toggle('open',on);$('dockov').classList.toggle('show',on);$('dockbtn').setAttribute('aria-expanded',on);var mb=$('mnav');if(mb)mb.setAttribute('aria-expanded',on);
+  if(mb&&getComputedStyle(mb).display!=='none'){if(on&&!was){var f=sd.querySelector('.nav.on')||sd.querySelector('.nav');if(f)f.focus()}else if(!on&&was&&sd.contains(document.activeElement))mb.focus()}}
+document.addEventListener('keydown',function(e){if(e.key==='Escape'&&$('side')&&$('side').classList.contains('open'))dock(false)});
 function go(p){if(!CFG)return;dock(false);ui.page=p;ui.owe='';render();$('view').scrollTop=0}
 document.querySelectorAll('.nav').forEach(function(b){b.onclick=function(){go(b.dataset.p)}});
 function render(){
@@ -1148,7 +1191,7 @@ PAGES.billing=function(){
     var ids=g.items.map(function(i){return i.st.id});
     var rows=g.items.map(function(i){
       var rt=Object.keys(i.byRate).map(function(r){return r2(i.byRate[r])+'h × '+rm(r)}).join(' + ')+(i.split?' ÷ '+i.split:'');
-      return '<tr><td>'+esc(i.st.name)+'</td><td class="num mono">'+r2(i.hours)+'</td><td class="mono">'+esc(i.dates.map(function(d){return i.dblN&&i.dblN[d]?d+'*':d}).join(', '))+(i.dbl&&i.dbl.length?'<div class="dbl">'+i.dbl.map(function(x){return '<div>* '+x.d+': '+x.n+' classes · '+x.items.map(function(c){return esc(c.kind)}).join(' and ')+'</div>'}).join('')+'</div>':'')+'</td><td class="mono">'+rt+'</td><td class="num mono">'+rm(i.amount)+'</td></tr>';
+      return '<tr><td>'+esc(i.st.name)+'</td><td class="num mono">'+r2(i.hours)+'</td><td class="mono wrapc">'+esc(i.dates.map(function(d){return i.dblN&&i.dblN[d]?d+'*':d}).join(', '))+(i.dbl&&i.dbl.length?'<div class="dbl">'+i.dbl.map(function(x){return '<div>* '+x.d+': '+x.n+' classes · '+x.items.map(function(c){return esc(c.kind)}).join(' and ')+'</div>'}).join('')+'</div>':'')+'</td><td class="mono">'+rt+'</td><td class="num mono">'+rm(i.amount)+'</td></tr>';
     }).join('');
     var miss=g.items.some(function(i){return i.missing});
     return '<div class="card bill'+(ui.hl&&ui.hl===g.label?' hl':'')+'"><div class="bh"><strong>'+esc(g.label)+'</strong>'+(g.wk?'<span class="badge b-m">Week '+g.wk+'</span>':'')+'<span class="badge '+(g.paid?'b-g':'b-a')+'">'+(g.paid?'Paid':'Unpaid')+'</span>'
