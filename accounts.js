@@ -143,7 +143,7 @@
   function yearHead(y, list, g) {
     var cap = '';
     if (g !== 'all' && GROUPS[g].cap) { var t = sum(list); cap = ' <span class="badge ' + (t > GROUPS[g].cap ? 'b-r' : 'b-g') + '">' + rm(t) + ' of ' + rm(GROUPS[g].cap) + ' limit</span>'; }
-    return '<div style="display:flex;align-items:center;gap:10px;margin:18px 0 8px;flex-wrap:wrap"><h2 style="margin:0;font-size:22px">' + y + '</h2>' + cap + '<span class="sub" style="margin-left:auto">' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ' · <b class="mono" style="color:var(--tx)">' + rm(sum(list)) + '</b></span></div>';
+    return '<div style="display:flex;align-items:center;gap:10px;margin:18px 0 8px;flex-wrap:wrap"><h2 style="margin:0;font-size:20px">' + y + '</h2>' + cap + '<span class="sub" style="margin-left:auto">' + list.length + ' entr' + (list.length === 1 ? 'y' : 'ies') + ' · <b class="mono" style="color:var(--tx)">' + rm(sum(list)) + '</b></span></div>';
   }
 
   PAGES.accounts = function () {
@@ -1192,7 +1192,7 @@
       var r = await moveAll(items, evSay), e = $('evSay');
       if (!e) return;
       e.textContent = r.done + ' file' + (r.done === 1 ? '' : 's') + ' organised' + (r.fails.length ? '. These ' + r.fails.length + ' could not be moved:' : '.');
-      if (r.fails.length) { var ul = document.createElement('div'); ul.style.cssText = 'margin-top:8px;font-size:12.5px;display:grid;gap:6px'; r.fails.slice(0, 40).forEach(function (f) { var d = document.createElement('div'); d.textContent = (f.it.name || f.it.label || f.it.path.join(' / ')) + ': ' + f.why + ' '; var a = document.createElement('a'); a.href = 'https://drive.google.com/open?id=' + encodeURIComponent(f.it.id); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Try opening in Drive'; d.appendChild(a); ul.appendChild(d); }); e.appendChild(ul); }
+      if (r.fails.length) { var ul = document.createElement('div'); ul.style.cssText = 'margin-top:8px;font-size:12px;display:grid;gap:6px'; r.fails.slice(0, 40).forEach(function (f) { var d = document.createElement('div'); d.textContent = (f.it.name || f.it.label || f.it.path.join(' / ')) + ': ' + f.why + ' '; var a = document.createElement('a'); a.href = 'https://drive.google.com/open?id=' + encodeURIComponent(f.it.id); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Try opening in Drive'; d.appendChild(a); ul.appendChild(d); }); e.appendChild(ul); }
     } catch (x) { evSay(''); toast(x.message || String(x), true); }
   };
 
@@ -1234,7 +1234,7 @@
       stash(); render();
       var e = $('evSay'); if (!e) return;
       e.textContent = done + ' file' + (done === 1 ? '' : 's') + ' reconnected to this Drive' + (lost.length ? '. These ' + lost.length + ' were not found (upload them again):' : '. Now press Organise existing files.');
-      if (lost.length) { var ul = document.createElement('div'); ul.style.cssText = 'margin-top:8px;font-size:12.5px;display:grid;gap:6px'; lost.slice(0, 40).forEach(function (t) { var d = document.createElement('div'); d.textContent = t; ul.appendChild(d); }); e.appendChild(ul); }
+      if (lost.length) { var ul = document.createElement('div'); ul.style.cssText = 'margin-top:8px;font-size:12px;display:grid;gap:6px'; lost.slice(0, 40).forEach(function (t) { var d = document.createElement('div'); d.textContent = t; ul.appendChild(d); }); e.appendChild(ul); }
     } catch (x) { evSay(''); toast(x.message || String(x), true); }
   };
 })();

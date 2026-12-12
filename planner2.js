@@ -382,7 +382,7 @@
             var go = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
             return '<span class="chip c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="event.stopPropagation();' + go + '">' + (p.alarm ? SDI.bell + ' ' : '') + (isHol(p.category) || !p.time ? '' : esc(p.time) + ' ') + esc(p.title || CATS[p.category]) + '</span>';
           }).join('')
-          + (ps.length > 4 ? '<span class="sub" style="font-size:11px">+' + (ps.length - 4) + ' more</span>' : '') + '</div>';
+          + (ps.length > 4 ? '<span class="sub" style="font-size:12px">+' + (ps.length - 4) + ' more</span>' : '') + '</div>';
       }
       body += '</div>';
     } else if (v === 'week') {

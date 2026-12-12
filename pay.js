@@ -35,7 +35,7 @@
     if (!st || !k.length) { ui.owe = ''; return ''; }
     var tot = r2(k.reduce(function (a, m) { return a + o[m]; }, 0));
     return '<div class="card" style="border-color:var(--amb);margin-bottom:14px"><div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap"><strong style="font-size:16px">' + esc(st.billTo || st.name) + ' · Outstanding</strong>'
-      + '<span class="badge b-a">' + k.length + ' month' + (k.length === 1 ? '' : 's') + '</span><span class="mono" style="margin-left:auto;font-weight:700;font-size:16px">' + rm(tot) + '</span></div>'
+      + '<span class="badge b-a">' + k.length + ' month' + (k.length === 1 ? '' : 's') + '</span><span class="mono" style="margin-left:auto;font-weight:600;font-size:16px">' + rm(tot) + '</span></div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button class="btn pri" onclick="payMarkAll(\'' + sid + '\')">Fully paid · ' + rm(tot) + '</button><button class="btn sm" onclick="payOweClose()">Close</button></div>'
       + k.map(function (m) { return '<div style="display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--bd,#e6e2f2)"><button class="btn sm" style="font-weight:600" onclick="ui.month=\'' + m.slice(0, 7) + '\';render()">' + payLabel(m) + '</button><span class="mono" style="margin-left:auto">' + rm(o[m]) + '</span><button class="btn sm pri" onclick="payMarkOne(\'' + sid + '\',\'' + m + '\')">Paid</button></div>'; }).join('') + '</div>';
   };

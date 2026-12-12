@@ -4,7 +4,7 @@
   var mobile = !!window.AndroidAlarm || /Android|iPhone|iPad|Mobi/i.test(navigator.userAgent || '');
 
   var st = document.createElement('style');
-  st.textContent = '.sbrow{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--bd);margin:0;color:inherit;font-size:15px;cursor:pointer}'
+  st.textContent = '.sbrow{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--bd);margin:0;color:inherit;font-size:16px;cursor:pointer}'
     + '.sbrow input.sbck{width:24px;height:24px;min-height:0;padding:0;flex:none;accent-color:var(--teal,#0f4c5c)}'
     + '.sbrow .sbn{flex:1 1 auto;min-width:0}.sbrow .sbn b{display:block;overflow-wrap:anywhere}.sbrow .sbn .sub{margin-top:2px}'
     + '.sbrow .sba{flex:none;white-space:nowrap;text-align:right}.sbq{display:flex;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--bd)}'

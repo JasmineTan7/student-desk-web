@@ -99,7 +99,7 @@
     var out = '', last = '';
     l.forEach(function (e) {
       var m = e.date.slice(0, 7);
-      if (m !== last) { last = m; out += '<div style="margin:14px 0 4px;font-weight:700;color:var(--tx)">' + MONTHS[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '</div>'; }
+      if (m !== last) { last = m; out += '<div style="margin:14px 0 4px;font-weight:600;color:var(--tx)">' + MONTHS[+m.slice(5) - 1] + ' ' + m.slice(0, 4) + '</div>'; }
       out += row(e);
     });
     return '<div class="card" style="margin-top:10px;padding-top:4px">' + out + '</div>';
@@ -113,7 +113,7 @@
     for (var i = 0; i < lead; i++) h += '<div></div>';
     for (var d = 1; d <= days; d++) {
       var iso = ym + '-' + pad(d), n = (by[iso] || []).length, today = iso === todayISO();
-      h += '<div ' + (onDay && n ? 'style="cursor:pointer;' : 'style="') + 'padding:6px 0;border-radius:8px;' + (n ? 'background:#B8481B;color:#fff;font-weight:700;' : '') + (today && !n ? 'outline:2px solid #0F4C5C;' : '') + '"' + (onDay && n ? ' onclick="' + onDay + '(\'' + iso + '\')"' : '') + '>' + d + (n > 1 ? '<sup style="font-size:9px">' + n + '</sup>' : '') + '</div>';
+      h += '<div ' + (onDay && n ? 'style="cursor:pointer;' : 'style="') + 'padding:6px 0;border-radius:8px;' + (n ? 'background:#B8481B;color:#fff;font-weight:600;' : '') + (today && !n ? 'outline:2px solid #0F4C5C;' : '') + '"' + (onDay && n ? ' onclick="' + onDay + '(\'' + iso + '\')"' : '') + '>' + d + (n > 1 ? '<sup style="font-size:12px">' + n + '</sup>' : '') + '</div>';
     }
     return h + '</div>';
   }
@@ -133,7 +133,7 @@
     return { d: Math.floor(s / 86400), h: Math.floor(s % 86400 / 3600), m: Math.floor(s % 3600 / 60), s: s % 60 };
   }
   function cdBox(p, big) {
-    var c = function (v, l) { return '<div style="text-align:center;min-width:' + (big ? 70 : 46) + 'px"><div style="font-size:' + (big ? 40 : 24) + 'px;font-weight:800;line-height:1.1" data-cd="' + l + '">' + (l === 'd' ? v : pad(v)) + '</div><div class="sub">' + { d: 'days', h: 'hours', m: 'mins', s: 'secs' }[l] + '</div></div>'; };
+    var c = function (v, l) { return '<div style="text-align:center;min-width:' + (big ? 70 : 46) + 'px"><div style="font-size:' + (big ? 40 : 24) + 'px;font-weight:600;line-height:1.1" data-cd="' + l + '">' + (l === 'd' ? v : pad(v)) + '</div><div class="sub">' + { d: 'days', h: 'hours', m: 'mins', s: 'secs' }[l] + '</div></div>'; };
     return '<div style="display:flex;gap:' + (big ? 14 : 8) + 'px;justify-content:center;flex-wrap:wrap">' + c(p.d, 'd') + c(p.h, 'h') + c(p.m, 'm') + c(p.s, 's') + '</div>';
   }
   function daysLeftN(e) { return Math.max(0, diffDays(todayISO(), e.date)); }
@@ -143,7 +143,7 @@
     var l = upcoming(filtered());
     if (!l.length) return '<div class="card" style="margin-top:10px"><div class="sub">No upcoming exams' + (ui.ex.lvl || ui.ex.sid || ui.ex.q ? ' for these filters' : '') + '.</div></div>';
     var n = l[0];
-    return '<div class="card" style="margin-top:10px;text-align:center;padding:22px 14px"><div class="sub">Next exam</div><div style="font-size:20px;font-weight:700;margin:4px 0">' + esc(n.subject) + (n.paper ? ' · ' + esc(n.paper) : '') + '</div>'
+    return '<div class="card" style="margin-top:10px;text-align:center;padding:22px 14px"><div class="sub">Next exam</div><div style="font-size:20px;font-weight:600;margin:4px 0">' + esc(n.subject) + (n.paper ? ' · ' + esc(n.paper) : '') + '</div>'
       + '<div class="sub" style="margin-bottom:14px">' + esc(joinDot([n.board, takers(n), n.level, ddmy(n.date) + (n.time ? ' ' + n.time : '')])) + '</div><div id="exCd" data-at="' + startMs(n) + '">' + cdBox(parts(startMs(n) - Date.now()), true) + '</div></div>'
       + (l.length > 1 ? '<div class="card" style="margin-top:10px;padding-top:4px">' + l.slice(1).map(function (e) { return row(e); }).join('') + '</div>' : '');
   }
@@ -321,7 +321,7 @@
           : '<text x="60" y="68" text-anchor="middle" font-size="' + (String(dl).length >= 3 ? 34 : 44) + '" fill="#111">' + dl + '</text><text x="60" y="88" text-anchor="middle" font-size="12" fill="#111">' + (dl === 1 ? 'Day' : 'Days') + '</text>')
         + '</svg><div style="font-weight:600;margin-top:2px;word-break:break-word">' + esc(examName(n)) + '</div></div>';
     }
-    if (k === 'pday') { var t = todayISO(), it = dayInfos(t), c0 = wgCfg(k); return '<div style="font-weight:700;margin-bottom:2px">' + dayHead(t) + '</div>' + (it.length ? it.map(function (p) { return evLine(p, c0); }).join('') : '<div class="sub">Nothing planned today.</div>'); }
+    if (k === 'pday') { var t = todayISO(), it = dayInfos(t), c0 = wgCfg(k); return '<div style="font-weight:600;margin-bottom:2px">' + dayHead(t) + '</div>' + (it.length ? it.map(function (p) { return evLine(p, c0); }).join('') : '<div class="sub">Nothing planned today.</div>'); }
     if (k === 'pweek') {
       var t0 = todayISO(), dow = (dOf(t0).getDay() + 6) % 7, ws = addDays(t0, -dow + 7 * (window._wgWk ? 1 : 0)), out = '<div class="sub" style="display:flex;align-items:center;gap:6px;margin-bottom:4px"><b style="color:var(--teal)">' + (window._wgWk ? 'Next week' : 'This week') + '</b><button class="btn sm" style="padding:0 8px;font-size:16px;line-height:1.2" aria-label="' + (window._wgWk ? 'Back to this week' : 'Next week') + '" onclick="wgWeek()">' + (window._wgWk ? '‹' : '›') + '</button></div>';
       var c1 = wgCfg(k); for (var i = 0; i < 7; i++) { var iso = addDays(ws, i), it2 = dayInfos(iso); out += '<div><b' + (iso === t0 ? ' style="color:#B8481B"' : '') + '>' + dayHead(iso) + '</b>' + (it2.length ? it2.map(function (p) { return evLine(p, c1); }).join('') : '<div class="sub">Free</div>') + '</div><div style="height:1em"></div>'; }

@@ -95,7 +95,7 @@
     for (var i = 0; i < 7; i++) {
       var iso = addD(ws, i), dw = dowOf(iso), r = freeSlots(iso, pf, weeklyBlocks(dw, iso));
       gen[dw] = r.slots || [];
-      html += '<div style="margin-top:12px"><div style="font-weight:700;color:var(--tx)">' + FULLDAY[dw] + '</div>';
+      html += '<div style="margin-top:12px"><div style="font-weight:600;color:var(--tx)">' + FULLDAY[dw] + '</div>';
       if (!gen[dw].length) html += '<div class="sub">No free time</div>';
       else html += gen[dw].map(function (x) { return '<div style="padding:3px 0"><span class="mono">' + m2t(x.s) + '–' + m2t(x.e) + '</span>, ' + esc(x.where) + '</div>'; }).join('');
       html += '</div>';
@@ -108,7 +108,7 @@
       var st = t2m(l.time), en = st + Math.round((+l.hours || 1) * 60);
       return sl.some(function (x) { return st < x.e && en > x.s; });
     }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : t2m(a.time) - t2m(b.time); });
-    html += '<div style="margin-top:18px;padding-top:10px;border-top:1px solid var(--bd,#ddd)"><div style="font-weight:700;color:var(--tx)">Exceptions</div>'
+    html += '<div style="margin-top:18px;padding-top:10px;border-top:1px solid var(--bd,#ddd)"><div style="font-weight:600;color:var(--tx)">Exceptions</div>'
       + (ex.length ? ex.map(function (l) { var en = t2m(l.time) + Math.round((+l.hours || 1) * 60); return '<div style="padding:3px 0">' + dmy(l.date) + ', <span class="mono">' + l.time + '–' + m2t(en) + '</span>, ' + esc(stName(l.studentId)) + '</div>'; }).join('')
         : '<div class="sub">None. No replacement or added class takes up these free timings.</div>') + '</div>';
     openDrawer('Available timings', head + '<div class="hint">Free gaps in your fixed weekly schedule (classes and commute). Replaced or added classes are listed under Exceptions.</div>' + html, '<button class="btn pri" onclick="closeDrawer()">Close</button>');
@@ -423,7 +423,7 @@
     if (document.getElementById('clashBox')) return;
     var o = document.createElement('div'); o.id = 'clashBox';
     o.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(15,25,35,.72);display:flex;align-items:center;justify-content:center;padding:14px';
-    o.innerHTML = '<div style="background:#fff;color:#16323b;border-radius:18px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.4)"><h3 style="margin:0 0 6px;font-size:18px">Schedule clash</h3><div class="sub" style="margin-bottom:12px">A student who is coming back online has classes that overlap your current schedule. Change the class days or times, or the other event, so they no longer overlap. This message comes back every time you open the app until it is fixed.</div>'
+    o.innerHTML = '<div style="background:#fff;color:#16323b;border-radius:18px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:20px;box-shadow:0 20px 60px rgba(0,0,0,.4)"><h3 style="margin:0 0 6px;font-size:16px">Schedule clash</h3><div class="sub" style="margin-bottom:12px">A student who is coming back online has classes that overlap your current schedule. Change the class days or times, or the other event, so they no longer overlap. This message comes back every time you open the app until it is fixed.</div>'
       + cl.map(function (c) { return '<div style="border:1px solid #E8A9A0;background:#FDECEA;border-radius:12px;padding:10px 12px;margin-bottom:10px"><b>' + esc(c.name) + '</b> <span class="sub">online from ' + dmy(c.from) + ' · ' + c.n + ' clash' + (c.n === 1 ? '' : 'es') + '</span>'
         + c.list.map(function (x) { return '<div class="mono" style="font-size:13px;margin-top:4px">' + dmy(x.date) + ' · class ' + x.mine + ' overlaps <b>' + esc(x.other) + '</b> ' + x.otherT + '</div>'; }).join('')
         + (c.n > c.list.length ? '<div class="sub" style="margin-top:4px">and ' + (c.n - c.list.length) + ' more</div>' : '')

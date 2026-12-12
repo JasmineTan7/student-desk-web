@@ -108,7 +108,7 @@
     if (sel) row2 = '<div class="fr"><b>' + NAMES[sel] + '</b>'
       + '<select onchange="lyFmt(\'ff\',this.value)" aria-label="Font">' + FONTS.map(function (x) { return '<option value="' + x[0].replace(/"/g, '&quot;') + '"' + ((f.ff || '') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'
       + '<button class="btn sm" onclick="lyFmt(\'sc\',-0.1)" aria-label="Smaller text">A&minus;</button><button class="btn sm" onclick="lyFmt(\'sc\',0.1)" aria-label="Bigger text">A+</button>'
-      + '<button class="btn sm' + (f.b ? ' on' : '') + '" style="font-weight:700" onclick="lyFmt(\'b\')" aria-label="Bold">B</button><button class="btn sm' + (f.i ? ' on' : '') + '" style="font-style:italic" onclick="lyFmt(\'i\')" aria-label="Italic">I</button>'
+      + '<button class="btn sm' + (f.b ? ' on' : '') + '" style="font-weight:600" onclick="lyFmt(\'b\')" aria-label="Bold">B</button><button class="btn sm' + (f.i ? ' on' : '') + '" style="font-style:italic" onclick="lyFmt(\'i\')" aria-label="Italic">I</button>'
       + '<input type="color" value="' + (f.c || '#12343b') + '" oninput="lyFmt(\'c\',this.value)" aria-label="Text colour" style="width:34px;height:28px;padding:0;min-height:0">'
       + '<button class="btn sm" onclick="lyFmt(\'clear\')">Clear</button></div>';
     else row2 = '<div class="fr sub">Click a block to format its text.</div>';
