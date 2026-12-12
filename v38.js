@@ -123,7 +123,8 @@
     var D = window.alarmDefs ? alarmDefs() : {}, L = window.ALARM_LBL || {};
     var rows = Object.keys(L).map(function (k) {
       var ths = (TH_BY_CAT[k] || []), thSel = ths.length ? '<label style="font-size:12px;color:var(--mut)">Alarm screen</label><select id="adTh_' + k + '"><option value="std"' + (D[k].theme === 'std' ? ' selected' : '') + '>Standard alarm</option>' + ths.map(function (t) { return '<option value="' + t + '"' + (D[k].theme === t ? ' selected' : '') + '>' + TH_NAMES[t] + '</option>'; }).join('') + '</select>' : '';
-      return '<div style="display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--bd)"><label class="chk"><input type="checkbox" id="adOn_' + k + '"' + (D[k].on ? ' checked' : '') + '> <b>' + L[k] + '</b>: ring an alarm</label>'
+      var what = k === 'start' ? 'ring for every class' : 'ring an alarm', hint = k === 'start' ? '<div class="hint">When this is off, the class start alarm still rings for any class that has a commute before it. Personal events are not affected.</div>' : '';
+      return '<div style="display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--bd)"><label class="chk"><input type="checkbox" id="adOn_' + k + '"' + (D[k].on ? ' checked' : '') + '> <b>' + L[k] + '</b>: ' + what + '</label>' + hint
         + '<input id="adNm_' + k + '" value="' + esc(D[k].name) + '" aria-label="Alarm name for ' + L[k] + '">' + thSel + '</div>';
     }).join('');
     var card = '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:4px"><strong>Default alarm settings</strong>'
@@ -246,12 +247,13 @@
   window.stAlDraw = function (s, id) {
     window._stId = id || window._stId_new || (window._stId_new = uid());
     var o = {}; try { o = JSON.parse((s && s.alarmCfg) || '{}') || {}; } catch (e) {}
-    ST = { c: Object.assign({ name: '', theme: '', song: null }, o.c || {}), e: Object.assign({ name: '', theme: '', song: null }, o.e || {}) };
+    ST = { c: Object.assign({ name: '', theme: '', song: null }, o.c || {}), s: Object.assign({ name: '', theme: '', song: null }, o.s || {}), e: Object.assign({ name: '', theme: '', song: null }, o.e || {}) };
     var D = alarmDefs(), box = $('sAlBox'); if (!box) return;
     box.innerHTML = '<div class="hint">Applies to this student only. Tick "follow the default" to use what is set in Settings → Default alarm settings.</div>'
       + stBlock('c', 'Commute alarm (rings when it is time to leave)', D.commute.name, D.commute.theme)
+      + stBlock('s', 'Class start alarm', D.start.name, D.start.theme)
       + stBlock('e', 'Class-end alarm', D.end.name, D.end.theme);
-    stAlTog('c'); stAlTog('e');
+    stAlTog('c'); stAlTog('s'); stAlTog('e');
   };
   window.stAlTog = function (k) {
     var o = ST[k];
@@ -283,7 +285,8 @@
   window.stAlRead = function () {
     if (!$('sAlBox') || !$('stNcD')) return '';
     var out = {};
-    ['c', 'e'].forEach(function (k) {
+    ['c', 's', 'e'].forEach(function (k) {
+      if (!$('stN' + k + 'D')) return;
       var o = {}; if (!$('stN' + k + 'D').checked && $('stN' + k).value.trim()) o.name = $('stN' + k).value.trim();
       if (!$('stT' + k + 'D').checked) o.theme = $('stT' + k).value;
       var sg = stSgApply(k) || ((!$('stS' + k + 'D').checked) ? ST[k].song : null);
@@ -323,7 +326,7 @@
   function ovKey(id, kind, sid) { var m = /^c:([^:]+):(.+)$/.exec(id); return m ? 'v:' + m[1] + ':' + m[2] : id; }
   window.evAlarm = function (id, sid) {
     var p = (window._pvMap || {})[id] || {}, key = ovKey(id, p.kind, sid), st = (S.students.find(function (x) { return x.id === sid; }) || {}), ov = (ovAll()._ov || {})[key] || {}, D = alarmDefs();
-    var secs = []; if (p.kind !== 'extra') secs.push(['c', 'Commute alarm (time to leave)']); secs.push(['e', 'Class end alarm']);
+    var secs = []; if (p.kind !== 'extra') secs.push(['c', 'Commute alarm (time to leave)']); secs.push(['s', 'Class start alarm']); secs.push(['e', 'Class end alarm']);
     window._evKey = key; window._evCls = p.kind === 'class' ? { sid: sid, date: p.date } : null;
     var html = '<div class="sub"><b>' + esc(p.title || 'Class') + '</b> · ' + dmy(p.date || '') + ' ' + esc(p.time || '') + (st.name ? ' · ' + esc(st.name) : '') + '</div><div class="hint">Only this one event uses what you choose here. Tick “follow default” to use the student’s setting or the default.</div>';
     var cxBtn = '';
@@ -338,7 +341,7 @@
     var mapQ = encodeURIComponent(addr || locn);
     if (locn || addr || nts) html += '<div class="card" style="margin-top:10px"><b>Class details</b>' + rowI('Location', esc(locn)) + rowI('Address', esc(addr) + (mapQ ? ' <a href="https://www.google.com/maps/search/?api=1&query=' + mapQ + '" target="_blank" rel="noopener">Open map</a>' : '')) + rowI('Notes', esc(nts).replace(/\n/g, '<br>')) + '</div>';
     secs.forEach(function (x) {
-      var k = x[0], o = ov[k] || {}, dTh = k === 'c' ? ((D.commute || {}).theme || 'std') : ((D.end || {}).theme || 'std'), tid = 'ov:' + key + ':' + k, sg = o.song || null;
+      var k = x[0], o = ov[k] || {}, dTh = ((D[k === 'c' ? 'commute' : k === 's' ? 'start' : 'end'] || {}).theme || 'std'), tid = 'ov:' + key + ':' + k, sg = o.song || null;
       html += '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>' + x[1] + '</b>'
         + '<label class="chk"><input type="checkbox" id="evTD_' + k + '"' + (o.theme ? '' : ' checked') + ' onchange="$(\'evTS_' + k + '\').style.display=this.checked?\'none\':\'\'"> Alarm scene: follow default (' + esc(TH_NAMES[dTh] || 'Standard alarm') + ')</label>'
         + '<select id="evTS_' + k + '" style="' + (o.theme ? '' : 'display:none') + '"><option value="std"' + (o.theme === 'std' ? ' selected' : '') + '>Standard alarm</option>' + TH_ALL.map(function (t) { return '<option value="' + t + '"' + (o.theme === t ? ' selected' : '') + '>' + TH_NAMES[t] + '</option>'; }).join('') + '</select>'
