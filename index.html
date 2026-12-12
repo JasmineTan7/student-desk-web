@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=160" defer></script>
-<script src="accounts.js?v=160" defer></script>
-<script src="layout.js?v=160" defer></script>
-<script src="planner2.js?v=160" defer></script>
-<script src="v38.js?v=160" defer></script>
-<script src="pay.js?v=160" defer></script>
-<script src="exams.js?v=160" defer></script>
-<script src="portfolio.js?v=160" defer></script>
-<script src="resources.js?v=160" defer></script>
-<script src="reorg.js?v=160" defer></script>
-<script src="sendbills.js?v=160" defer></script>
+<script src="lib.js?v=161" defer></script>
+<script src="accounts.js?v=161" defer></script>
+<script src="layout.js?v=161" defer></script>
+<script src="planner2.js?v=161" defer></script>
+<script src="v38.js?v=161" defer></script>
+<script src="pay.js?v=161" defer></script>
+<script src="exams.js?v=161" defer></script>
+<script src="portfolio.js?v=161" defer></script>
+<script src="resources.js?v=161" defer></script>
+<script src="reorg.js?v=161" defer></script>
+<script src="sendbills.js?v=161" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -585,7 +585,7 @@ td,.big,.num,.oamt,.tot{font-variant-numeric:tabular-nums}
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 160</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 161</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -1458,6 +1458,31 @@ function pNav(n){
   else ui.pd=addD(ui.pd,ui.pv==='week'?7*n:n);
   render();
 }
+/* Swipe the planner like a diary: swipe left = next week (or month/day), swipe right = the one before.
+   Same as the › and ‹ buttons, which stay for anyone who can't or doesn't want to swipe. */
+(function(){
+  var v=document.getElementById('view');if(!v)return;
+  var sx=0,sy=0,st=0,on=false;
+  function scrollsX(t){for(var e=t;e&&e!==v;e=e.parentElement){if(e.scrollWidth>e.clientWidth+2){var o=getComputedStyle(e).overflowX;if(o==='auto'||o==='scroll')return true}}return false}
+  function blocked(t){return !t.closest||!!t.closest('input,select,textarea,[contenteditable],.rptm')||scrollsX(t)}
+  v.addEventListener('touchstart',function(e){
+    on=ui.page==='planner'&&e.touches.length===1&&!blocked(e.target);if(!on)return;
+    sx=e.touches[0].clientX;sy=e.touches[0].clientY;st=Date.now();
+    if(sx<24||sx>innerWidth-24)on=false;   // leave the screen edges to the phone's own back gesture
+  },{passive:true});
+  v.addEventListener('touchend',function(e){
+    if(!on)return;on=false;
+    var t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;
+    if(Date.now()-st>700||Math.abs(dx)<60||Math.abs(dx)<Math.abs(dy)*1.5)return;   // a quick, mostly sideways swipe only
+    var n=dx<0?1:-1;pNav(n);slide(n);
+  },{passive:true});
+  v.addEventListener('touchcancel',function(){on=false},{passive:true});
+  function slide(n){
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    var el=v.querySelector('.tw,.cal');if(!el||!el.animate)return;
+    el.animate([{transform:'translateX('+(n*40)+'px)',opacity:.35},{transform:'none',opacity:1}],{duration:200,easing:'cubic-bezier(.2,0,0,1)'});
+  }
+})();
 function pView(v){ui.pv=v;render()}
 function pDay(iso){ui.pv='day';ui.pd=iso;render()}
 function alarmTag(p){if(!p.alarm)return '';return '<span class="badge b-m" title="Alarm">'+(plannerOn(p)?SDI.bell+' '+(p.deviceId?(p.deviceId===DEVICE?'this device':'one device'):'all devices'):SDI.bellOff+' muted')+'</span>'}

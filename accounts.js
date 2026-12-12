@@ -155,7 +155,7 @@
     var catOpts = '<option value="">All tax categories</option>' + (acc.group === 'expense' || acc.group === 'all'
       ? '<optgroup label="Tax-deductible">' + TAXCATS.filter(function (c) { return c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup><optgroup label="Not deductible">' + TAXCATS.filter(function (c) { return !c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option' + (acc.cat === c.label ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup>' : '');
     var body = '';
-    if (!list.length) body = '<div class="card empty">' + (all().length ? 'Nothing matches these filters.' : 'No entries yet. Press “+ Add expense” and attach the receipt and payment proof.') + '</div>';
+    if (!list.length) body = '<div class="card empty">' + (all().length ? 'Nothing matches these filters.' : 'No entries yet. Press “+ Add entry” and attach the receipt and payment proof.') + '</div>';
     years.forEach(function (y) {
       body += yearHead(y.year, y.items, acc.group);
       if (acc.group === 'expense' || acc.group === 'all') {
@@ -174,7 +174,7 @@
     }
     var note = acc.group !== 'all' && GROUPS[acc.group].note ? '<div class="hint" style="margin:6px 0">' + esc(GROUPS[acc.group].note) + '</div>' : '';
     var k = function (t, v, s) { return '<div class="card"><h3 style="color:var(--tx)">' + t + '</h3><div class="big" style="font-size:24px">' + v + '</div><div class="sub">' + s + '</div></div>'; };
-    return '<div class="head accH"><h1>Accounts</h1><div class="accbar">' + rptMenu('Reports', [['Financial statement', 'finStatement()'], ['Expense report (PDF)', 'accReportPdf()'], ['Expense receipts (PDF)', 'accEvidencePdf()'], ['Tax year pack (ZIP)', 'accExpenseReport()'], ['Save to Google Drive', 'evDrive()']], 'r') + '<button class="btn dark" onclick="accForm()">+ Add expense</button></div></div>'
+    return '<div class="head accH"><h1>Accounts</h1><div class="accbar">' + rptMenu('Reports', [['Financial statement', 'finStatement()'], ['Expense report (PDF)', 'accReportPdf()'], ['Expense receipts (PDF)', 'accEvidencePdf()'], ['Tax year pack (ZIP)', 'accExpenseReport()'], ['Save to Google Drive', 'evDrive()']], 'r') + '<button class="btn dark" onclick="accForm()">+ Add entry</button></div></div>'
       + '<div style="margin-bottom:12px;overflow-x:auto">' + tabs + '</div>'
       + '<div class="card" style="margin-bottom:14px;display:grid;gap:10px">'
       + '<div class="tb"><select onchange="accYear(this.value)" aria-label="Year">' + yopt + '</select><input type="date" value="' + acc.from + '" onchange="accSet(\'from\',this.value)" aria-label="From"><span class="sub">to</span><input type="date" value="' + acc.to + '" onchange="accSet(\'to\',this.value)" aria-label="To">'
