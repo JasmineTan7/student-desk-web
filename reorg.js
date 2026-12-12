@@ -192,7 +192,7 @@
   window.extraEdit = function (lid) {
     var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
     var st = (S.students || []).filter(function (x) { return x.id === l.studentId; })[0] || {}, t0 = l.time || '', e0 = '';
-    if (t0) { var m = t2m(t0) + Math.round((+l.hours || 1) * 60); e0 = m2t(Math.min(m, 1439)); }
+    if (t0) { var m = t2m(t0) + Math.round((+l.hours || 1) * 60); e0 = m >= 1440 ? '00:00' : m2t(m); }
     var cx = l.status === 'Cancelled';
     openDrawer('Edit class', '<div class="sub"><b>' + esc(st.name || '') + '</b> · ' + (/^Replacement/.test(l.note || '') ? 'Replacement class' : 'Extra class') + (cx ? ' · <span style="color:var(--red)">cancelled</span>' : '') + '</div>'
       + '<div style="margin-top:10px"><label>Class date</label><input type="date" id="xeD" value="' + esc(l.date) + '"></div>'
@@ -206,7 +206,7 @@
     var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
     var d = $('xeD').value, t = $('xeT').value, e = $('xeE').value;
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Enter the class date.', true); return; }
-    if (t || e) { if (!t || !e) { toast('Add both the start and end time.', true); return; } if (t2m(e) <= t2m(t)) { toast('The end time must be after the start time.', true); return; } l.hours = Math.round((t2m(e) - t2m(t)) / 60 * 100) / 100; }
+    if (t || e) { if (!t || !e) { toast('Add both the start and end time.', true); return; } var eM = t2m(e) === 0 && t2m(t) > 0 ? 1440 : t2m(e); if (eM <= t2m(t)) { toast('The end time must be after the start time.', true); return; } l.hours = Math.round((eM - t2m(t)) / 60 * 100) / 100; }
     l.date = d; l.time = t; l.note = ($('xeN').value || '').trim().slice(0, 200);
     op('saveLesson', l); stash(); closeDrawer(); toast('Class updated'); render();
   };

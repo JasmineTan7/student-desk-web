@@ -26,12 +26,13 @@
   window.thPhotos = function () { try { return JSON.parse(localStorage.getItem('sd_tphotos') || '{}'); } catch (e) { return {}; } };
   function alOn(p) { var d = alDefs()[p.category]; return p.alarm === 'd' ? !!(d && d.on) : !!p.alarm; }
   function t2m(t) { var a = String(t || '0:0').split(':'); return (+a[0] || 0) * 60 + (+a[1] || 0); }
-  function m2t(m) { m = Math.max(0, Math.min(1439, Math.round(m))); return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
+  function m2t(m) { if (m >= 1440) return '00:00'; m = Math.max(0, Math.round(m));   // reaching midnight shows 00:00
+    return ('0' + Math.floor(m / 60)).slice(-2) + ':' + ('0' + (m % 60)).slice(-2); }
   function isHol(c) { return c === 'phol' || c === 'shol'; }
   function endDateOf(p) { return p.endDate && p.endDate >= p.date ? p.endDate : p.date; }
   function datesOf(p) { var out = [], d = p.date, e = endDateOf(p), n = 0; while (d <= e && n++ < 400) { out.push(d); d = addD(d, 1); } return out; }
   function toMidnight(st, en) { return t2m(en) === 0 && t2m(st) > 0; }   // 23:00 to 00:00 means until midnight, the start of the next day
-  function endTimeOf(p) { return p.endTime && toMidnight(p.time, p.endTime) ? '24:00' : p.endTime && t2m(p.endTime) > t2m(p.time) ? p.endTime : m2t(t2m(p.time) + 60); }
+  function endTimeOf(p) { return p.endTime && toMidnight(p.time, p.endTime) ? '24:00' : p.endTime && t2m(p.endTime) > t2m(p.time) ? p.endTime : (t2m(p.time) + 60 >= 1440 ? '24:00' : m2t(t2m(p.time) + 60)); }
   function ids(p) { return String(p.studentIds || '').split(',').filter(Boolean); }
   /* a group class on a Student Holiday is stored as _g:<group name lower case, URL-encoded> beside the student ids */
   function gOf(i) { return /^_g:/.test(i) ? decodeURIComponent(i.slice(3)) : ''; }
@@ -137,7 +138,7 @@
   window.extrasOn = function (iso) {
     return (S.lessons || []).filter(function (l) { return l.extra && l.date === iso && (billable(l) || l.status === 'Scheduled') && stu(l.studentId); }).map(function (l) {
       var s = stu(l.studentId), st = l.time ? t2m(l.time) : -1, en = st >= 0 ? st + Math.round((+l.hours || 1) * 60) : -1;
-      return { id: 'x:' + l.id, virtual: 1, kind: 'extra', sid: s.id, date: iso, time: l.time || '', endTime: st >= 0 ? m2t(en) : '', sm: st, em: en,
+      return { id: 'x:' + l.id, virtual: 1, kind: 'extra', sid: s.id, date: iso, time: l.time || '', endTime: st >= 0 ? (en >= 1440 ? '00:00' : m2t(en)) : '', sm: st, em: en,
         title: /^(Replacement class for|Additional class)/.test(l.note || '') ? l.note : (l.note || 'Extra class') + ': ' + classLabel(s), who: s.name, category: 'extra', lid: l.id, commute: +s.commute || 0, open: "extraEdit('" + l.id + "')" };
     }).filter(function (c) { return !(hdSet()[c.id] || pholHit(iso, c.sm, c.em)); });
   };
