@@ -347,7 +347,7 @@
     var evn = p.virtual && p.kind !== 'commute' && typeof evOv === 'function' ? evOv(p.id, 'n') : '';
     var sub = p.cancelled ? '<span class="sub">' + (p.replaced ? 'Class replaced' : 'Class cancelled') + '</span>' : p.virtual ? ((p.who || (typeof evn === 'string' && evn)) ? '<span class="sub">' + esc([p.who, typeof evn === 'string' ? evn : ''].filter(Boolean).join(' · ')) + '</span>' : '') : ((p.note || p.location) ? '<span class="sub">' + esc([p.location, p.note].filter(Boolean).join(' · ')) + '</span>' : '');
     var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(gTitle).join(', ') + '</span>' : '';
-    return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm">' + esc(p.title || CATS[p.category]) + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
+    return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm"><span class="tt">' + esc(p.title || CATS[p.category]) + '</span>' + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
   }
   /* a group class is one event with the group's name; its students are listed under it like a note (display only) */
   function grpKey(c, iso) {
@@ -380,7 +380,7 @@
           + ps.slice(0, 4).map(function (p) {
             if (p.virtual) window._pvMap[p.id] = p;
             var go = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
-            return '<span class="chip c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="event.stopPropagation();' + go + '">' + (p.alarm ? '⏰ ' : '') + (isHol(p.category) || !p.time ? '' : esc(p.time) + ' ') + esc(p.title || CATS[p.category]) + '</span>';
+            return '<span class="chip c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="event.stopPropagation();' + go + '">' + (p.alarm ? SDI.bell + ' ' : '') + (isHol(p.category) || !p.time ? '' : esc(p.time) + ' ') + esc(p.title || CATS[p.category]) + '</span>';
           }).join('')
           + (ps.length > 4 ? '<span class="sub" style="font-size:11px">+' + (ps.length - 4) + ' more</span>' : '') + '</div>';
       }

@@ -127,9 +127,10 @@ input[type=checkbox],input[type=radio],progress{accent-color:var(--teal)}
 .trow select{flex:1}
 .days{display:flex;flex-wrap:wrap;gap:8px}
 .day{border:1px solid var(--bd);border-radius:6px;padding:8px 12px;min-height:40px;color:var(--tx)}
-.c-work{--c:var(--red)}.c-personal{--c:var(--blue)}.c-phol{--c:#B6A48D}.c-shol{--c:#9AA0A6}.c-commute{--c:#F0A99B}.c-extra{--c:#F4A261}.c-wake{--c:#FFD400}
-.prow.c-wake,.chip.c-wake{background:#FFF176;color:#5C4A00}
-.prow.c-commute,.chip.c-commute{background:#FBE9E5;color:#9A5446}.prow.c-commute{min-height:40px;padding-top:6px;padding-bottom:6px}
+.c-work{--c:var(--teal)}.c-personal{--c:var(--blue)}.c-phol{--c:#B6A48D}.c-shol{--c:#9AA0A6}.c-commute{--c:#D99A8C}.c-extra{--c:#F4A261}.c-wake{--c:#C9A227}
+.prow.c-wake,.chip.c-wake{background:transparent;color:var(--mut)}
+.prow.c-commute,.chip.c-commute{background:transparent;color:var(--mut)}.prow.c-commute,.prow.c-wake{min-height:44px;padding-top:6px;padding-bottom:6px}
+.prow.c-work .tt{font-weight:600;color:var(--tx)}
 .prow.c-phol{background:color-mix(in srgb,var(--c) 9%,transparent)}
 .prow.c-shol,.chip.c-shol{background:#EEF0F2;color:#5F666C}
 .prow.c-extra,.chip.c-extra{background:#FDEBDD;color:#9A5A24}
@@ -148,7 +149,7 @@ input[type=checkbox],input[type=radio],progress{accent-color:var(--teal)}
 .fic.lb{width:auto;padding:0 12px;gap:6px}.fic .fl{font-size:14px;font-weight:600}
 .fic.on{background:var(--teal);color:#fff;border-color:var(--teal)}
 .tb .fic select,.fic select{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer;padding:0;font-size:16px}
-.prow.canc .nm,.chip.canc{text-decoration:line-through;opacity:.55}
+.prow.canc .tt,.chip.canc{text-decoration:line-through;color:var(--mut)}.prow.canc .tt{font-weight:400}.prow.canc .sub{color:var(--red)}
 .prow.canc .nm .sub{text-decoration:none;display:block}
 .prow{display:flex;gap:12px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--bd);border-left:4px solid var(--c);cursor:pointer;min-height:52px}
 .prow:last-child{border-bottom:0}
@@ -180,9 +181,7 @@ input[type=checkbox],input[type=radio],progress{accent-color:var(--teal)}
 .side .nav.subnav svg{display:none}
 .sync{color:rgba(255,255,255,.85);font-size:13px;padding:6px 16px}
 .main{position:relative;overflow:hidden}
-.main::before{content:'';position:absolute;top:-150px;right:-110px;width:420px;height:300px;border-radius:50%;background:#F4EBBE;opacity:.85;pointer-events:none}
 .oamt{cursor:pointer;text-decoration:underline dotted;text-underline-offset:3px;padding:6px 0}
-.main::after{content:'';position:absolute;top:60px;right:-70px;width:190px;height:120px;border-radius:50%;background:#5B50D6;opacity:.9;transform:rotate(-24deg);pointer-events:none;clip-path:inset(0 0 55% 30%)}
 .top,.content{position:relative;z-index:1}
 .top{height:84px;border:0;padding:0 32px;font-size:16px;gap:10px;justify-content:flex-start}
 .top b{font-weight:600}
@@ -209,8 +208,7 @@ input,select,textarea{background:#fff;border-radius:10px}
 .alertbar select{border-radius:12px;background:#fff}
 .kgrid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));margin-bottom:16px}
 .kpi{display:flex;gap:14px;align-items:flex-start;position:relative;overflow:hidden;padding:18px}
-.kpi{background:rgba(255,255,255,.55);-webkit-backdrop-filter:blur(16px) saturate(1.3);backdrop-filter:blur(16px) saturate(1.3);border:1px solid rgba(255,255,255,.85);box-shadow:0 4px 18px rgba(15,76,92,.08)}
-.kpi::after{content:'';position:absolute;right:-26px;bottom:-34px;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle,var(--k,#F4EBBE) 0%,rgba(255,255,255,0) 68%);opacity:.8;pointer-events:none;z-index:0}
+.kpi{background:var(--panel);border:1px solid var(--bd);box-shadow:0 1px 2px rgba(15,76,92,.05)}
 .kpi>*{position:relative;z-index:1}
 .kpi .ic{flex:none;width:40px;height:40px}
 .kpi .ic svg{width:40px;height:40px;stroke:var(--ic,var(--teal));fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
@@ -230,7 +228,6 @@ input,select,textarea{background:#fff;border-radius:10px}
 .ost .mono{margin-left:auto}
 .star{display:none;width:22px;height:22px;fill:#F2B01E;stroke:#F2B01E;vertical-align:-4px;margin-right:6px}
 @media (max-width:900px){.app{grid-template-columns:64px 1fr}.brand{font-size:0;padding-bottom:10px}.logo,.logo svg{width:38px;height:32px}.side .nav{padding:12px;justify-content:center}.side .nav.subnav{display:none}.side .deco{display:none}.head h1{font-size:30px}.top{height:64px;padding:0 16px}.content{padding:0 16px 24px}.main::before,.main::after{display:none}.sync{justify-content:center;padding:6px}.alertbar .tb{margin-left:0}}
-@media (prefers-color-scheme:dark){.main::before{opacity:.5}}
 
 /* ---- round 2 ---- */
 .top,.top span{color:#12343B}
@@ -554,13 +551,17 @@ td.wrapc{white-space:normal;min-width:9em}
 .mp:has(input:focus-visible),.fic:has(select:focus-visible),.dpk:has(input:focus-visible),label:has(>input[type=color]:focus-visible){outline:2px solid var(--teal);outline-offset:2px;border-radius:10px}
 @supports not selector(:has(*)){.mp:focus-within,.fic:focus-within,.dpk:focus-within{outline:2px solid var(--teal);outline-offset:2px;border-radius:10px}}
 [data-kb]:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+
+/* ===== quieter surfaces ===== */
+.mp svg.chev,.dash .mp svg.chev{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.ico{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-3px;flex:none}
+.btn .ico{width:16px;height:16px}.chip .ico,.badge .ico{width:1em;height:1em;vertical-align:-.15em}.pfpill .ico{width:18px;height:18px;vertical-align:-4px}
 </style>
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
 <div class="app"><div class="dockov" id="dockov" onclick="dock(false)"></div>
   <aside class="side" id="side" role="navigation" aria-label="Main"><button class="dockbtn" id="dockbtn" aria-label="Close menu" aria-controls="side" aria-expanded="false" onclick="dock(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
-    <svg class="deco" viewBox="0 0 232 230" preserveAspectRatio="none" aria-hidden="true"><path d="M0 120 C70 150 150 80 232 20 L232 230 L0 230Z" fill="#F26B2B"/><path d="M0 175 C80 190 170 150 232 95 L232 230 L0 230Z" fill="#4F46C8"/><path d="M0 205 C90 215 170 190 232 150 L232 230 L0 230Z" fill="#0F4C5C" opacity=".0"/></svg>
     <div class="brand"><div class="logo"><svg viewBox="0 0 76 64"><path d="M38 2 2 20l36 18 36-18z"/><path d="M16 30v14c0 8 10 14 22 14s22-6 22-14V30L38 42z" opacity=".85"/><path d="M70 22v18" stroke="#F7E9A6" stroke-width="3" fill="none"/></svg></div><span>Student Desk</span></div>
     <button class="nav" data-p="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></button>
     <button class="nav" data-p="attendance"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg><span>Attendance</span></button>
@@ -581,7 +582,7 @@ td.wrapc{white-space:normal;min-width:9em}
 </div>
 
 <div class="ov" id="ov" onclick="closeDrawer()"></div>
-<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dt" tabindex="-1"><div class="dh"><span id="dt"></span><button class="btn sm" onclick="closeDrawer()" aria-label="Close">✕</button></div><div class="db" id="dbody"></div><div class="df" id="dfoot"></div></div>
+<div class="drawer" id="drawer" role="dialog" aria-modal="true" aria-labelledby="dt" tabindex="-1"><div class="dh"><span id="dt"></span><button class="btn sm" onclick="closeDrawer()" aria-label="Close"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div class="db" id="dbody"></div><div class="df" id="dfoot"></div></div>
 <div class="ov" id="ov2"></div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mt" aria-describedby="mb" tabindex="-1"><h3 id="mt"></h3><div id="mb"></div><div class="acts"><button class="btn" id="mno">Cancel</button><button class="btn pri" id="myes">Confirm</button></div></div>
 <div class="toast" id="toast"></div>
@@ -591,6 +592,8 @@ td.wrapc{white-space:normal;min-width:9em}
 
 <script>
 /* ===== constants & helpers ===== */
+/* line icons used in place of emoji (stroke follows the text colour) */
+var SDI=(function(){var P={'user':'<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-7 8-7s8 3 8 7"/>', 'cal':'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 10h18"/>', 'check':'<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>', 'card':'<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/>', 'target':'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>', 'share':'<path d="M12 3v12M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>', 'note':'<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>', 'chart':'<path d="M4 20V10M10 20V4M16 20v-7M2 20h20"/>', 'trophy':'<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H4a3 3 0 0 0 4 4M16 6h4a3 3 0 0 1-4 4M12 13v4M8 21h8M9 17h6"/>', 'folder':'<path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>', 'trend':'<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>', 'move':'<path d="M12 3v18M3 12h18M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3"/>', 'edit':'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13 7 4 4"/>', 'close':'<path d="M6 6l12 12M18 6 6 18"/>', 'gear':'<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/>', 'bell':'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0"/>', 'bellOff':'<path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 0 0 4 0M3 3l18 18"/>'},o={};Object.keys(P).forEach(function(k){o[k]='<svg class="ico" viewBox="0 0 24 24" aria-hidden="true">'+P[k]+'</svg>'});return o})();
 var TZ='Asia/Kuala_Lumpur';
 var MONTHS=['January','February','March','April','May','June','July','August','September','October','November','December'];
 var STATUSES=['Present','Cancelled','Scheduled'];
@@ -703,7 +706,7 @@ function gbForm(gk){
   var h='<div class="hint">A group class is billed once for each class held, at the class rate, whatever the number of students. '+mem.length+' student'+(mem.length===1?'':'s')+' in this class.</div>'
    +'<label>Who pays</label><select id="gbM" onchange="$(\'gbPW\').style.display=this.value===\'one\'?\'\':\'none\'"><option value="one"'+(c.mode!=='split'?' selected':'')+'>One Bill to pays the whole fee</option><option value="split"'+(c.mode==='split'?' selected':'')+'>Split equally between the students who attended</option></select>'
    +'<div id="gbPW" style="'+(c.mode==='split'?'display:none':'')+'"><label>Bill to</label><input id="gbP" list="gbPL" value="'+esc(c.payer||'')+'" placeholder="Leave empty to use the first student\'s Bill to"><datalist id="gbPL">'+Object.keys(bills).map(function(b){return '<option value="'+esc(b)+'">'}).join('')+'</datalist></div>'
-   +'<label style="margin-top:10px">Class rate per hour</label>'+(rs.length?'<div class="tw"><table><thead><tr><th>From</th><th class="num">Rate</th><th></th></tr></thead><tbody>'+rs.map(function(r,i){return '<tr><td class="mono">'+dmy(r.f)+'</td><td class="num mono">'+rm(r.r)+'</td><td class="num"><button class="btn sm dng" onclick="gbDelRate(\''+gk.replace(/'/g,"\\'")+'\','+i+')" aria-label="Remove rate">✕</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="sub">No rate yet. Lessons are counted as RM0.00 until one is added.</div>')
+   +'<label style="margin-top:10px">Class rate per hour</label>'+(rs.length?'<div class="tw"><table><thead><tr><th>From</th><th class="num">Rate</th><th></th></tr></thead><tbody>'+rs.map(function(r,i){return '<tr><td class="mono">'+dmy(r.f)+'</td><td class="num mono">'+rm(r.r)+'</td><td class="num"><button class="btn sm dng" onclick="gbDelRate(\''+gk.replace(/'/g,"\\'")+'\','+i+')" aria-label="Remove rate">'+SDI.close+'</button></td></tr>'}).join('')+'</tbody></table></div>':'<div class="sub">No rate yet. Lessons are counted as RM0.00 until one is added.</div>')
    +'<div class="row2" style="margin-top:8px"><div><label>New rate (RM per hour)</label><input id="gbR" type="number" step="0.01" min="0" inputmode="decimal"></div><div><label>From (DD/MM/YY)</label><input id="gbF" value="'+dmy(def)+'" inputmode="numeric" maxlength="8"></div></div>';
   openDrawer('Group billing · '+gn,h,'<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="gbSaveForm(\''+gk.replace(/'/g,"\\'")+'\')">Save</button>');
 }
@@ -914,7 +917,7 @@ PAGES.dashboard=function(){
   var outTotal=r2(out.reduce(function(a,b){return a+b.amt},0)), COL=['#0F4C5C','#F26B2B','#4F46C8','#2E9D5B','#F2B01E'];
   var warn=S.students.filter(function(s){return isActive(s)&&!ratesOf(s.id).length}).length;
   var kp=function(ic,k,col,t,big,sub,cls){return '<div class="card kpi" style="--k:'+k+';--ic:'+col+'"><div class="ic">'+ic+'</div><div><h3>'+t+'</h3><div class="big">'+big+'</div>'+(sub?'<div class="sub '+(cls||'')+'">'+sub+'</div>':'')+'</div></div>'};
-  return '<div class="dash" style="'+gapVars()+'"><div class="head" data-row="head" data-id="row:head"><h1>Welcome to</h1><label class="mp"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M12 14h2M8 18h2"/></svg><span>'+MONTHS[+m.slice(5)-1]+', '+m.slice(0,4)+' <span style="font-size:13px">&#9662;</span></span><input type="month" value="'+m+'" onclick="try{this.showPicker()}catch(e){}" onchange="ui.month=this.value||ui.month;render()" aria-label="Month"></label>'+eyeBtn('only-d')
+  return '<div class="dash" style="'+gapVars()+'"><div class="head" data-row="head" data-id="row:head"><h1 class="sr-only">Dashboard</h1><label class="mp"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M12 14h2M8 18h2"/></svg><span>'+MONTHS[+m.slice(5)-1]+' '+m.slice(0,4)+' <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><input type="month" value="'+m+'" onclick="try{this.showPicker()}catch(e){}" onchange="ui.month=this.value||ui.month;render()" aria-label="Month"></label>'+eyeBtn('only-d')
   +'<div class="hbtn"><button class="btn dark" onclick="paySummary()"><svg viewBox="0 0 24 24" style="width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>Payment Summary</button>'
   +'<button class="btn" onclick="monthReport()">Attendance Report</button></div></div>'
   +'<div class="g2" data-row="alert" data-id="row:alert">'+alertCard()+reportBanner()+'</div>'
@@ -1071,7 +1074,7 @@ function segsOf(v){v=String(v||'');if(v.indexOf('split:')===0){try{return JSON.p
 function segName(v){return String(v||'').replace(/^[sg]:/,'')}
 function groupsOf(s){var g=String(s&&s.grp||'').trim();if(!g)return [];if(g.charAt(0)==='['){try{return JSON.parse(g).map(function(x){return String(x).trim()}).filter(Boolean)}catch(e){}}return g.split(/\s*[;,]\s*/).filter(Boolean)}
 function groupNames(){var o={};(S.students||[]).forEach(function(x){groupsOf(x).forEach(function(g){o[g.toLowerCase()]=g})});return Object.keys(o).map(function(k){return o[k]}).sort()}
-function grpRows(list){var el=$('sGrpL');if(!el)return;el.innerHTML=list.map(function(g,i){return '<div style="display:flex;gap:6px;margin-top:6px"><input class="grpi" list="grpList" maxlength="80" value="'+esc(g)+'" placeholder="Group name, e.g. M28 Physics (CN) 9-10.30AM" oninput="timesRefresh()" style="flex:1"><button class="btn sm" type="button" onclick="grpDel('+i+')" aria-label="Remove group">✕</button></div>'}).join('')+'<div style="margin-top:6px"><button class="btn sm" type="button" onclick="grpAdd()">+ Another group class</button></div>'}
+function grpRows(list){var el=$('sGrpL');if(!el)return;el.innerHTML=list.map(function(g,i){return '<div style="display:flex;gap:6px;margin-top:6px"><input class="grpi" list="grpList" maxlength="80" value="'+esc(g)+'" placeholder="Group name, e.g. M28 Physics (CN) 9-10.30AM" oninput="timesRefresh()" style="flex:1"><button class="btn sm" type="button" onclick="grpDel('+i+')" aria-label="Remove group">'+SDI.close+'</button></div>'}).join('')+'<div style="margin-top:6px"><button class="btn sm" type="button" onclick="grpAdd()">+ Another group class</button></div>'}
 function grpVals(){return [].slice.call(document.querySelectorAll('.grpi')).map(function(i){return i.value.trim()}).filter(Boolean)}
 function grpAdd(){var v=[].slice.call(document.querySelectorAll('.grpi')).map(function(i){return i.value});v.push('');grpRows(v)}
 function grpDel(i){var v=[].slice.call(document.querySelectorAll('.grpi')).map(function(i2){return i2.value});v.splice(i,1);grpRows(v.length?v:[''] );timesRefresh()}
@@ -1119,7 +1122,7 @@ function studentForm(id){
 }
 function stDateHint(){var a=$('sAct').value==='1';$('sLastBox').style.display=a?'':'none';$('sFromLb').textContent=a?'Starts on (DD/MM/YY, optional)':'Resumes on (DD/MM/YY, optional)';$('sFromHint').textContent=a?'Leave empty if the student starts now. With a date, the student shows as Upcoming and joins attendance, the planner and alarms on that day.':'Leave empty to keep the student archived. With a date (for example the next school year), the student becomes Active again on that day by itself.'}
 function slotOpts(){var o=[],subs=String(($('sSub')&&$('sSub').value)||'').split(',').map(function(x){return x.trim()}).filter(Boolean);subs.forEach(function(x){o.push({v:'s:'+x,l:x})});if($('sGrp')&&$('sGrp').checked)grpVals().forEach(function(g){o.push({v:'g:'+g,l:'Group: '+g})});return o}
-function segRow(op,v,h){return '<div class="segr" style="display:flex;gap:6px;align-items:center;margin-top:4px"><select class="segv" style="flex:1">'+op.map(function(o){return '<option value="'+esc(o.v)+'"'+(o.v===v?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'</select><input class="segh" type="number" step="0.25" min="0.25" inputmode="decimal" style="width:80px" value="'+(h||'')+'" oninput="segTot(this)" aria-label="Hours"><span class="sub">h</span><button type="button" class="btn sm" onclick="segDel(this)" aria-label="Remove part">✕</button></div>'}
+function segRow(op,v,h){return '<div class="segr" style="display:flex;gap:6px;align-items:center;margin-top:4px"><select class="segv" style="flex:1">'+op.map(function(o){return '<option value="'+esc(o.v)+'"'+(o.v===v?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'</select><input class="segh" type="number" step="0.25" min="0.25" inputmode="decimal" style="width:80px" value="'+(h||'')+'" oninput="segTot(this)" aria-label="Hours"><span class="sub">h</span><button type="button" class="btn sm" onclick="segDel(this)" aria-label="Remove part">'+SDI.close+'</button></div>'}
 function segTot(el){var w=el.closest('.spl');if(!w)return;var t=0;w.querySelectorAll('.segh').forEach(function(i){t+=+i.value||0});var c=+$('sHrs').value||1,m=w.querySelector('.segt');if(m){m.textContent='Parts add up to '+(Math.round(t*100)/100)+' h of the '+c+' h class.';m.style.color=Math.abs(t-c)<0.001?'':'var(--red)'}}
 function segAdd(d){var w=document.querySelector('.spl[data-d="'+d+'"]');if(!w)return;var op=slotOpts(),b=w.querySelector('.segadd'),t=document.createElement('div');t.innerHTML=segRow(op,op[0].v,'');b.parentNode.insertBefore(t.firstChild,b);segTot(w.querySelector('.segh'))}
 function segDel(b){var w=b.closest('.spl'),r=b.closest('.segr');if(w.querySelectorAll('.segr').length<=2){toast('A split class needs at least two parts. Choose one subject instead to undo the split.',true);return}r.remove();segTot(w.querySelector('.segh'))}
@@ -1290,7 +1293,7 @@ function pushTmHist(sid,oldT,oldH,newT,newH){
 }
 PAGES.attendance=function(){
   var m=ui.month;
-  return '<div class="head ath"><h1>Attendance</h1><label class="mp"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M12 14h2M8 18h2"/></svg><span>'+MONTHS[+m.slice(5)-1]+', '+m.slice(0,4)+' <span style="font-size:13px">&#9662;</span></span><input type="month" value="'+m+'" onclick="try{this.showPicker()}catch(e){}" onchange="attMonth(this.value)" aria-label="Month"></label></div>'
+  return '<div class="head ath"><h1>Attendance</h1><label class="mp"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M8 14h2M12 14h2M8 18h2"/></svg><span>'+MONTHS[+m.slice(5)-1]+' '+m.slice(0,4)+' <svg class="chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span><input type="month" value="'+m+'" onclick="try{this.showPicker()}catch(e){}" onchange="attMonth(this.value)" aria-label="Month"></label></div>'
     +'<div class="tb athb"><button class="btn attst" onclick="summaryReport(ui.month)">Attendance Statement</button><div class="seg"><button class="'+(ui.tab==='daily'?'on':'')+'" onclick="setTab(\'daily\')">Daily</button><button class="'+(ui.tab==='records'?'on':'')+'" onclick="setTab(\'records\')">Records</button></div></div>'
     +(ui.tab==='records'?recordsView():dailyView());
 };
@@ -1318,7 +1321,7 @@ function dailyView(){
     return '<div class="trow">'+((ok||sch)?'<input type="checkbox"'+(ok?' checked':'')+' onchange="extraAttend(\''+l.id+'\',this.checked)" aria-label="Attended">':'')+'<span class="badge b-a">'+esc(l.note||'Extra')+'</span><span class="nm">'+esc(stName(l.studentId))+(ok||sch?'':'<span class="sub">'+esc(l.status)+'</span>')+'</span>'
       +'<input class="hrs" type="time" style="width:auto" value="'+esc(l.time||'')+'" onchange="extraTime(\''+l.id+'\',this.value)" aria-label="Start time">'
       +'<input class="hrs" type="number" step="0.25" min="0.25" inputmode="decimal" value="'+l.hours+'" onchange="extraHours(\''+l.id+'\',this.value)" aria-label="Hours"><span class="sub">h</span>'
-      +'<button class="btn sm dng" onclick="delExtra(\''+l.id+'\')" aria-label="Remove">✕</button></div>';
+      +'<button class="btn sm dng" onclick="delExtra(\''+l.id+'\')" aria-label="Remove">'+SDI.close+'</button></div>';
   }).join('');
   var opts=S.students.filter(isActive).sort(function(a,b){return a.name.localeCompare(b.name)}).map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+'</option>'}).join('');
   var blank='<div class="trow"><select id="xk" style="flex:none;width:auto" aria-label="Type"><option>Additional</option><option>Replacement</option></select><input class="hrs" id="xt" type="time" style="width:auto" aria-label="Start time"><select id="xs" onchange="addExtra()" aria-label="Add extra class"><option value="">+ Pick the student to add…</option>'+opts+'</select><input class="hrs" id="xh" type="number" step="0.25" min="0.25" inputmode="decimal" placeholder="hrs" aria-label="Hours"><span class="sub">h</span></div>';
@@ -1438,7 +1441,7 @@ function pNav(n){
 }
 function pView(v){ui.pv=v;render()}
 function pDay(iso){ui.pv='day';ui.pd=iso;render()}
-function alarmTag(p){if(!p.alarm)return '';return '<span class="badge b-m" title="Alarm">'+(plannerOn(p)?'⏰ '+(p.deviceId?(p.deviceId===DEVICE?'this device':'one device'):'all devices'):'🔕 muted')+'</span>'}
+function alarmTag(p){if(!p.alarm)return '';return '<span class="badge b-m" title="Alarm">'+(plannerOn(p)?SDI.bell+' '+(p.deviceId?(p.deviceId===DEVICE?'this device':'one device'):'all devices'):SDI.bellOff+' muted')+'</span>'}
 function pRow(p){return '<div class="prow c-'+p.category+'" onclick="planForm(\''+p.id+'\')"><span class="mono">'+esc(p.time)+'</span><span class="nm">'+esc(p.title)+(p.note?'<span class="sub">'+esc(p.note)+'</span>':'')+'</span>'+alarmTag(p)+'</div>'}
 PAGES.planner=function(){
   var v=ui.pv,t=todayISO(),label,body='';
@@ -1450,7 +1453,7 @@ PAGES.planner=function(){
     for(var d=1;d<=nd;d++){
       var iso=y+'-'+('0'+(m+1)).slice(-2)+'-'+('0'+d).slice(-2),ps=plansOn(iso);
       body+='<div class="cell'+(iso===t?' today':'')+'" onclick="planForm(null,\''+iso+'\')"><button class="dn" onclick="event.stopPropagation();pDay(\''+iso+'\')" aria-label="Open day">'+d+'</button>'
-        +ps.slice(0,3).map(function(p){return '<span class="chip c-'+p.category+'" onclick="event.stopPropagation();planForm(\''+p.id+'\')">'+(p.alarm?'⏰ ':'')+esc(p.time)+' '+esc(p.title)+'</span>'}).join('')
+        +ps.slice(0,3).map(function(p){return '<span class="chip c-'+p.category+'" onclick="event.stopPropagation();planForm(\''+p.id+'\')">'+(p.alarm?SDI.bell+' ':'')+esc(p.time)+' '+esc(p.title)+'</span>'}).join('')
         +(ps.length>3?'<span class="sub" style="font-size:11px">+'+(ps.length-3)+' more</span>':'')+'</div>';
     }
     body+='</div>';
@@ -1469,7 +1472,7 @@ PAGES.planner=function(){
     +banner
     +'<div class="tb" style="margin-bottom:14px"><button class="btn" onclick="pNav(-1)" aria-label="Previous">‹</button><button class="btn" onclick="ui.pd=todayISO();render()">Today</button><button class="btn" onclick="pNav(1)" aria-label="Next">›</button><b style="margin:0 8px">'+label+'</b>'
     +'<select onchange="ui.pc=this.value;render()" aria-label="Filter"><option value="">All</option><option value="work"'+(ui.pc==='work'?' selected':'')+'>Work</option><option value="personal"'+(ui.pc==='personal'?' selected':'')+'>Personal</option></select>'
-    +'<span class="legend"><span><i style="background:var(--red)"></i>Work</span><span><i style="background:var(--blue)"></i>Personal</span></span></div>'+body;
+    +'<span class="legend"><span><i style="background:var(--teal)"></i>Work</span><span><i style="background:var(--blue)"></i>Personal</span></span></div>'+body;
 };
 function planForm(id,date){
   var p=id?S.plans.find(function(x){return x.id===id}):{title:'',date:date||ui.pd,time:'09:00',category:'work',alarm:1,deviceId:'',note:''};
@@ -1534,7 +1537,7 @@ function startRing(a){
   shownKey=k;ov.style.display='flex';
   if(navigator.vibrate)navigator.vibrate([600,300,600,300,600]);
   if(navigator.wakeLock)navigator.wakeLock.request('screen').then(function(w){wake=w}).catch(function(){});
-  if(document.hidden)notify('⏰ '+p.title,p.time+(p.note?' · '+p.note:''),'ring-'+a.key);
+  if(document.hidden)notify(p.title,p.time+(p.note?' · '+p.note:''),'ring-'+a.key);
   clearInterval(beepT);beep();beepT=setInterval(beep,400);
 }
 function stopRing(){
@@ -1558,7 +1561,7 @@ setInterval(function(){
       if(sx.k>=mx||now<sx.start)return;
       if(!best||sx.start<best.t)best={p:p,key:key,k:sx.k,left:Math.ceil((sx.start+RING_MS-now)/1000),t:sx.start,mx:mx,snz:snz};
       return}
-    if(style==='popup'){if(el>=0&&el<1800000&&!dis['n:'+key]){dis['n:'+key]=1;saveDis();notify('⏰ '+p.title,p.time+(p.note?' · '+p.note:''),'plan-'+key)}return}
+    if(style==='popup'){if(el>=0&&el<1800000&&!dis['n:'+key]){dis['n:'+key]=1;saveDis();notify(p.title,p.time+(p.note?' · '+p.note:''),'plan-'+key)}return}
     if(dis[key]||el<0||el>(MAXRING-1)*CYCLE+RING_MS)return;
     var k=Math.floor(el/CYCLE),w=el-k*CYCLE;
     if(w>=RING_MS||muted[key+':'+k])return;

@@ -230,7 +230,7 @@
   }
   function wgCard(k, body, goto) {
     var c = wgCfg(k);
-    return '<div class="card wgc" data-wk="' + k + '" style="' + wgStyle(c) + '"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><b style="flex:1;cursor:pointer" onclick="go(\'' + goto + '\')">' + esc(c.title || WG[k].name) + '</b><button class="btn sm" aria-label="Settings" title="Settings" onclick="wgSettings(\'' + k + '\')">⚙</button><button class="btn sm" aria-label="Remove widget" title="Remove" onclick="wgToggle(\'' + k + '\')">×</button></div>' + body + '</div>';
+    return '<div class="card wgc" data-wk="' + k + '" style="' + wgStyle(c) + '"><div style="display:flex;align-items:center;gap:6px;margin-bottom:8px"><b style="flex:1;cursor:pointer" onclick="go(\'' + goto + '\')">' + esc(c.title || WG[k].name) + '</b><button class="btn sm" aria-label="Settings" title="Settings" onclick="wgSettings(\'' + k + '\')">' + SDI.gear + '</button><button class="btn sm" aria-label="Remove widget" title="Remove" onclick="wgToggle(\'' + k + '\')">×</button></div>' + body + '</div>';
   }
   /* a card dragged to a new size by its corner keeps that size */
   function saveSizes() {

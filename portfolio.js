@@ -320,7 +320,7 @@
   function progCount(pg) { var a = 0, b = 0; pg.blocks.forEach(function (bl) { bl.s.forEach(function (s) { b += 2; a += (s.c ? 1 : 0) + (s.w ? 1 : 0); }); }); return [a, b]; }
 
   /* ---- sections ---- */
-  var ICON = { 'Student Information': '👤', 'Attendance Summary': '📅', 'Progress Notes': '✅', 'Billing Summary': '💳', 'Profile': '👤', 'Goals': '🎯', 'Shareable report': '📤', 'Exam': '📝', 'Grades and Test results': '📊', 'Past Year Paper Tracker': '🏆', 'Progress Notes': '✅', 'Attendance Summary': '📅', 'Billing Summary': '💳', 'Documents': '📁' };
+  var ICON = { 'Student Information': SDI.user, 'Attendance Summary': SDI.cal, 'Progress Notes': SDI.check, 'Billing Summary': SDI.card, 'Profile': SDI.user, 'Goals': SDI.target, 'Shareable report': SDI.share, 'Exam': SDI.note, 'Grades and Test results': SDI.chart, 'Past Year Paper Tracker': SDI.trophy, 'Progress Notes': SDI.check, 'Attendance Summary': SDI.cal, 'Billing Summary': SDI.card, 'Documents': SDI.folder };
   var TKEY = { 'Student Information': 'info', 'Attendance Summary': 'attendance', 'Progress Notes': 'progress', 'Exam': 'exams', 'Grades and Test results': 'grades', 'Past Year Paper Tracker': 'tracker', 'Billing Summary': 'billing', 'Documents': 'docs' };
   var KTITLE = {}; Object.keys(TKEY).forEach(function (t) { KTITLE[TKEY[t]] = t; });
   var DEF_ORDER = ['attendance', 'progress', 'exams', 'grades', 'tracker', 'billing', 'docs'];   // the order when everything is filled in
@@ -329,7 +329,7 @@
   function card(title, body, act, noNum, keyOv) {
     var col = ui.pf.col && ui.pf.col[title], k = String(title).replace(/'/g, ''), key = keyOv || TKEY[title] || '', side = key && key !== 'info';
     return '<div class="pfw" data-k="' + key + '"><details class="pfsec"' + (col ? '' : ' open') + ' ontoggle="ui.pf.col=ui.pf.col||{};ui.pf.col[\'' + k + '\']=!this.open"><summary><span class="pfpill">' + (noNum ? '' : '<i>@@N@@</i>') + '<span aria-hidden="true">' + (ICON[title] || '') + '</span> ' + title + '</span><span class="pfact" onclick="event.stopPropagation()">' + (act || '') + (side ? '<button class="btn pfhide" title="Hide this section" aria-label="Hide this section" onclick="pf.hide(\'' + key + '\')">' + EYE + '</button>' : '') + '</span><span class="pfchev">⌄</span></summary><div class="pfbody">' + body + '</div></details>'
-      + (side ? '<div class="pfzr"><button class="pfmv" title="Move this section" aria-label="Move this section" onpointerdown="pf.dragSec(event,\'' + key + '\')">✥</button></div>' : '<div class="pfzl"><button class="pfmv" title="Hidden sections" aria-label="Hidden sections" onclick="pf.hidden()">' + FLT + '</button></div>') + '</div>';
+      + (side ? '<div class="pfzr"><button class="pfmv" title="Move this section" aria-label="Move this section" onpointerdown="pf.dragSec(event,\'' + key + '\')">' + SDI.move + '</button></div>' : '<div class="pfzl"><button class="pfmv" title="Hidden sections" aria-label="Hidden sections" onclick="pf.hidden()">' + FLT + '</button></div>') + '</div>';
   }
   function btn(t, js, cls) { return '<button class="btn' + (cls ? ' ' + cls : '') + '" style="padding:4px 10px;font-size:13px" onclick="' + js + '">' + t + '</button>'; }
   function kv(k, v) { return v ? '<div style="margin:2px 0"><span class="sub">' + k + ':</span> ' + eh(v) + '</div>' : ''; }
@@ -419,7 +419,7 @@
       h += pg.blocks.map(function (b) {
         var bc = b.s.reduce(function (a, s) { return a + (s.c ? 1 : 0) + (s.w ? 1 : 0); }, 0);
         return '<details style="border:1px solid var(--bd);border-radius:8px;margin-bottom:6px;padding:6px 10px"><summary style="cursor:pointer;display:flex;gap:8px;align-items:center"><b style="flex:1">' + eh(b.t) + '</b><span class="sub" id="pgb-' + b.id + '">' + bc + '/' + b.s.length * 2 + '</span></summary><div style="margin-top:6px">'
-          + b.s.map(function (s) { return '<div style="display:flex;gap:12px;align-items:center;padding:4px 0;border-top:1px solid var(--bd);flex-wrap:wrap"><span style="flex:1 1 200px">' + eh(s.t) + '</span><label class="chk"><input type="checkbox"' + (s.c ? ' checked' : '') + ' onchange="pf.tick(\'' + b.id + '\',\'' + s.id + '\',\'c\',this.checked)"> Class</label><label class="chk"><input type="checkbox"' + (s.w ? ' checked' : '') + ' onchange="pf.tick(\'' + b.id + '\',\'' + s.id + '\',\'w\',this.checked)"> Worksheets</label><button class="btn" style="padding:1px 7px" onclick="pf.editSub(\'' + b.id + '\',\'' + s.id + '\')" aria-label="Edit">✎</button></div>'; }).join('')
+          + b.s.map(function (s) { return '<div style="display:flex;gap:12px;align-items:center;padding:4px 0;border-top:1px solid var(--bd);flex-wrap:wrap"><span style="flex:1 1 200px">' + eh(s.t) + '</span><label class="chk"><input type="checkbox"' + (s.c ? ' checked' : '') + ' onchange="pf.tick(\'' + b.id + '\',\'' + s.id + '\',\'c\',this.checked)"> Class</label><label class="chk"><input type="checkbox"' + (s.w ? ' checked' : '') + ' onchange="pf.tick(\'' + b.id + '\',\'' + s.id + '\',\'w\',this.checked)"> Worksheets</label><button class="btn" style="padding:1px 7px" onclick="pf.editSub(\'' + b.id + '\',\'' + s.id + '\')" aria-label="Edit">' + SDI.edit + '</button></div>'; }).join('')
           + '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + btn('+ Sub-block', 'pf.addSub(\'' + b.id + '\')') + btn('Rename block', 'pf.renameBlock(\'' + b.id + '\')') + btn('Delete block', 'pf.delBlock(\'' + b.id + '\')', 'dng') + '</div></div></details>';
       }).join('') + '<div style="margin-top:6px">' + btn('+ Block', 'pf.addBlock()') + '</div>';
     }
@@ -532,7 +532,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     openDrawer(monthLabel(m) + (b.weekly ? ' (billed weekly)' : ''), h, '<span style="flex:1"></span><button class="btn pri" onclick="closeDrawer()">Close</button>');
   };
   function secDocs(sid, P) {
-    var h = P.docs.length ? P.docs.map(function (d) { return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--bd)"><a href="' + eh(d.url) + '" target="_blank" rel="noopener" style="flex:1;word-break:break-all">' + eh(d.name || d.url) + '</a><button class="btn" style="padding:1px 7px" onclick="pf.delDoc(\'' + d.id + '\')" aria-label="Remove">✕</button></div>'; }).join('') : '<div class="sub">No documents yet. Add a link to a file in Google Drive (reports, scripts, marked papers).</div>';
+    var h = P.docs.length ? P.docs.map(function (d) { return '<div style="display:flex;gap:8px;align-items:center;padding:4px 0;border-top:1px solid var(--bd)"><a href="' + eh(d.url) + '" target="_blank" rel="noopener" style="flex:1;word-break:break-all">' + eh(d.name || d.url) + '</a><button class="btn" style="padding:1px 7px" onclick="pf.delDoc(\'' + d.id + '\')" aria-label="Remove">' + SDI.close + '</button></div>'; }).join('') : '<div class="sub">No documents yet. Add a link to a file in Google Drive (reports, scripts, marked papers).</div>';
     return { f: P.docs.length > 0, h: card('Documents', h, btn('+ Link', 'pf.addDoc()')) };
   }
 
@@ -613,7 +613,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     sv += '</svg>';
     return sv + '<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:6px">' + ser.map(function (q) { return '<span class="sub" style="display:inline-flex;align-items:center;gap:5px"><i style="width:12px;height:12px;border-radius:50%;background:' + q.c + ';display:inline-block"></i>' + eh(q.m.name) + (q.pts.length ? '' : ' (no tests)') + '</span>'; }).join('') + '</div>';
   }
-  var GSEC = [{ k: 'g_exams', t: 'Exam', i: '📝' }, { k: 'g_progress', t: 'Progress Notes', i: '✅' }, { k: 'g_att', t: 'Attendance Summary', i: '📅' }, { k: 'g_docs', t: 'Documents', i: '📁' }, { k: 'g_grades', t: 'Grade progress', i: '📈' }, { k: 'g_bill', t: 'Billing Summary', i: '💳' }];
+  var GSEC = [{ k: 'g_exams', t: 'Exam', i: SDI.note }, { k: 'g_progress', t: 'Progress Notes', i: SDI.check }, { k: 'g_att', t: 'Attendance Summary', i: SDI.cal }, { k: 'g_docs', t: 'Documents', i: SDI.folder }, { k: 'g_grades', t: 'Grade progress', i: SDI.trend }, { k: 'g_bill', t: 'Billing Summary', i: SDI.card }];
   GSEC.forEach(function (q) { KTITLE[q.k] = q.t; });
   function gAct(key, gid, sj) {   // the buttons in the top right of a section, like Add Exam and Select Exams
     if (key !== 'g_bill') return '';
@@ -1107,7 +1107,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   };
   var tmp = [];
   function drawOrder() {
-    var b = '<div class="hint">Drag ✥ to move a section up or down, then press Confirm. Hidden sections are not listed.</div><div id="pfol">' + tmp.map(function (k, i) { return '<div class="pfor"><span>' + pad(i + ((isGrpId(ui.pf.gd || '') || ui.pf.ovw) ? 1 : 2)) + ' ' + eh(KTITLE[k]) + '</span><button class="pfmv" style="opacity:1" onpointerdown="pf.dragOrd(event,' + i + ')" aria-label="Move" title="Move">✥</button></div>'; }).join('') + '</div>';
+    var b = '<div class="hint">Drag the ' + SDI.move + ' handle to move a section up or down, then press Confirm. Hidden sections are not listed.</div><div id="pfol">' + tmp.map(function (k, i) { return '<div class="pfor"><span>' + pad(i + ((isGrpId(ui.pf.gd || '') || ui.pf.ovw) ? 1 : 2)) + ' ' + eh(KTITLE[k]) + '</span><button class="pfmv" style="opacity:1" onpointerdown="pf.dragOrd(event,' + i + ')" aria-label="Move" title="Move">' + SDI.move + '</button></div>'; }).join('') + '</div>';
     if ($('pfol')) $('dbody').innerHTML = b; else openDrawer('Arrange sections', b, '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.orderOk()">Confirm</button>');
   }
   P_.order = function () { tmp = shownKeys(); if (tmp.length > 1) drawOrder(); };

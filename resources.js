@@ -68,8 +68,8 @@
       return '<div class="rsrow" data-i="' + i + '">'
         + '<div class="rszl">' + (i < n - 1 ? '<button class="rsplus" title="Add an item below" aria-label="Add an item below" onclick="rs.add(\'' + g.id + '\',' + (i + 1) + ')">+</button>' : '') + '</div>'
         + '<div class="rsname"><a class="rslink" href="#" onclick="rs.open(\'' + g.id + '\',' + i + ');return false">' + eh(it.name) + '</a></div>'
-        + '<div class="rsact"><button class="btn" style="padding:2px 8px" onclick="rs.edit(\'' + g.id + '\',' + i + ')" aria-label="Edit">✎</button><button class="btn" style="padding:2px 8px" onclick="rs.del(\'' + g.id + '\',' + i + ')" aria-label="Remove">✕</button></div>'
-        + '<div class="rszr"><button class="rsmove" title="Move" aria-label="Move" onpointerdown="rs.drag(event,\'' + g.id + '\',' + i + ')">✥</button></div></div>';
+        + '<div class="rsact"><button class="btn" style="padding:2px 8px" onclick="rs.edit(\'' + g.id + '\',' + i + ')" aria-label="Edit">' + SDI.edit + '</button><button class="btn" style="padding:2px 8px" onclick="rs.del(\'' + g.id + '\',' + i + ')" aria-label="Remove">' + SDI.close + '</button></div>'
+        + '<div class="rszr"><button class="rsmove" title="Move" aria-label="Move" onpointerdown="rs.drag(event,\'' + g.id + '\',' + i + ')">' + SDI.move + '</button></div></div>';
     }).join('') + '<button class="rsadd" title="Add an item" aria-label="Add an item" onclick="rs.add(\'' + g.id + '\',' + n + ')">+</button></div>';
     return h;
   }
