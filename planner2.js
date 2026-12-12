@@ -1,21 +1,20 @@
-/* Planner v2: weekly classes as Work blocks + commute, clash pop-up, Personal Holiday drafts, Student Holiday auto "No class".
+/* Planner v2: weekly classes as Work blocks + commute, clash pop-up, Personal Holiday drafts, Student Holiday auto "No class" (no alarm).
    Loaded after the main script (defer), so it replaces a few planner functions. */
 (function () {
   'use strict';
   var CATS = { work: 'Work', personal: 'Personal', wake: 'Wake-up', phol: 'Personal Holiday', shol: 'Student Holiday' };
   var HOL_TPL = 'Good {greeting} {name}, I will be on personal leave {when}, so the following class(es) will not take place:\n\n{classes}\n\nI am sorry for the inconvenience. Please let me know if you would like to arrange a replacement class.\n\nThank you.';
   var END_RINGS = 4, END_SNOOZE = 300000;   // first ring + 3 snoozes of 5 minutes
-  var REMIND_AT = '18:00';   // the evening before a Student Holiday
   window.HOL_TPL = HOL_TPL;
 
   /* ---- alarm settings: a default per category, optionally replaced on one event ---- */
-  var ALARM_DEF = { commute: { on: true, name: '{student}, {classtime}hrs', theme: 'commute' }, end: { on: true, name: 'Class ends!!', theme: 'classend' }, work: { on: true, name: '{title}' }, personal: { on: true, name: '{title}' }, wake: { on: true, name: 'Wake up!', theme: 'lakeside' }, hpack: { on: true, name: 'Pack your luggage', theme: 'luggage' }, htrip: { on: true, name: 'Travel day', theme: 'travel' } };
+  var ALARM_DEF = { commute: { on: true, name: '{student}, {classtime}hrs', theme: 'commute' }, start: { on: false, name: 'Class starts: {title}', theme: 'std' }, end: { on: true, name: 'Class ends!!', theme: 'classend' }, work: { on: true, name: '{title}' }, personal: { on: true, name: '{title}' }, wake: { on: true, name: 'Wake up!', theme: 'lakeside' }, hpack: { on: true, name: 'Pack your luggage', theme: 'luggage' }, htrip: { on: true, name: 'Travel day', theme: 'travel' } };
   var TH_NAMES = { std: 'Standard alarm', lakeside: 'Lakeside Sunrise', luggage: 'Pack your luggage', travel: 'Travel day', commute: 'Commute', classend: 'Class end' };
   var TH_ALL = ['lakeside', 'luggage', 'travel', 'commute', 'classend'];
-  var TH_BY_CAT = { wake: TH_ALL, personal: TH_ALL, commute: TH_ALL, work: TH_ALL, end: TH_ALL, hpack: TH_ALL, htrip: TH_ALL };
+  var TH_BY_CAT = { wake: TH_ALL, personal: TH_ALL, commute: TH_ALL, work: TH_ALL, start: TH_ALL, end: TH_ALL, hpack: TH_ALL, htrip: TH_ALL };
   var TH_SNZ = { lakeside: 9, luggage: 10, travel: 10, commute: 10, classend: 10 };
   window.TH_ALL = TH_ALL; window.TH_NAMES = TH_NAMES; window.TH_BY_CAT = TH_BY_CAT; window.TH_SNZ = TH_SNZ;
-  var ALARM_LBL = { commute: 'Commute (time to leave)', end: 'Class end', work: 'Work events', personal: 'Personal events', wake: 'Wake-up', hpack: 'Personal holiday: packing (evening before)', htrip: 'Personal holiday: travel day (first day)' };
+  var ALARM_LBL = { commute: 'Commute (time to leave)', start: 'Class start', end: 'Class end', work: 'Work events', personal: 'Personal events', wake: 'Wake-up', hpack: 'Personal holiday: packing (evening before)', htrip: 'Personal holiday: travel day (first day)' };
   function alDefs() { var o = {}; try { o = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) {} var r = {}; Object.keys(ALARM_DEF).forEach(function (k) { r[k] = Object.assign({}, ALARM_DEF[k], o[k] || {}); }); return r; }
   function fmtName(t, p) { return String(t).split('{title}').join(p.title || '').split('{time}').join(p.time || '').split('{student}').join(p.student || '').split('{classtime}').join(p.classtime || ''); }
   window.alarmDefs = alDefs; window.ALARM_LBL = ALARM_LBL; window.ALARM_DEF = ALARM_DEF;
@@ -285,19 +284,21 @@
       if (pk.on && addD(p.date, -1) >= today) out.push({ id: 'pk-' + p.id, title: fmtName(pk.name, { title: ttl }), date: addD(p.date, -1), time: '21:00', category: 'personal', alarm: 1, deviceId: '', note: ttl, virtual: 1, hol: 1, theme: pk.theme || 'std', themeData: p.themeData || '' });
       if (tr.on && p.date >= today) out.push({ id: 'tr-' + p.id, title: fmtName(tr.name, { title: ttl }), date: p.date, time: (p.time && p.time !== '00:00') ? p.time : '06:00', category: 'personal', alarm: 1, deviceId: '', note: ttl, virtual: 1, hol: 1, theme: tr.theme || 'std', themeData: p.themeData || '' });
     });
-    (S.plans || []).forEach(function (p) {
-      if (p.category !== 'shol') return;
-      var day = addD(p.date, -1); if (day < today) return;
-      var names = ids(p).map(gTitle).filter(Boolean).join(', ');
-      out.push({ id: 'rem-' + p.id, title: 'Student Holiday tomorrow: ' + names, date: day, time: REMIND_AT, category: 'personal', alarm: 1, deviceId: '',
-        note: 'No class' + (p.date === endDateOf(p) ? ' on ' + dmy(p.date) : ' from ' + dmy(p.date) + ' to ' + dmy(endDateOf(p))) });
-    });
+    /* a Student Holiday rings no alarm: its classes simply drop out of the planner and stop ringing */
     var on; try { on = localStorage.getItem('sd_endalarm') !== 'off'; } catch (e) { on = true; }
     for (var i = 0; i < 14; i++) {
       var d = addD(today, i), cls = classesOn(d);
       var aw = D.wake.on ? window.autoWake(d) : null;
       if (aw) out.push({ id: 'wk-' + d, theme: thRes({ category: 'wake' }), title: fmtName(D.wake.name, {}), date: d, time: aw.time, category: 'wake', alarm: 1, deviceId: '', virtual: 1, note: 'Automatic: ' + aw.off + ' min before the first ' + (aw.kind === 'commute' ? 'commute' : 'class') });
-      if (D.commute.on) commutesFor(cls, d).forEach(function (c) {   // rings when it is time to leave
+      var cms = commutesFor(cls, d), cmAt = {};
+      cms.forEach(function (m) { (m.group || [m]).forEach(function (g) { cmAt[g.sid + '@' + g.order] = 1; }); });
+      /* class start: rings for every class when switched on, and always for a class that has a commute before it (classes only, never Personal events) */
+      cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0; })).forEach(function (c) {
+        if (!D.start.on && !cmAt[c.sid + '@' + c.sm]) return;
+        var ovS = evOv(c.id, 's'), sc = Object.assign({}, stCfg(c.sid, 's'), ovS);
+        out.push({ id: 'st-' + c.id, theme: stTh(sc, D.start.theme), toneId: ovS.song ? 'ov:' + c.id + ':s' : (sc.song ? 'st:' + c.sid + ':s' : ''), title: fmtName(sc.name || D.start.name, { title: c.title, time: c.time, classtime: c.time, student: (stu(c.sid) || {}).name }), date: d, time: c.time, category: 'work', alarm: 1, deviceId: '', note: 'Class starts', virtual: 1 });
+      });
+      if (D.commute.on) cms.forEach(function (c) {   // rings when it is time to leave
         var s = stu(c.sid) || {}, sc = Object.assign({}, stCfg(c.sid, 'c'), evOv(c.id, 'c')), ovC = evOv(c.id, 'c');
         out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: ovC.song ? 'ov:' + c.id + ':c' : (sc.song ? 'st:' + c.sid + ':c' : ''), title: fmtName(sc.name || D.commute.name, { student: c.names || s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
       });
@@ -420,7 +421,7 @@
     $('pEtBox').style.display = c === 'wake' ? 'none' : '';
     $('pRepBox').style.display = c === 'wake' ? '' : 'none';
     palMode(); if (window.thDraw) thDraw();
-    $('pTHint').textContent = c === 'phol' ? 'Blocks every day you pick, or only the hours you set below. Classes in that period are cancelled, removed from the planner and their alarms stop. If it clashes with your classes, you will get draft messages for the affected parents.' : c === 'shol' ? 'Cancels each ticked student\'s classes in that period (remark: Student Holiday), removes them from the planner, and reminds you the evening before. Set times below to cover only part of a day.' : '';
+    $('pTHint').textContent = c === 'phol' ? 'Blocks every day you pick, or only the hours you set below. Classes in that period are cancelled, removed from the planner and their alarms stop. If it clashes with your classes, you will get draft messages for the affected parents.' : c === 'shol' ? 'Cancels each ticked student\'s classes in that period (remark: Student Holiday), removes them from the planner and stops their alarms (no reminder alarm). Set times below to cover only part of a day.' : '';
   };
   window.pDate = function () { var s = $('pD').value, e = $('pEd'); if (s && e && (!e.value || e.value < s)) e.value = s; };
   window.pStart = function () { var s = $('pTm').value; if (s && (!$('pEt').value || t2m($('pEt').value) <= t2m(s))) $('pEt').value = m2t(t2m(s) + 60); };
