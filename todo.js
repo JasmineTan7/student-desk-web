@@ -365,6 +365,28 @@
     });
   };
 
+  /* to-dos ticked, added, edited or deleted on the Android home-screen widget: saved here, once fresh data has arrived from the server */
+  window.sdPullTodo = function () {
+    if (!window.AndroidAlarm || !AndroidAlarm.takeTodoOps || !window.__fresh) return;
+    var ops = []; try { ops = JSON.parse(AndroidAlarm.takeTodoOps() || '[]') || []; } catch (e) { ops = []; }
+    if (!ops.length) return;
+    var list = tdAll();
+    ops.forEach(function (o) {
+      var t = list.find(function (x) { return x.i === o.i; });
+      if (o.op === 'add' && !t) list.push({ i: o.i, t: String(o.t || ''), r: h(String(o.t || '')).replace(/\n/g, '<br>'), d: o.d || '', h: o.d ? (o.h || '') : '', s: '', c: new Date(o.at || Date.now()).toISOString() });
+      else if (o.op === 'edit' && t) {
+        if (String(o.t || '') !== String(t.t || '')) { t.t = String(o.t || ''); t.r = h(t.t).replace(/\n/g, '<br>'); }
+        t.d = o.d || ''; t.h = t.d ? (o.h || '') : '';
+        if (o.x === 1 && !t.x) { t.x = 1; t.f = todayISO(); } else if (o.x === 0) { delete t.x; delete t.f; }
+      }
+      else if (o.op === 'toggle' && t) { if (t.x) { delete t.x; delete t.f; } else { t.x = 1; t.f = todayISO(); } }
+      else if (o.op === 'del' && t) list = list.filter(function (x) { return x !== t; });
+    });
+    tdSave(list);
+    if (!$('drawer').classList.contains('show')) render();
+    toast(ops.length === 1 ? 'To-do from the widget saved' : ops.length + ' to-do changes from the widget saved');
+  };
+
   /* closing the edit form brings back the add form on the To-do page */
   var cd0 = window.closeDrawer;
   window.closeDrawer = function () { var r = cd0.apply(this, arguments); if (ui.page === 'todo' && !document.querySelector('.tdq')) setTimeout(function () { if (!$('drawer').classList.contains('show')) render(); }, 0); return r; };

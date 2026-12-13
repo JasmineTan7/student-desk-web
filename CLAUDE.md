@@ -65,11 +65,15 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 At the end of every session, before the last reply, update **Current Status** below: what was done (with the version number), what is not yet verified, and the next task. Commit it with the work and push. A Stop hook in `.claude/settings.json` reminds you when code was committed after the last CLAUDE.md change.
 
 ## Current Status
-_Last updated: 2026-12-12_
-- Working: Version 163 is live on `main`.
-  - Student Holidays ring no alarm (the 18:00 "Student Holiday tomorrow" reminder was removed).
-  - New Class start alarm (`start` in `ALARM_DEF`, `planner2.js` `alarmPlans()`): off by default, can ring for every class (Planner settings → Alarm → Default alarm settings). A class with a commute before it always rings at its start. Personal events are not affected. Per-student (`alarmCfg.s`) and per-event (`_ov[key].s`) title, scene and song work like the commute and class-end alarms.
-  - Earlier (Version 162): month picker with collapsible years, desktop/touch planner swipe, To-do page, pin-to-desktop note.
-- Not yet verified: the class start alarm on a real Android phone; the always-on-top note in real Chrome/Edge (only the pop-up fallback was tested). Repo `Code.gs` is still outdated.
-- Known behaviour: when "every class" is off, a class without a commute still shows a Class start section in its alarm screen, but nothing rings. When one class ends as the next starts, the class-end and class-start alarms ring at the same minute.
-- Next task: check the class start alarm on the phone, then check the pinned note in Chrome on desktop. The Android repo's `CLAUDE.md` is still only on its `claude/add-claude-md` branch.
+_Last updated: 2026-12-13_
+- Done on branch `claude/dec-batch` (Version 164, not merged to `main` yet):
+  - Data reloads when the app comes back to the front and every 3 minutes (`sdRefresh` in index.html); never while typing or with a drawer open.
+  - Phones keep a 52px icon rail on the left (no more top hamburger); the top rail button opens it wide.
+  - Attendance rows on one line with slim 32px boxes; the add row is type, time, student, hours.
+  - Planner: Custom notification (number + minutes/hours/days/weeks, saved as minutes in `notify`); locations become map links (`mapHref`: `geo:` inside Android, Google Maps on the web); ‹ › are drawn chevrons (`ARW_L/ARW_R`).
+  - Attendance report PDF: a new page after the summary, 1-to-1 classes, group classes and cancelled lessons.
+  - Available timings: "Check a timing" (Can / Can with dates that do not work / Cannot) and a WhatsApp message (v38.js `avc*`).
+  - To-do: Student picker first (compact list, group classes with all or specific students: `g`, `ss`), Due + Time row, Tasks rich-text box (`r` = cleaned HTML, `t` = plain text). Widget changes arrive through `sdPullTodo()` (`AndroidAlarm.takeTodoOps`).
+  - Slimmer buttons (block at the end of the CSS); Group class rates moved from Billing to Students; portfolio cards share one header layout with the dropdown chevron.
+- Not yet verified: everything on a real phone and on the live Apps Script (only a mocked backend was used). The Android To-do widget editor needs Android app 1.14.0 (repo `student-desk-android`, branch `claude/dec-batch`).
+- Next task: try branch `claude/dec-batch` on the phone, then merge it into `main` (web and Android together).
