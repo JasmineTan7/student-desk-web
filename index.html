@@ -1328,7 +1328,7 @@ function delStudent(id){confirmBox('Delete '+stName(id)+'?','<div class="sub">On
 PAGES.billing=function(){
   var m=ui.month, ls=lines(m), gs=groups(ls,ui.combine);
   var head='<div class="head"><h1>Billing</h1><div class="tb">'+monthPick()+'<label class="chk"><input type="checkbox" '+(ui.combine?'checked':'')+' onchange="ui.combine=this.checked;render()"> Combine students with the same Bill to</label></div></div>';
-  head+=(window.payOwePanel?payOwePanel():'')+gbCard();
+  head+=(window.payOwePanel?payOwePanel():'');
   if(!gs.length)return head+'<div class="card empty">No billable lessons in '+monthLabel(m)+'.</div>';
   var total=r2(gs.reduce(function(a,b){return a+b.total},0));
   return head+'<div class="sub" style="margin:-8px 0 14px">'+gs.length+' bill'+(gs.length===1?'':'s')+' · '+rm(total)+' total for '+monthLabel(m)+'</div>'
@@ -1341,7 +1341,7 @@ PAGES.billing=function(){
     var miss=g.items.some(function(i){return i.missing});
     return '<div class="card bill'+(ui.hl&&ui.hl===g.label?' hl':'')+'"><div class="bh"><strong>'+esc(g.label)+'</strong>'+(g.wk?'<span class="badge b-m">Week '+g.wk+'</span>':'')+'<span class="badge '+(g.paid?'b-g':'b-a')+'">'+(g.paid?'Paid':'Unpaid')+'</span>'
       +'<button class="btn sm" onclick="togglePaid('+JSON.stringify(ids).replace(/"/g,'&quot;')+','+(!g.paid)+',\''+g.key+'\')">'+(g.paid?'Mark unpaid':'Mark paid')+'</button>'+(window.payProofBtn?payProofBtn(ids,g.key,g.paid):'')+'<span class="tot">'+rm(g.total)+'</span></div>'
-      +(miss?'<div class="warn">A lesson here has no rate in force on its date. It is counted as RM0.00. '+(g.items.some(function(i){return i.grp&&i.missing})?'Add the class rate under Group classes above.':'Add a rate on the Students page.')+'</div>':'')
+      +(miss?'<div class="warn">A lesson here has no rate in force on its date. It is counted as RM0.00. '+(g.items.some(function(i){return i.grp&&i.missing})?'Add the class rate under Group class rates on the Students page.':'Add a rate on the Students page.')+'</div>':'')
       +'<div class="tw" style="border:0;border-radius:0"><table><thead><tr><th>Student</th><th class="num">Hours</th><th>Dates</th><th>Rate</th><th class="num">Amount</th></tr></thead><tbody>'+rows+'</tbody></table></div>'
       +'<div class="msg"><label>WhatsApp message</label><textarea id="msg'+gi+'" spellcheck="false">'+esc(buildMessage(g,m))+'</textarea>'
       +'<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn pri" onclick="copyMsg('+gi+')">Copy message</button><button class="btn" onclick="$(\'msg'+gi+'\').value=buildMessage(groups(lines(ui.month),ui.combine)['+gi+'],ui.month)">Reset to template</button></div></div></div>';

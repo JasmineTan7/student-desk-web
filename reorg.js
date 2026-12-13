@@ -182,9 +182,10 @@
     if (tg) h = h.slice(tg[0].length);
     var i = h.indexOf('<div class="head"');
     var top = '<div class="head"><h1>Students</h1>' + (tg ? tg[1] : '') + '</div>';
-    if (i < 0) return top + h + legend();
+    var gb = typeof gbCard === 'function' ? gbCard().replace('style="margin-bottom:14px"', 'style="margin-top:14px"').replace('<strong>Group classes</strong>', '<strong>Group class rates</strong>') : '';   // group class rates live with the students, not on Billing
+    if (i < 0) return top + h + legend() + gb;
     var rest = h.slice(i).replace('<h1>Students</h1>', '').replace(/^<div class="head">/, '<div class="head stbar">');
-    return top + h.slice(0, i) + legend() + rest;
+    return top + h.slice(0, i) + legend() + rest + gb;
   };
 
   /* ---- replacement / extra class: clicking it in the planner edits it (date, times, note) instead of opening Attendance ---- */
