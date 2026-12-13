@@ -760,15 +760,21 @@
     var kind = single ? 'Attendance Report' : (/^\d{4}$/.test(label) ? 'Yearly Report' : 'Summary Report');
     var R = new L.Report({ title: kind + ': ' + label, subtitle: sid ? stName(sid) : 'Classes, rates and fees for each student', right: 'Generated ' + dmy(todayISO()), footer: 'Student Desk ' + kind.toLowerCase() });
     R.table([{ key: 's', label: 'Student', w: 2.2 }, { key: 'a', label: 'Attended', w: 1.1, align: 'right' }, { key: 'd', label: 'Additional', w: 1.4, align: 'right' }, { key: 'c', label: 'Cancelled', w: 1.3, align: 'right' }, { key: 'p', label: 'Replacement', w: 1.7, align: 'right' }, { key: 'h', label: 'Hours', w: 0.8, align: 'right' }, { key: 'r', label: 'Rate / hour', w: 1.3, align: 'right' }, { key: 'b', label: 'Total billed', w: 1.4, align: 'right' }], rows, { size: 9 });
-    if (single && sched.length) { R.heading('1-to-1 classes: weekly classes and class dates (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.5 }, { key: 'w', label: 'Weekly classes', w: 2.6 }, { key: 'd', label: 'Dates of classes', w: 3.6 }], sched, { size: 9 }); }
-    if (single && gRows.length) { R.heading('Group classes (DD/MM)', { size: 12 }); R.table([{ key: 'c', label: 'Class', w: 3 }, { key: 's', label: 'Student', w: 1.5 }, { key: 'd', label: 'Dates', w: 2 }, { key: 'x', label: 'Cancelled', w: 1.4 }, { key: 'r', label: 'Replacement', w: 2.2 }], gRows, { size: 9 }); }
-    if (single && canT.length) { R.heading('Cancelled lessons (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.6 }, { key: 'c', label: 'Cancelled lessons', w: 1.8 }, { key: 'r', label: 'Reasons', w: 2.6 }, { key: 'p', label: 'Replacement', w: 1.8 }], canT, { size: 9 }); }
-    if (single && addT.length) { R.heading('Additional lessons (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.6 }, { key: 'd', label: 'Additional lessons', w: 6 }], addT, { size: 9 }); }
+    R.para('Attended = scheduled classes that took place. Additional = extra classes that took place. Replacement = classes that took place in place of a cancelled class. Cancelled = scheduled classes that did not take place (cancelled in advance or at the last minute, holidays and absences); these are not billed.', { size: 8.5 });
+    /* each section starts on its own page: summary | 1-to-1 classes | group classes | cancelled lessons | the rest */
+    var secs = [];
+    if (single && sched.length) secs.push({ k: 'ind', f: function () { R.heading('1-to-1 classes: weekly classes and class dates (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.5 }, { key: 'w', label: 'Weekly classes', w: 2.6 }, { key: 'd', label: 'Dates of classes', w: 3.6 }], sched, { size: 9 }); } });
+    if (single && gRows.length) secs.push({ k: 'grp', f: function () { R.heading('Group classes (DD/MM)', { size: 12 }); R.table([{ key: 'c', label: 'Class', w: 3 }, { key: 's', label: 'Student', w: 1.5 }, { key: 'd', label: 'Dates', w: 2 }, { key: 'x', label: 'Cancelled', w: 1.4 }, { key: 'r', label: 'Replacement', w: 2.2 }], gRows, { size: 9 }); } });
+    if (single && canT.length) secs.push({ k: 'can', f: function () { R.heading('Cancelled lessons (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.6 }, { key: 'c', label: 'Cancelled lessons', w: 1.8 }, { key: 'r', label: 'Reasons', w: 2.6 }, { key: 'p', label: 'Replacement', w: 1.8 }], canT, { size: 9 }); } });
+    if (single && addT.length) secs.push({ k: 'add', f: function () { R.heading('Additional lessons (DD/MM)', { size: 12 }); R.table([{ key: 's', label: 'Student', w: 1.6 }, { key: 'd', label: 'Additional lessons', w: 6 }], addT, { size: 9 }); } });
+    if (grids.length) secs.push({ k: 'grid', f: function () {
     grids.forEach(function (g) {
       R.heading(g.name, { size: 12 });
       R.table([{ key: 'm', label: 'Month', w: 2 }, { key: 'a', label: 'Attended', w: 1.2, align: 'right' }, { key: 'd', label: 'Additional', w: 1.4, align: 'right' }, { key: 'c', label: 'Cancelled', w: 1.3, align: 'right' }, { key: 'p', label: 'Replacement', w: 1.7, align: 'right' }, { key: 'h', label: 'Hours', w: 1, align: 'right' }, { key: 'b', label: 'Total billed', w: 1.6, align: 'right' }], g.rows, { size: 9 });
     });
-    R.para('Attended = scheduled classes that took place. Additional = extra classes that took place. Replacement = classes that took place in place of a cancelled class. Cancelled = scheduled classes that did not take place (cancelled in advance or at the last minute, holidays and absences); these are not billed.', { size: 8.5 });
+    } });
+    var brkAfter = { ind: 1, grp: 1, can: 1 };
+    secs.forEach(function (sc, i) { if (i === 0 || brkAfter[secs[i - 1].k]) R.newPage(false); sc.f(); });
     if (cb) { cb(R.finish().bytes(), kind + ' ' + label.replace(/ /g, '-') + '.pdf'); return; }
     L.saveBlob(kind + ' ' + label.replace(/ /g, '-') + '.pdf', R.finish().blob());
     if (single) { try { localStorage.setItem('sd_rep_' + from, '1'); } catch (e) {} }

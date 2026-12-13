@@ -346,7 +346,7 @@
     var open = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
     var pd = p.category === 'personal' && !p.virtual, on = p._on || p.date, tm = isHol(p.category) ? '<span class="mono">' + holText(p, p._on || p.date) + '</span>' : pd && p.allDay ? '<span class="mono">All day</span>' : pd && p.endDate && p.endDate > p.date ? '<span class="mono">' + (on === p.date ? esc(p.time) + '–' : on === p.endDate ? '–' + esc(p.endTime || '') : 'All day') + '</span>' : (p.category === 'extra' && !p.time) ? '<span class="mono">No time</span>' : '<span class="mono">' + esc(p.time) + (p.endTime ? '–' + esc(p.endTime) : '') + '</span>';
     var evn = p.virtual && p.kind !== 'commute' && typeof evOv === 'function' ? evOv(p.id, 'n') : '';
-    var sub = p.cancelled ? '<span class="sub">' + (p.replaced ? 'Class replaced' : 'Class cancelled') + '</span>' : p.virtual ? ((p.who || (typeof evn === 'string' && evn)) ? '<span class="sub">' + esc([p.who, typeof evn === 'string' ? evn : ''].filter(Boolean).join(' · ')) + '</span>' : '') : ((p.note || p.location) ? '<span class="sub">' + esc([p.location, p.note].filter(Boolean).join(' · ')) + '</span>' : '');
+    var sub = p.cancelled ? '<span class="sub">' + (p.replaced ? 'Class replaced' : 'Class cancelled') + '</span>' : p.virtual ? ((p.who || (typeof evn === 'string' && evn)) ? '<span class="sub">' + esc([p.who, typeof evn === 'string' ? evn : ''].filter(Boolean).join(' · ')) + '</span>' : '') : ((p.note || p.location) ? '<span class="sub">' + [p.location ? mapLink(p.location) : '', esc(p.note || '')].filter(Boolean).join(' · ') + '</span>' : '');
     var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(gTitle).join(', ') + '</span>' : '';
     return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm"><span class="tt">' + esc(p.title || CATS[p.category]) + '</span>' + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
   }
@@ -404,7 +404,7 @@
       + '<button class="btn pri" onclick="planForm(null,\'' + (v === 'day' ? ui.pd : t) + '\')">+ New item</button></div>' + banner + tip
       + '<div class="tb plnav" style="margin-bottom:14px">'
       + fIcon('<select onchange="ui.pc=this.value;render()" aria-label="Filter"><option value="">All</option><option value="personal"' + (ui.pc === 'personal' ? ' selected' : '') + '>Personal</option><option value="work"' + (ui.pc === 'work' ? ' selected' : '') + '>Work</option></select>', !!ui.pc, 'Filter: all, work or personal')
-      + '<b class="pld" style="margin:0 8px">' + label + '</b><button class="btn" onclick="pNav(-1)" aria-label="Previous">‹</button><button class="btn" onclick="ui.pd=todayISO();render()">Today</button><button class="btn" onclick="pNav(1)" aria-label="Next">›</button></div>' + body;
+      + '<b class="pld" style="margin:0 8px">' + label + '</b><button class="btn arw" onclick="pNav(-1)" aria-label="Previous">' + ARW_L + '</button><button class="btn" onclick="ui.pd=todayISO();render()">Today</button><button class="btn arw" onclick="pNav(1)" aria-label="Next">' + ARW_R + '</button></div>' + body;
   };
 
   /* ---- new / edit form ---- */
@@ -430,6 +430,21 @@
     $('pAcust').style.display = m.value === 'c' ? 'grid' : 'none';
     $('pAH').textContent = m.value === 'd' ? 'Default for this category: ' + (d.on ? 'rings as “' + d.name + '”' : 'no alarm') + '. Change it in Settings → Default alarm settings.' : 'Only this event uses these settings.';
   };
+  /* custom notification: a number and a unit (minutes, hours, days, weeks), saved as minutes before the event */
+  window.nfUnit = function (m) { m = +m || 0; var us = [10080, 1440, 60, 1]; for (var i = 0; i < us.length; i++) if (m && m % us[i] === 0) return { n: m / us[i], u: us[i] }; return { n: m || 1, u: 1 }; };
+  window.nfRead = function () {
+    var v = $('pNf').value; if (v === '0') return '';
+    if (v !== 'c') return v;
+    var n = Math.max(1, Math.min(999, Math.round(+$('pNfN').value || 0))), u = +$('pNfU').value || 1;
+    return String(n * u);
+  };
+  /* location: a link that opens the place in a maps or navigation app on the phone */
+  window.mapHref = function (q) {
+    q = String(q || '').trim(); if (!q) return '';
+    return window.AndroidAlarm ? 'geo:0,0?q=' + encodeURIComponent(q) : 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(q);
+  };
+  window.mapLink = function (q, label) { var h = mapHref(q); return h ? '<a class="maplk" href="' + esc(h) + '" target="_blank" rel="noopener" onclick="event.stopPropagation()">' + esc(label || q) + '</a>' : ''; };
+  window.pLocLink = function () { var el = $('pLocL'), q = $('pLoc') ? $('pLoc').value.trim() : ''; if (el) el.innerHTML = q ? 'Open in maps: ' + mapLink(q) : 'Type a place and a link to open it in your maps app appears here.'; };
   window.planForm = function (id, date, preset) {
     var p = id ? S.plans.find(function (x) { return x.id === id; }) : Object.assign({ title: '', date: date || ui.pd, time: '09:00', endTime: '10:00', category: 'work', alarm: 'd', deviceId: '', note: '', endDate: '', studentIds: '', alarmName: '', repeat: '' }, preset || {});
     if (!p) return;
@@ -443,8 +458,12 @@
       + '<div class="row2"><div><label id="pDL">Date / From</label><input type="date" id="pD" value="' + p.date + '" onchange="pDate()"></div><div id="pEndRow"><label id="pEdL">To (last day)</label><input type="date" id="pEd" value="' + esc(p.endDate || p.date) + '"></div></div>'
       + '<div class="row2" id="pTimeRow"><div><label>Start time</label><input type="time" id="pTm" value="' + esc(p.time) + '" onchange="pStart()"></div><div id="pEtBox"><label>End time</label><input type="time" id="pEt" value="' + esc(endTimeOf(p)) + '"></div></div>'
       + '<div class="row2" id="pHRow"><div><label>From time (optional)</label><input type="time" id="pHs" value="' + (isHol(p.category) && p.time && p.time !== '00:00' ? esc(p.time) : '') + '"></div><div><label>Until time (optional)</label><input type="time" id="pHe" value="' + (isHol(p.category) ? esc(p.endTime || '') : '') + '"></div><div class="hint" style="grid-column:1/-1">The first time is on the first day and the second time is on the last day. Leave both empty for whole days.</div></div>'
-      + '<div id="pLocBox"><label>Location</label><input id="pLoc" value="' + esc(p.location || '') + '"></div>'
-      + '<div id="pNfBox"><label>Notification</label><select id="pNf">' + [['0', 'At time of event'], ['5', '5 minutes before'], ['10', '10 minutes before'], ['15', '15 minutes before'], ['30', '30 minutes before'], ['60', '1 hour before'], ['1440', '1 day before']].map(function (x) { return '<option value="' + x[0] + '"' + (String(p.notify || '0') === x[0] ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select></div>'
+      + '<div id="pLocBox"><label>Location</label><input id="pLoc" value="' + esc(p.location || '') + '" placeholder="Place name or address" oninput="pLocLink()" autocomplete="off"><div class="hint" id="pLocL"></div></div>'
+      + (function () {
+          var nv = String(p.notify || '0'), pre = ['0', '5', '10', '15', '30', '60', '1440'], cus = pre.indexOf(nv) < 0, cu = nfUnit(+nv);
+          return '<div id="pNfBox"><label>Notification</label><select id="pNf" onchange="$(\'pNfC\').style.display=this.value===\'c\'?\'\':\'none\'">' + [['0', 'At time of event'], ['5', '5 minutes before'], ['10', '10 minutes before'], ['15', '15 minutes before'], ['30', '30 minutes before'], ['60', '1 hour before'], ['1440', '1 day before'], ['c', 'Custom…']].map(function (x) { return '<option value="' + x[0] + '"' + ((cus ? x[0] === 'c' : nv === x[0]) ? ' selected' : '') + '>' + x[1] + '</option>'; }).join('') + '</select>'
+            + '<div class="nfc" id="pNfC" style="' + (cus ? '' : 'display:none') + '"><input id="pNfN" type="number" min="1" max="999" step="1" inputmode="numeric" value="' + (cus ? cu.n : 1) + '" aria-label="How many"><select id="pNfU" aria-label="Unit">' + [['1', 'minutes'], ['60', 'hours'], ['1440', 'days'], ['10080', 'weeks']].map(function (u) { return '<option value="' + u[0] + '"' + (String(cus ? cu.u : 1440) === u[0] ? ' selected' : '') + '>' + u[1] + '</option>'; }).join('') + '</select><span class="sub">before</span></div></div>';
+        })()
       + '<div id="pRepBox"><label>Repeat</label><select id="pRep"><option value="">Once</option><option value="daily"' + (p.repeat === 'daily' ? ' selected' : '') + '>Every day</option><option value="weekdays"' + (p.repeat === 'weekdays' ? ' selected' : '') + '>Mon to Fri</option></select></div>'
       + '<div id="pAlarmBox" style="display:grid;gap:12px"><div><label>Alarm</label><select id="pAM" onchange="palMode()"><option value="d"' + (p.alarm === 'd' ? ' selected' : '') + '>Use the default for this category</option><option value="c"' + (p.alarm === 'd' ? '' : ' selected') + '>Custom alarm for this event</option></select><div class="hint" id="pAH"></div></div>'
       + '<div id="pAcust" style="display:grid;gap:12px"><label class="chk"><input type="checkbox" id="pA"' + (p.alarm && p.alarm !== 'd' ? ' checked' : '') + '> Ring an alarm at the start time</label>'
@@ -453,6 +472,7 @@
       + '<div id="pThBox"></div>'
       + '<div><label>Note (optional)</label><input id="pN" value="' + esc(p.note) + '"></div>',
       (id ? '<button class="btn dng" onclick="delPlan(\'' + id + '\')">Delete</button>' : '') + (id && p.category === 'work' ? '<button class="btn" onclick="planCancel(\'' + id + '\')">' + (cxMap()[id] ? 'Restore event' : 'Class cancelled') + '</button>' : '') + (id && p.category === 'phol' ? '<button class="btn" onclick="holidayDrafts(S.plans.find(function(x){return x.id===\'' + id + '\'}))">Draft messages</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="savePlan(\'' + (id || '') + '\')">Save</button>');
+    pLocLink();
     window._thEdit = { id: id || uid(), theme: p.theme || 'd', data: (function () { try { return JSON.parse(p.themeData || '{}') || {}; } catch (e) { return {}; } })() };
     pcat();
   };
@@ -461,7 +481,7 @@
     var multi = per && $('pEd').value && $('pEd').value > $('pD').value;
     var o = { id: id || (window._thEdit && window._thEdit.id) || uid(), title: $('pT').value.trim(), date: $('pD').value, category: c, note: $('pN').value.trim(),
       time: h ? ($('pHs').value || '00:00') : ad ? '00:00' : $('pTm').value, endTime: h ? ($('pHe').value || '') : ad ? '' : $('pEt').value, endDate: h ? ($('pEd').value || $('pD').value) : multi ? $('pEd').value : '',
-      allDay: ad ? 1 : '', location: per ? $('pLoc').value.trim().slice(0, 100) : '', notify: per && $('pNf').value !== '0' ? $('pNf').value : '',
+      allDay: ad ? 1 : '', location: per ? $('pLoc').value.trim().slice(0, 100) : '', notify: per ? nfRead() : '',
       studentIds: c === 'shol' ? [].slice.call(document.querySelectorAll('.pst:checked')).map(function (x) { return x.value; }).join(',') : '',
       alarm: h ? '' : ($('pAM').value === 'd' ? 'd' : ($('pA').checked ? 1 : '')), alarmName: !h && $('pAM').value === 'c' ? $('pAN').value.trim() : '', repeat: c === 'wake' ? $('pRep').value : '',
       deviceId: !h && $('pAM').value === 'c' && $('pDev').checked ? ((old && old.deviceId) || DEVICE) : '' };

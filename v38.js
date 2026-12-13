@@ -111,8 +111,84 @@
     html += '<div style="margin-top:18px;padding-top:10px;border-top:1px solid var(--bd,#ddd)"><div style="font-weight:600;color:var(--tx)">Exceptions</div>'
       + (ex.length ? ex.map(function (l) { var en = t2m(l.time) + Math.round((+l.hours || 1) * 60); return '<div style="padding:3px 0">' + dmy(l.date) + ', <span class="mono">' + l.time + '–' + m2t(en) + '</span>, ' + esc(stName(l.studentId)) + '</div>'; }).join('')
         : '<div class="sub">None. No replacement or added class takes up these free timings.</div>') + '</div>';
-    openDrawer('Available timings', head + '<div class="hint">Free gaps in your fixed weekly schedule (classes and commute). Replaced or added classes are listed under Exceptions.</div>' + html, '<button class="btn pri" onclick="closeDrawer()">Close</button>');
+    openDrawer('Available timings', avcBox() + head + '<div class="hint">Free gaps in your fixed weekly schedule (classes and commute). Replaced or added classes are listed under Exceptions.</div>' + html, '<button class="btn pri" onclick="closeDrawer()">Close</button>');
   };
+  /* ---------- Check a timing: can I take a new weekly slot? ----------
+     Cannot = it clashes with the fixed weekly schedule (classes and commutes).
+     Can = free on the next 3 weeks of that weekday too. Otherwise Can, with the dates that do not work
+     (extra or replacement classes, personal events, personal holidays) within 3 weeks of today. */
+  var AVD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  function hm12(t) { var m = t2m(t) % 1440, h = Math.floor(m / 60), mm = m % 60, ap = h < 12 ? 'am' : 'pm', h12 = h % 12 || 12; return h12 + (mm ? '.' + ('0' + mm).slice(-2) : '') + ap; }
+  function andJoin(a, sep) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(sep || ', ') + ' and ' + a[a.length - 1]; }
+  function ovl(s1, e1, s2, e2) { return s1 < e2 && e1 > s2; }
+  function avcRows() { if (!ui.avc || !ui.avc.length) ui.avc = [{ d: 'Tue', f: '14:00', t: '16:00' }]; return ui.avc; }
+  function dateBusy(iso, sm, em) {   // what takes up [sm, em) on this date, beyond the weekly schedule
+    var keep = ui.pc; ui.pc = ''; var evs = []; try { evs = window.dayEvents ? dayEvents(iso) : []; } catch (e) {} ui.pc = keep;
+    var why = [];
+    evs.forEach(function (e) {
+      if (e.cancelled || e.holiday || e.category === 'shol' || e.category === 'wake') return;
+      var a, b, ed = e.endDate || e.date;
+      if (e.category === 'phol') { a = iso === e.date && e.time && e.time !== '00:00' ? t2m(e.time) : 0; b = iso === ed && e.endTime ? t2m(e.endTime) : 1440; if (ovl(sm, em, a, b)) why.push('personal holiday'); return; }
+      if (e.category === 'personal' && (e.allDay || (e.endDate && e.endDate > e.date))) { a = e.allDay || iso !== e.date ? 0 : t2m(e.time); b = e.allDay || iso !== ed ? 1440 : t2m(e.endTime || '23:59'); if (ovl(sm, em, a, b)) why.push(e.title || 'personal event'); return; }
+      if (!e.time) return;
+      a = t2m(e.time); b = e.endTime ? t2m(e.endTime) : a + 60; if (b === 0 && a > 0) b = 1440; if (b <= a) b = a + 60;
+      if (!ovl(sm, em, a, b)) return;
+      if (e.kind === 'extra') why.push(/^Replacement/i.test(e.title || '') ? 'replacement class' : 'extra class');
+      else if (e.category === 'personal') why.push(e.title || 'personal event');
+      else if (e.kind === 'commute') why.push('commute');
+      else why.push(e.title || 'class');
+    });
+    return why;
+  }
+  function avcCheck(r) {
+    var sm = t2m(r.f), em = t2m(r.t), today = todayISO(); if (em <= sm) return { bad: 'The end time must be after the start time.' };
+    var off = (AVD.indexOf(r.d) - AVD.indexOf(dowOf(today)) + 7) % 7, first = addD(today, off);
+    var wk = weeklyBlocks(r.d, first).filter(function (e) { var a = t2m(e.time), b = t2m(e.endTime); return ovl(sm, em, a, b); });
+    if (wk.length) return { st: 'no', why: wk.map(function (e) { return e.kind === 'commute' ? 'commute to ' + stName(e.sid) : stName(e.sid) + '’s class'; }) };
+    var lim = addD(today, 21), nextWkEnd = addD(wkStart(today), 13), blocked = [], free = [];
+    for (var d = first; d <= lim; d = addD(d, 7)) { var w = dateBusy(d, sm, em); if (w.length) blocked.push({ d: d, why: w }); else free.push(d); }
+    if (!blocked.length) return { st: 'yes' };
+    var lastB = blocked[blocked.length - 1].d, startOn = '';
+    if (lastB <= nextWkEnd && blocked.every(function (b) { return b.d <= nextWkEnd; })) { startOn = addD(lastB, 7); }
+    return { st: 'part', blocked: blocked, startOn: startOn };
+  }
+  function avcMsg(res) {
+    var rows = avcRows(), full = [], part = [], all = [];
+    rows.forEach(function (r, i) {
+      var x = res[i]; if (!x || x.bad || x.st === 'no') return;
+      var line = FULLDAY[r.d] + ' ' + hm12(r.f) + ' to ' + hm12(r.t);
+      if (x.st === 'yes') { full.push(line); all.push(line); return; }
+      var tail = x.startOn ? ' but I can only start on ' + dm(x.startOn) : ' but I am unable to make it on ' + andJoin(x.blocked.map(function (b) { return dm(b.d); }));
+      part.push(line + tail); all.push(line + tail);
+    });
+    if (!all.length) return 'Sorry, I am not available at ' + andJoin(rows.map(function (r) { return FULLDAY[r.d] + ' ' + hm12(r.f) + ' to ' + hm12(r.t); })) + '.';
+    var body = all.length < 2 ? all[0] : all.slice(0, -1).join(',\n') + ' and\n' + all[all.length - 1];
+    return (part.length ? 'I am available on:\n' : 'I am available for ' + (all.length > 1 ? 'these timings' : 'this timing') + ':\n') + body + '.';
+  }
+  function avcBox() {
+    var rows = avcRows(), res = ui.avcRes || null;
+    var h = '<div class="card avc"><b>Check a timing</b><div class="hint" style="margin:2px 0 8px">Pick a weekly timing a parent asked for. The check looks at your weekly classes and commutes, then the next 3 weeks for extra or replacement classes, personal events and holidays.</div>';
+    rows.forEach(function (r, i) {
+      var x = res && res[i];
+      h += '<div class="avcr"><select aria-label="Day" onchange="avcSet(' + i + ',\'d\',this.value)">' + AVD.map(function (d) { return '<option value="' + d + '"' + (r.d === d ? ' selected' : '') + '>' + FULLDAY[d] + '</option>'; }).join('') + '</select>'
+        + '<input type="time" aria-label="From" value="' + r.f + '" onchange="avcSet(' + i + ',\'f\',this.value)"><span class="sub">to</span><input type="time" aria-label="To" value="' + r.t + '" onchange="avcSet(' + i + ',\'t\',this.value)">'
+        + (rows.length > 1 ? '<button class="btn sm dng" aria-label="Remove this timing" onclick="avcDel(' + i + ')">' + SDI.close + '</button>' : '') + '</div>';
+      if (x) {
+        if (x.bad) h += '<div class="avres no">' + esc(x.bad) + '</div>';
+        else if (x.st === 'yes') h += '<div class="avres yes"><span aria-hidden="true">✔</span> Can</div>';
+        else if (x.st === 'no') h += '<div class="avres no"><span aria-hidden="true">✘</span> Cannot <span class="sub">clashes with ' + esc(andJoin(x.why)) + '</span></div>';
+        else h += '<div class="avres yes"><span aria-hidden="true">✔</span> Can, ' + (x.startOn ? 'from ' + dmy(x.startOn) : 'except') + '<ul class="avx">' + x.blocked.map(function (b) { return '<li>' + dmy(b.d) + ': ' + esc(andJoin(b.why)) + '</li>'; }).join('') + '</ul></div>';
+      }
+    });
+    h += '<div class="tb" style="margin-top:8px"><button class="btn sm" onclick="avcAdd()">+ Add timing</button><button class="btn sm pri" onclick="avcRun()">Check</button></div>';
+    if (res) h += '<label style="margin-top:10px">Message for WhatsApp</label><textarea id="avcM" rows="5">' + esc(avcMsg(res)) + '</textarea><div class="tb" style="margin-top:6px"><button class="btn sm" onclick="avcCopy()">Copy message</button><button class="btn sm" onclick="window.open(\'https://wa.me/?text=\'+encodeURIComponent($(\'avcM\').value),\'_blank\')">Open WhatsApp</button></div>';
+    return h + '</div>';
+  }
+  window.avcSet = function (i, k, v) { var r = avcRows()[i]; if (r) r[k] = v; ui.avcRes = null; };
+  window.avcAdd = function () { var r = avcRows(), l = r[r.length - 1]; r.push({ d: AVD[(AVD.indexOf(l.d) + 1) % 7], f: l.f, t: l.t }); ui.avcRes = null; availTimes(); };
+  window.avcDel = function (i) { avcRows().splice(i, 1); ui.avcRes = null; availTimes(); };
+  window.avcRun = function () { document.querySelectorAll('.avcr input').forEach(function (el) { el.dispatchEvent(new Event('change')); }); ui.avcRes = avcRows().map(avcCheck); availTimes(); var m = $('avcM'); if (m) m.scrollIntoView({ block: 'nearest' }); };
+  window.avcCopy = function () { var t = $('avcM').value; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(function () { toast('Message copied'); }, function () { $('avcM').select(); try { document.execCommand('copy'); toast('Message copied'); } catch (e) { toast('Select the message and copy it.', true); } }); };
   window.availSave = function () { try { localStorage.setItem('sd_avail', JSON.stringify({ from: $('avF').value || '07:00', to: $('avT').value || '22:00', min: +$('avM').value || 60 })); } catch (e) {} availTimes(); };
   var _planner = PAGES.planner;
   PAGES.planner = function () { return _planner().replace('<button class="btn pri" onclick="planForm(', '<button class="btn" onclick="availTimes()">Available timings</button><button class="btn pri" onclick="planForm('); };

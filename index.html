@@ -127,6 +127,29 @@ input[type=checkbox],input[type=radio],progress{accent-color:var(--teal)}
 .trow .nm{flex:1;min-width:110px;cursor:pointer;display:flex;flex-direction:column}
 .trow .hrs{width:76px;text-align:center}
 .trow select{flex:1}
+/* attendance rows: everything on one line, slim boxes */
+.trow{flex-wrap:nowrap;gap:8px;padding:6px 10px;min-height:48px}
+.trow .nmc{flex:1 1 auto;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2px}
+.trow .nmc .nm{min-width:0;flex:none;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:0!important}
+.trow .nmc .chipl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.trow .nmc .chipl .btn.sm{height:26px;min-height:26px!important;padding:0 8px;font-size:12px}
+.trow .xk{font-size:12px;color:var(--amb);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow .trt{flex:none;font-size:13px;white-space:nowrap}
+.trow .cbsp{width:26px;flex:none}
+#view .trow input.hrs{width:48px;flex:none;height:32px;min-height:32px!important;padding:0 4px;font-size:14px;border-radius:8px}
+#view .trow input.hrs.tm{width:58px!important;font-size:13px}
+#view .trow.xadd{gap:6px}
+.btn.arw{display:inline-flex;align-items:center;justify-content:center;padding:0;min-width:40px;line-height:0}
+.btn.arw .arwi{width:18px;height:18px;display:block;margin:0;stroke:currentColor;fill:none;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.nfc{display:flex;align-items:center;gap:8px;margin-top:8px}.nfc input{width:80px;flex:none}.nfc select{flex:1}
+.avc{margin-bottom:14px;padding:14px}.avcr{display:flex;align-items:center;gap:6px;margin-top:8px}.avcr select{flex:1 1 auto;min-width:0}.avcr input{width:64px!important;flex:none}.avcr .btn.sm{flex:none}
+.avres{margin:4px 0 2px;font-weight:600}.avres.yes{color:var(--g,#1E7A45)}.avres.no{color:var(--red,#B83A22)}.avres .sub{font-weight:400}.avx{margin:4px 0 0 18px;padding:0;font-weight:400;color:var(--tx)}
+a.maplk{color:var(--teal);text-decoration:underline;text-underline-offset:2px}
+.athd .dpk svg{flex:none}
+.trow>.sub{flex:none}
+#view .trow .btn.sm.dng{flex:none;width:32px;height:32px;min-width:32px!important;min-height:32px!important;padding:0;justify-content:center}
+#view .trow select.xty{flex:0 0 106px;width:106px;padding-right:20px!important;height:32px;min-height:32px!important;font-size:13px;padding:0 24px 0 8px;border-radius:8px}
+#view .trow select.xst{flex:1 1 auto;min-width:0;height:32px;min-height:32px!important;font-size:13px;padding:0 24px 0 8px;border-radius:8px}
 .days{display:flex;flex-wrap:wrap;gap:8px}
 .day{border:1px solid var(--bd);border-radius:6px;padding:8px 12px;min-height:40px;color:var(--tx)}
 .c-work{--c:var(--teal)}.c-personal{--c:var(--blue)}.c-phol{--c:#B6A48D}.c-shol{--c:#9AA0A6}.c-commute{--c:#D99A8C}.c-extra{--c:#F4A261}.c-wake{--c:#C9A227}
@@ -521,18 +544,19 @@ td.wrapc{white-space:normal;min-width:9em}
  label.chk,label.it,.trow label.nm{min-height:44px;display:inline-flex;align-items:center}
 }
 @media (max-width:720px){
- /* the rail becomes a slide-in menu opened from the top bar, so pages get the full width */
- .main{margin-left:0}
- .mtop{display:flex;align-items:center;gap:8px;padding:6px 12px 0;flex:none;font-weight:600;color:var(--teal)}
- .mnav{width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:12px;background:var(--panel2);color:var(--teal);cursor:pointer}
- .mnav svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
- .side{width:260px;transform:translateX(-105%);visibility:hidden;transition:transform .2s ease,visibility 0s .2s}
- .side.open{width:260px;transform:none;visibility:visible;transition:transform .2s ease}
- .side .dockbtn{width:44px;height:44px}
- .side .brand span,.side .nav span,.side .sync span{display:inline}
- .side .nav,.side .nav.subnav{justify-content:flex-start;padding:11px 14px;min-height:44px}
- .side .sync{justify-content:flex-start;padding:6px 14px}
- .side .verl{display:flex!important}
+ /* phone: a slim rail of page icons stays on the left of every page; the top button opens it wide with the page names */
+ .main{margin-left:52px}
+ .mtop{display:none!important}
+ .side{width:52px;padding:8px 4px calc(8px + env(safe-area-inset-bottom));gap:2px}
+ .side.open{width:240px;padding:8px 8px calc(8px + env(safe-area-inset-bottom))}
+ .side .dockbtn{width:44px;height:44px;margin:0 auto 4px}
+ .side.open .dockbtn{margin:0 0 4px}
+ .side .brand{display:none}
+ .side .nav,.side .nav.subnav{min-height:44px;padding:10px 0}
+ .side.open .nav,.side.open .nav.subnav{padding:10px 12px}
+ .side .nav svg{width:22px;height:22px}
+ .side.open .verl{display:flex!important}
+ .dockbtn .ic-x{display:none}.side.open .dockbtn .ic-x{display:inline}.side.open .dockbtn .ic-m{display:none}
  /* dashboard: let the page scroll instead of squeezing cards into one screen */
  .dash{height:auto!important;overflow:visible!important;padding-top:8px}
  .dash .two{flex:none!important}
@@ -617,7 +641,7 @@ td,.big,.num,.oamt,.tot{font-variant-numeric:tabular-nums}
 <body>
 <a class="skip" href="#view">Skip to content</a>
 <div class="app"><div class="dockov" id="dockov" onclick="dock(false)"></div>
-  <aside class="side" id="side" role="navigation" aria-label="Main"><button class="dockbtn" id="dockbtn" aria-label="Close menu" aria-controls="side" aria-expanded="false" onclick="dock(false)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+  <aside class="side" id="side" role="navigation" aria-label="Main"><button class="dockbtn" id="dockbtn" aria-label="Show page names" aria-controls="side" aria-expanded="false" onclick="dock()"><svg class="ic-m" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="ic-x" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
     <div class="brand"><div class="logo"><svg viewBox="0 0 76 64"><path d="M38 2 2 20l36 18 36-18z"/><path d="M16 30v14c0 8 10 14 22 14s22-6 22-14V30L38 42z" opacity=".85"/><path d="M70 22v18" stroke="#F7E9A6" stroke-width="3" fill="none"/></svg></div><span>Student Desk</span></div>
     <button class="nav" data-p="dashboard"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>Dashboard</span></button>
     <button class="nav" data-p="attendance"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></svg><span>Attendance</span></button>
@@ -891,7 +915,7 @@ function flush(){
 }
 function reload(){
   if(sending||pending.length){window.__needReload=1;return Promise.resolve()}
-  return post('load').then(function(j){S=j.data;S.plans=S.plans||[];S.expenses=S.expenses||[];stash();busy(false);if(!$('drawer').classList.contains('show'))render()});
+  window.__lastLoad=Date.now();return post('load').then(function(j){S=j.data;S.plans=S.plans||[];S.expenses=S.expenses||[];stash();busy(false);if(!$('drawer').classList.contains('show'))render()});
 }
 function toast(m,err){var t=$('toast');t.textContent=m;
   /* the visible toast comes and goes; screen readers hear it through a live region that is always there */
@@ -929,6 +953,8 @@ function monthPick(){return '<input type="month" value="'+ui.month+'" onchange="
 
 /* ===== pages ===== */
 var PAGES={};
+/* ‹ › buttons: drawn chevrons, so the arrow sits in the exact centre of its button */
+var ARW_L='<svg class="arwi" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',ARW_R='<svg class="arwi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
 function openPortfolio(id){ui.page='students';ui.stTab='pf';ui.pf=Object.assign(ui.pf||{},{sid:id,gk:'',gd:'',gdg:'',ss:undefined,gov:true,ovw:false,y:'',sit:'',sub:0});render();$('view').scrollTop=0}
 function openStudent(id){ui.page='students';render();$('view').scrollTop=0;studentForm(id)}
@@ -1373,21 +1399,22 @@ function dailyView(){
       else chip=day<todayISO()?'<span class="badge b-m">Cancelled lesson</span>':'<button class="btn sm" title="This class will not take place" onclick="noClass(\''+s.id+'\')">Cancel lesson</button>';
     }
     return '<div class="trow"><input type="checkbox" id="c_'+s.id+'"'+(l&&billable(l)?' checked':'')+' onchange="tick(\''+s.id+'\',this.checked)" aria-label="Attended">'
-      +'<label class="nm" for="c_'+s.id+'">'+esc(s.name)+(rateFor(s.id,day)==null?'<span class="sub" style="color:var(--amb)">No rate set</span>':'')+'</label>'+(tr?'<span class="sub mono">'+tr+'</span>':'')+chip
+      +'<div class="nmc"><label class="nm" for="c_'+s.id+'">'+esc(s.name)+'</label>'+(rateFor(s.id,day)==null?'<span class="sub" style="color:var(--amb)">No rate set</span>':'')+(chip?'<span class="chipl">'+chip+'</span>':'')+'</div>'+(tr?'<span class="sub mono trt">'+tr+'</span>':'')
       +'<input class="hrs" id="h_'+s.id+'" type="number" step="0.25" min="0.25" inputmode="decimal" value="'+(l?l.hours:sa.h)+'" onchange="tickHours(\''+s.id+'\',this.value)" aria-label="Hours"><span class="sub">h</span></div>';
   }).join('');
   var ex=dl.filter(function(l){return !tickIds[l.id]});
   var exRows=ex.map(function(l){
     var ok=billable(l),sch=l.status==='Scheduled';
-    return '<div class="trow">'+((ok||sch)?'<input type="checkbox"'+(ok?' checked':'')+' onchange="extraAttend(\''+l.id+'\',this.checked)" aria-label="Attended">':'')+'<span class="badge b-a">'+esc(l.note||'Extra')+'</span><span class="nm">'+esc(stName(l.studentId))+(ok||sch?'':'<span class="sub">'+esc(l.status)+'</span>')+'</span>'
-      +'<input class="hrs" type="time" style="width:auto" value="'+esc(l.time||'')+'" onchange="extraTime(\''+l.id+'\',this.value)" aria-label="Start time">'
+    var kind=/^replace/i.test(l.note||'')?'Replacement':/^add/i.test(l.note||'')?'Additional':(l.note||'Extra');
+    return '<div class="trow">'+((ok||sch)?'<input type="checkbox"'+(ok?' checked':'')+' onchange="extraAttend(\''+l.id+'\',this.checked)" aria-label="Attended">':'<span class="cbsp"></span>')+'<div class="nmc"><span class="nm">'+esc(stName(l.studentId))+'</span><span class="xk" title="'+esc(l.note||'Extra')+'">'+esc(kind)+(ok||sch?'':' · '+esc(l.status))+'</span></div>'
+      +'<input class="hrs tm" type="time" value="'+esc(l.time||'')+'" onchange="extraTime(\''+l.id+'\',this.value)" aria-label="Start time">'
       +'<input class="hrs" type="number" step="0.25" min="0.25" inputmode="decimal" value="'+l.hours+'" onchange="extraHours(\''+l.id+'\',this.value)" aria-label="Hours"><span class="sub">h</span>'
       +'<button class="btn sm dng" onclick="delExtra(\''+l.id+'\')" aria-label="Remove">'+SDI.close+'</button></div>';
   }).join('');
   var opts=S.students.filter(isActive).sort(function(a,b){return a.name.localeCompare(b.name)}).map(function(s){return '<option value="'+s.id+'">'+esc(s.name)+'</option>'}).join('');
-  var blank='<div class="trow"><select id="xk" style="flex:none;width:auto" aria-label="Type"><option>Additional</option><option>Replacement</option></select><input class="hrs" id="xt" type="time" style="width:auto" aria-label="Start time"><select id="xs" onchange="addExtra()" aria-label="Add extra class"><option value="">+ Pick the student to add…</option>'+opts+'</select><input class="hrs" id="xh" type="number" step="0.25" min="0.25" inputmode="decimal" placeholder="hrs" aria-label="Hours"><span class="sub">h</span></div>';
+  var blank='<div class="trow xadd"><select id="xk" class="xty" aria-label="Type"><option value="Additional">Additional</option><option value="Replacement">Replacement</option></select><input class="hrs tm" id="xt" type="time" aria-label="Start time"><select id="xs" class="xst" onchange="addExtra()" aria-label="Add extra class"><option value="">Student…</option>'+opts+'</select><input class="hrs" id="xh" type="number" step="0.25" min="0.25" inputmode="decimal" placeholder="hrs" aria-label="Hours"></div>';
   var done=dl.filter(billable);var th=r2(done.reduce(function(a,b){return a+ +b.hours},0));
-  return '<div class="tb athd" style="margin-bottom:6px"><button class="btn" onclick="shiftDay(-1)" aria-label="Previous day">‹</button><label class="dpk"><span>'+day.slice(8)+'/'+day.slice(5,7)+'/'+day.slice(0,4)+(day===todayISO()?'<b>, Today</b>':'')+'</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><input type="date" value="'+day+'" onclick="try{this.showPicker()}catch(e){}" onchange="if(this.value){ui.day=this.value;render()}" aria-label="Date"></label><button class="btn" onclick="shiftDay(1)" aria-label="Next day">›</button><button class="btn pri athp" onclick="classForm(ui.day)" aria-label="Add extra class" title="Add a replacement or extra class">+<span class="only-d">&nbsp;Add extra class</span></button></div><div class="sub" style="margin:0 2px 12px">'+FULLDAY[dw]+' '+dmy(day)+'</div>'
+  return '<div class="tb athd" style="margin-bottom:6px"><button class="btn arw" onclick="shiftDay(-1)" aria-label="Previous day">'+ARW_L+'</button><label class="dpk"><span>'+day.slice(8)+'/'+day.slice(5,7)+'/'+day.slice(0,4)+(day===todayISO()?'<b>, Today</b>':'')+'</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg><input type="date" value="'+day+'" onclick="try{this.showPicker()}catch(e){}" onchange="if(this.value){ui.day=this.value;render()}" aria-label="Date"></label><button class="btn arw" onclick="shiftDay(1)" aria-label="Next day">'+ARW_R+'</button><button class="btn pri athp" onclick="classForm(ui.day)" aria-label="Add extra class" title="Add a replacement or extra class">+<span class="only-d">&nbsp;Add extra class</span></button></div><div class="sub" style="margin:0 2px 12px">'+FULLDAY[dw]+' '+dmy(day)+'</div>'
     +'<div class="tw" style="margin-bottom:12px">'+(rows||'<div class="empty">No one is scheduled on '+FULLDAY[dw]+'. Set class days on the Students page, or add an extra class below.</div>')+'</div>'
     +'<div class="sub" style="margin:0 2px 6px">Extra or replacement classes: choose the type, start time and hours, then pick the student.</div>'
     +'<div class="tw">'+exRows+blank+'</div>'
@@ -1770,6 +1797,17 @@ window.sdResume=function(){
   if(typeof CFG!=='undefined'&&CFG){try{if(!$('drawer').classList.contains('show'))render()}catch(e){}}
 };
 setInterval(window.sdResume,30000);
+/* changes made on another device (the web app, another phone) reach this one when the app comes back to the front, and every 3 minutes while it is open */
+window.sdRefresh=function(force){
+  if(typeof CFG==='undefined'||!CFG||document.hidden)return;
+  if(!force&&Date.now()-(window.__lastLoad||0)<20000)return;
+  var a=document.activeElement;if(a&&a!==document.body&&a.matches&&a.matches('input,textarea,select,[contenteditable]'))return;   // never redraw under the user's typing
+  if($('drawer').classList.contains('show')||$('modal').classList.contains('show'))return;
+  (pending.length?flush():Promise.resolve()).then(function(){return reload()}).catch(function(){});
+};
+document.addEventListener('visibilitychange',function(){if(!document.hidden)window.sdRefresh()});
+window.addEventListener('focus',function(){window.sdRefresh()});
+setInterval(function(){window.sdRefresh()},180000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden)window.sdResume()});
 window.addEventListener('focus',window.sdResume);window.addEventListener('pageshow',window.sdResume);
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeDrawer()});
