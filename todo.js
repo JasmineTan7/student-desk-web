@@ -158,9 +158,143 @@
   /* the list for the Android home-screen widget and the desktop note */
   function openSorted() { return tdAll().filter(function (t) { return !t.x; }).sort(function (a, b) { return sortKey(a) < sortKey(b) ? -1 : 1; }); }
   window.todoWidget = function () {
-    return openSorted().slice(0, 40).map(function (t) { return { i: t.i, t: t.t, d: t.d || '', h: t.h || '', w: stuName(t.s), o: overdue(t) ? 1 : 0 }; });
+    return openSorted().slice(0, 40).map(function (t) { return { i: t.i, t: t.t, d: t.d || '', h: t.h || '', w: whoLabel(t), o: overdue(t) ? 1 : 0 }; });
   };
 
+  /* who a to-do is for: one student, or a group class (all its students or some of them) */
+  function grpMembers(g) { var k = String(g || '').toLowerCase(); return (S.students || []).filter(function (s) { return typeof groupsOf === 'function' && groupsOf(s).some(function (x) { return x.toLowerCase() === k; }) && (typeof isActive !== 'function' || isActive(s)); }).sort(function (a, b) { return a.name.localeCompare(b.name); }); }
+  function whoLabel(t) {
+    if (t.g) { var ss = (t.ss || []).map(stuName).filter(Boolean); return t.g + (ss.length ? ' (' + ss.join(', ') + ')' : ''); }
+    return stuName(t.s);
+  }
+  /* ---- rich text for Tasks: only simple formatting is kept ---- */
+  var OK_TAGS = { B: 1, STRONG: 1, I: 1, EM: 1, U: 1, S: 1, STRIKE: 1, DEL: 1, OL: 1, UL: 1, LI: 1, DIV: 1, P: 1, BR: 1, SPAN: 1, FONT: 1, BLOCKQUOTE: 1 };
+  var OK_CSS = /^(color|background-color|font-size|text-align|margin-left|padding-left|text-decoration|text-decoration-line|font-weight|font-style)$/;
+  function clean(html) {
+    var box = document.createElement('div'); box.innerHTML = String(html || '');
+    (function walk(n) {
+      [].slice.call(n.childNodes).forEach(function (c) {
+        if (c.nodeType === 3) return;
+        if (c.nodeType !== 1 || !OK_TAGS[c.tagName]) { if (c.nodeType === 1 && !/^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED)$/.test(c.tagName)) { walk(c); while (c.firstChild) n.insertBefore(c.firstChild, c); } n.removeChild(c); return; }
+        var keep = {}; if (c.tagName === 'FONT') { ['color', 'size'].forEach(function (a) { if (c.getAttribute(a)) keep[a] = c.getAttribute(a).replace(/[^#\w]/g, ''); }); }
+        var st = c.getAttribute('style') || '', ok = st.split(';').map(function (d) { var kv = d.split(':'); return kv.length === 2 && OK_CSS.test(kv[0].trim().toLowerCase()) && !/url|expression|[<>]/i.test(kv[1]) ? kv[0].trim().toLowerCase() + ':' + kv[1].trim() : ''; }).filter(Boolean).join(';');
+        var cls = (c.className || '').split(/\s+/).filter(function (x) { return x === 'ck' || x === 'tbox'; }).join(' '), dc = c.getAttribute('data-c');
+        [].slice.call(c.attributes).forEach(function (a) { c.removeAttribute(a.name); });
+        Object.keys(keep).forEach(function (a) { c.setAttribute(a, keep[a]); });
+        if (ok) c.setAttribute('style', ok); if (cls) c.className = cls; if (dc === '1' || dc === '0') c.setAttribute('data-c', dc);
+        walk(c);
+      });
+    })(box);
+    return box.innerHTML.replace(/^(<br>|\s)+|(<br>|\s)+$/g, '');
+  }
+  function plain(html) { var d = document.createElement('div'); d.innerHTML = String(html || '').replace(/<\/(div|p|li)>/gi, '\n$&').replace(/<br\s*\/?>/gi, '\n'); return (d.textContent || '').replace(/\n{2,}/g, '\n').trim(); }
+  function taskHtml(t) { return t.r ? clean(t.r) : h(t.t).replace(/\n/g, '<br>'); }
+
+  var TB = [
+    ['ck', 'Checklist', '<rect x="4" y="5" width="14" height="14" rx="2"/><path d="m8 12 3 3 5-6"/>'],
+    ['fc', 'Text colour', '<path d="M7 16 12 4l5 12M9 11.5h6"/><path class="bar" d="M5 20h14"/>'],
+    ['hl', 'Highlight', '<rect x="5" y="3" width="14" height="13" rx="2"/><path d="M9 13l3-7 3 7M10 11h4"/><path class="bar" d="M5 20h14"/>'],
+    ['fs', 'Text size', '<path d="M3 18 7.5 6 12 18M4.7 14h5.6M14 18l3-8 3 8M15 15.6h4"/>'],
+    ['-'],
+    ['undo', 'Undo', '<path d="M9 7 4 12l5 5"/><path d="M4 12h11a5 5 0 0 1 0 10h-3"/>'],
+    ['redo', 'Redo', '<path d="m15 7 5 5-5 5"/><path d="M20 12H9a5 5 0 0 0 0 10h3"/>'],
+    ['-'],
+    ['bold', 'Bold', '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>'],
+    ['italic', 'Italic', '<path d="M14 5h-4M14 19h-4M13 5l-2 14"/>'],
+    ['underline', 'Underline', '<path d="M7 4v7a5 5 0 0 0 10 0V4M5 20h14"/>'],
+    ['strikeThrough', 'Strikethrough', '<path d="M4 12h16M16 7a4 3 0 0 0-8 0c0 4 8 3 8 7a4 3 0 0 1-8 0"/>'],
+    ['-'],
+    ['insertOrderedList', 'Numbered list', '<path d="M10 6h10M10 12h10M10 18h10M4 5h1v4M4 9h2M4 14h2l-2 3h2"/>'],
+    ['insertUnorderedList', 'Bullet list', '<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1"/><circle cx="5" cy="12" r="1"/><circle cx="5" cy="18" r="1"/>'],
+    ['al', 'Align', '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'],
+    ['indent', 'Indent', '<path d="M4 5h16M10 10h10M10 14h10M4 19h16M4 9l3 3-3 3"/>'],
+    ['outdent', 'Outdent', '<path d="M4 5h16M10 10h10M10 14h10M4 19h16M7 9l-3 3 3 3"/>'],
+    ['box', 'Text box', '<rect x="4" y="4" width="16" height="16" rx="1"/><path d="M8 9h8M12 9v7"/>']
+  ];
+  var COLS = ['#12343B', '#B83A22', '#8A5A00', '#1E7A45', '#0F4C5C', '#4A4FB0', '#A62D68', '#56696C'], HLS = ['#FFF3A8', '#FDE2D8', '#DDF2E3', '#DCEBF5', '#EDE3F7', 'transparent'];
+  function toolbar() {
+    return '<div class="rtb" role="toolbar" aria-label="Formatting">' + TB.map(function (b) {
+      if (b[0] === '-') return '<span class="rtsep" aria-hidden="true"></span>';
+      return '<button type="button" class="rtbtn" data-c="' + b[0] + '" title="' + b[1] + '" aria-label="' + b[1] + '" onmousedown="event.preventDefault()" onclick="tdFmt(\'' + b[0] + '\',this)"><svg viewBox="0 0 24 24" aria-hidden="true">' + b[2] + '</svg>' + (/^(fs|al|fc|hl)$/.test(b[0]) ? '<i class="rtdd" aria-hidden="true"></i>' : '') + '</button>';
+    }).join('') + '</div>';
+  }
+  function menu(btn, items) {
+    var old = document.querySelector('.rtm'); if (old) { var same = old._for === btn; old.remove(); if (same) return; }
+    var m = document.createElement('div'); m.className = 'rtm'; m._for = btn; m.setAttribute('role', 'menu');
+    m.innerHTML = items.map(function (x, i) { return '<button type="button" role="menuitem" data-i="' + i + '" onmousedown="event.preventDefault()">' + x[0] + '</button>'; }).join('');
+    m.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; m.remove(); items[+b.dataset.i][1](); };
+    var r = btn.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.left, innerWidth - 200)) + 'px'; m.style.top = (r.bottom + 4) + 'px';
+    document.body.appendChild(m);
+    setTimeout(function () { document.addEventListener('mousedown', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', off); } }); }, 0);
+  }
+  function ed() { return $('tdR'); }
+  function exec(c, v) { var e = ed(); if (!e) return; e.focus(); try { document.execCommand('styleWithCSS', false, true); } catch (x) {} document.execCommand(c, false, v == null ? null : v); }
+  window.tdFmt = function (c, btn) {
+    var e = ed(); if (!e) return;
+    if (c === 'fc') return menu(btn, COLS.map(function (col) { return ['<span class="sw" style="background:' + col + '"></span>' + ({ '#12343B': 'Ink', '#B83A22': 'Red', '#8A5A00': 'Amber', '#1E7A45': 'Green', '#0F4C5C': 'Teal', '#4A4FB0': 'Indigo', '#A62D68': 'Plum', '#56696C': 'Grey' })[col], function () { exec('foreColor', col); }]; }));
+    if (c === 'hl') return menu(btn, HLS.map(function (col) { return ['<span class="sw" style="background:' + (col === 'transparent' ? '#fff' : col) + '"></span>' + (col === 'transparent' ? 'No highlight' : 'Highlight'), function () { exec('hiliteColor', col); }]; }));
+    if (c === 'fs') return menu(btn, [['Small', 2], ['Normal', 3], ['Large', 4], ['Larger', 5]].map(function (x) { return ['<span style="font-size:' + [0, 0, 12, 14, 18, 22][x[1]] + 'px">' + x[0] + '</span>', function () { exec('fontSize', x[1]); }]; }));
+    if (c === 'al') return menu(btn, [['Align left', 'justifyLeft'], ['Centre', 'justifyCenter'], ['Align right', 'justifyRight'], ['Justify', 'justifyFull']].map(function (x) { return [x[0], function () { exec(x[1]); }]; }));
+    if (c === 'ck') { exec('insertUnorderedList'); var sel = getSelection(), n = sel.anchorNode; while (n && n !== e && n.tagName !== 'UL') n = n.parentNode; if (n && n.tagName === 'UL') { n.className = n.className === 'ck' ? '' : 'ck'; [].forEach.call(n.children, function (li) { if (!li.getAttribute('data-c')) li.setAttribute('data-c', '0'); }); } return; }
+    if (c === 'box') { exec('insertHTML', '<div class="tbox">' + (getSelection().toString() ? h(getSelection().toString()) : '<br>') + '</div><div><br></div>'); return; }
+    exec(c);
+  };
+  /* checklist: tap the box at the start of a line to tick it */
+  document.addEventListener('click', function (e) {
+    var li = e.target.closest && e.target.closest('ul.ck > li'); if (!li) return;
+    var r = li.getBoundingClientRect(); if (e.clientX - r.left > 26) return;
+    li.setAttribute('data-c', li.getAttribute('data-c') === '1' ? '0' : '1');
+    var view = li.closest('.tdt[data-i]'); if (view) tdCheck(view.dataset.i, view);
+  });
+  window.tdCheck = function (id, el) { var list = tdAll(), t = list.find(function (x) { return x.i === id; }); if (!t) return; t.r = clean(el.innerHTML); t.t = plain(t.r); tdSave(list); };
+
+  /* ---- student picker: a compact list (small text, groups first) instead of the phone's large native list ---- */
+  function pickRows() {
+    var act = (S.students || []).filter(function (s) { return typeof isActive !== 'function' || isActive(s); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var gs = typeof groupNames === 'function' ? groupNames() : [];
+    return [{ v: '', l: 'No student' }].concat(gs.length ? [{ hd: 'Group classes' }] : [], gs.map(function (g) { return { v: 'g:' + g, l: g }; }), act.length ? [{ hd: 'Students' }] : [], act.map(function (s) { return { v: 's:' + s.id, l: s.name }; }));
+  }
+  function pickLabel(v) { if (!v) return 'No student'; if (v.indexOf('g:') === 0) return v.slice(2) + ' (group class)'; return stuName(v.slice(2)) || 'No student'; }
+  window.tdPick = function (btn) {
+    var box = btn.parentNode, old = box.querySelector('.tdpl'); if (old) { old.remove(); btn.setAttribute('aria-expanded', 'false'); return; }
+    var cur = box.querySelector('input[type=hidden]').value;
+    var l = document.createElement('div'); l.className = 'tdpl'; l.setAttribute('role', 'listbox');
+    l.innerHTML = pickRows().map(function (r) { return r.hd ? '<div class="tdph">' + h(r.hd) + '</div>' : '<button type="button" role="option" aria-selected="' + (r.v === cur) + '" data-v="' + h(r.v) + '">' + h(r.l) + '</button>'; }).join('');
+    l.onclick = function (e) { var b = e.target.closest('button'); if (!b) return; tdPickSet(box, b.dataset.v); l.remove(); btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
+    l.onkeydown = function (e) { var bs = [].slice.call(l.querySelectorAll('button')), i = bs.indexOf(document.activeElement); if (e.key === 'ArrowDown') { e.preventDefault(); (bs[i + 1] || bs[0]).focus(); } else if (e.key === 'ArrowUp') { e.preventDefault(); (bs[i - 1] || bs[bs.length - 1]).focus(); } else if (e.key === 'Escape') { l.remove(); btn.focus(); } };
+    box.appendChild(l); btn.setAttribute('aria-expanded', 'true');
+    var sel = l.querySelector('[aria-selected=true]') || l.querySelector('button'); if (sel) { sel.focus(); sel.scrollIntoView({ block: 'nearest' }); }
+    setTimeout(function () { document.addEventListener('mousedown', function off(e) { if (!box.contains(e.target)) { l.remove(); btn.setAttribute('aria-expanded', 'false'); document.removeEventListener('mousedown', off); } }); }, 0);
+  };
+  function tdPickSet(box, v) {
+    box.querySelector('input[type=hidden]').value = v; box.querySelector('.tdpb span').textContent = pickLabel(v);
+    var g = $('tdGrp'); if (!g) return;
+    if (v.indexOf('g:') === 0) { g.innerHTML = grpRow(v.slice(2), []); g.hidden = false; } else { g.innerHTML = ''; g.hidden = true; }
+  }
+  function grpRow(gname, ss) {
+    var mem = grpMembers(gname), all = !ss || !ss.length;
+    return '<label class="chk"><input type="checkbox" id="tdGA"' + (all ? ' checked' : '') + ' onchange="$(\'tdGS\').hidden=this.checked"> All students</label>'
+      + '<div id="tdGS"' + (all ? ' hidden' : '') + '><div class="tdgsl">Specific students</div><div class="tdms" role="group" aria-label="Specific students">' + (mem.length ? mem.map(function (s) { return '<label class="chk"><input type="checkbox" class="tdGs" value="' + s.id + '"' + (ss && ss.indexOf(s.id) >= 0 ? ' checked' : '') + '> ' + h(s.name) + '</label>'; }).join('') : '<span class="sub">No active students in this class.</span>') + '</div></div>';
+  }
+  /* the form: Student, then Due and Time, then Tasks */
+  function composer(t) {
+    var v = t.g ? 'g:' + t.g : (t.s ? 's:' + t.s : '');
+    return '<div class="tdfm">'
+      + '<div class="tdrow"><label id="tdSL">Student</label><div class="tdpk"><input type="hidden" id="tdS" value="' + h(v) + '"><button type="button" class="tdpb" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="tdSL" onclick="tdPick(this)"><span>' + h(pickLabel(v)) + '</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></div></div>'
+      + '<div class="tdrow tdgrp" id="tdGrp"' + (t.g ? '' : ' hidden') + '>' + (t.g ? grpRow(t.g, t.ss || []) : '') + '</div>'
+      + '<div class="tdrow tdtwo"><div><label for="tdD">Due</label><input type="date" id="tdD" value="' + h(t.d || '') + '"></div><div><label for="tdHm">Time</label><input type="time" id="tdHm" value="' + h(t.h || '') + '"></div></div>'
+      + '<div class="tdrow"><label id="tdRL">Tasks</label>' + toolbar() + '<div class="rte" id="tdR" contenteditable="true" role="textbox" aria-multiline="true" aria-labelledby="tdRL" data-ph="What needs doing">' + (t.t || t.r ? taskHtml(t) : '') + '</div></div>'
+      + '</div>';
+  }
+  function readComposer(t) {
+    var r = clean(ed().innerHTML), txt = plain(r);
+    if (!txt) { toast('Write what needs doing.', true); ed().focus(); return null; }
+    var v = $('tdS').value || '';
+    t.r = r; t.t = txt; t.d = $('tdD').value || ''; t.h = t.d ? ($('tdHm').value || '') : '';
+    if (v.indexOf('g:') === 0) { t.g = v.slice(2); t.s = ''; t.ss = $('tdGA') && $('tdGA').checked ? [] : [].slice.call(document.querySelectorAll('.tdGs:checked')).map(function (x) { return x.value; }); if (!t.ss.length) delete t.ss; }
+    else { t.s = v.slice(2); delete t.g; delete t.ss; }
+    return t;
+  }
   function stuOptions(sel) {
     var act = (S.students || []).filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === sel; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
     return '<option value="">No student</option>' + act.map(function (s) { return '<option value="' + s.id + '"' + (s.id === sel ? ' selected' : '') + '>' + h(s.name) + '</option>'; }).join('');
@@ -169,11 +303,11 @@
     var s = stu(t.s), od = overdue(t);
     return '<li class="tdr' + (t.x ? ' x' : '') + '">'
       + '<button type="button" class="tdc" role="checkbox" aria-checked="' + !!t.x + '" aria-label="' + (t.x ? 'Mark not done: ' : 'Mark done: ') + h(t.t) + '" onclick="tdToggle(\'' + t.i + '\')"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button>'
-      + '<div class="tdm"><span class="tdt">' + h(t.t) + '</span><span class="tdi">'
+      + '<div class="tdm"><div class="tdt" data-i="' + t.i + '">' + taskHtml(t) + '</div><span class="tdi">'
       + (t.d ? '<span class="tdd' + (od ? ' od' : '') + '">' + (od ? 'Overdue · ' : 'Due ') + h(dueLabel(t)) + '</span>' : '')
-      + (s ? (typeof namePill === 'function' ? namePill(s) : '<span class="pill">' + h(s.name) + '</span>') : '')
+      + (t.g ? '<span class="pill" style="--pc:#0F4C5C">' + h(whoLabel(t)) + '</span>' : s ? (typeof namePill === 'function' ? namePill(s) : '<span class="pill">' + h(s.name) + '</span>') : '')
       + '</span></div>'
-      + '<button type="button" class="btn sm" onclick="tdForm(\'' + t.i + '\')" aria-label="Edit ' + h(t.t) + '">Edit</button></li>';
+      + '<button type="button" class="btn sm" onclick="tdForm(\'' + t.i + '\')" aria-label="Edit ' + h(String(t.t || '').slice(0, 60)) + '">Edit</button></li>';
   }
   function canPin() { return !window.AndroidAlarm && !matchMedia('(max-width:720px)').matches; }
 
@@ -188,12 +322,7 @@
     return '<div class="head tdH"><h1>To-do</h1><div class="tdbar">'
       + (canPin() ? '<button class="btn" onclick="tdPin()" title="Opens a small note that stays on top of your other windows">' + '<svg class="tdpi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg>Pin to desktop</button>' : '')
       + '<button class="btn dark" onclick="tdForm()">+ Add to-do</button></div></div>'
-      + '<form class="card tdq" onsubmit="event.preventDefault();tdQuick()" aria-label="Quick add">'
-      + '<div class="tdqt"><label for="tdqT">What needs doing</label><input id="tdqT" autocomplete="off" placeholder="e.g. Mark Ali\'s essay"></div>'
-      + '<div><label for="tdqD">Due</label><input type="date" id="tdqD"></div>'
-      + '<div><label for="tdqH">Time</label><input type="time" id="tdqH"></div>'
-      + '<div><label for="tdqS">Student</label><select id="tdqS">' + stuOptions(who) + '</select></div>'
-      + '<div class="tdqb"><button class="btn pri" type="submit">Add</button></div></form>'
+      + ($('drawer') && $('drawer').classList.contains('show') && $('tdR') ? '' : '<form class="card tdq" onsubmit="event.preventDefault();tdQuick()" aria-label="Add a to-do">' + composer({ s: who }) + '<div class="tdqb"><button class="btn pri" type="submit">Add</button></div></form>')
       + '<div class="tdf"><div class="seg" role="group" aria-label="Show">'
       + [['open', 'To do (' + nOpen + ')'], ['done', 'Done'], ['all', 'All']].map(function (x) { return '<button type="button" class="' + (f === x[0] ? 'on' : '') + '" aria-pressed="' + (f === x[0]) + '" onclick="ui.tdf=\'' + x[0] + '\';render()">' + x[1] + '</button>'; }).join('') + '</div>'
       + (students.length ? '<select aria-label="Student" onchange="ui.tds=this.value;render()"><option value="">All students</option>' + students.map(function (s) { return '<option value="' + s.id + '"' + (s.id === who ? ' selected' : '') + '>' + h(s.name) + '</option>'; }).join('') + '</select>' : '')
@@ -204,10 +333,9 @@
       + (window.AndroidAlarm ? '<p class="sub tdhint">Tip: add the Student Desk To-do widget to your home screen to see this list there.</p>' : '');
   };
   window.tdQuick = function () {
-    var t = ($('tdqT').value || '').trim(); if (!t) { toast('Write what needs doing.', true); $('tdqT').focus(); return; }
-    var list = tdAll(); list.push({ i: tdId(), t: t, d: $('tdqD').value || '', h: $('tdqD').value ? ($('tdqH').value || '') : '', s: $('tdqS').value || '', c: new Date().toISOString() });
+    var t = readComposer({ i: tdId(), c: new Date().toISOString() }); if (!t) return;
+    var list = tdAll(); list.push(t);
     tdSave(list); render(); toast('Added to your to-do list');
-    var n = $('tdqT'); if (n) n.focus();
   };
   window.tdToggle = function (id) {
     var list = tdAll(), t = list.find(function (x) { return x.i === id; }); if (!t) return;
@@ -217,19 +345,17 @@
   };
   window.tdForm = function (id) {
     var t = id ? tdAll().find(function (x) { return x.i === id; }) : { t: '', d: '', h: '', s: ui.tds || '' }; if (!t) return;
+    var q = document.querySelector('.tdq'); if (q) q.remove();   // one form on screen at a time, so the field ids stay unique
     openDrawer(id ? 'Edit to-do' : 'New to-do',
-      '<div><label for="tdT">What needs doing</label><textarea id="tdT" rows="3">' + h(t.t) + '</textarea></div>'
-      + '<div class="row2"><div><label for="tdD">Due date (optional)</label><input type="date" id="tdD" value="' + h(t.d || '') + '"></div><div><label for="tdHm">Time (optional)</label><input type="time" id="tdHm" value="' + h(t.h || '') + '"></div></div>'
-      + '<div><label for="tdS">For which student</label><select id="tdS">' + stuOptions(t.s) + '</select></div>'
+      composer(t)
       + (id ? '<label class="chk"><input type="checkbox" id="tdX"' + (t.x ? ' checked' : '') + '> Done</label>' : ''),
       (id ? '<button class="btn dng" onclick="tdDel(\'' + id + '\')">Delete</button><span style="flex:1"></span>' : '') + '<button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="tdSaveForm(\'' + (id || '') + '\')">Save</button>');
-    setTimeout(function () { var n = $('tdT'); if (n) n.focus(); }, 50);
+    setTimeout(function () { var n = $('tdR'); if (n) n.focus(); }, 50);
   };
   window.tdSaveForm = function (id) {
-    var txt = ($('tdT').value || '').trim(); if (!txt) { toast('Write what needs doing.', true); return; }
-    var list = tdAll(), t = id ? list.find(function (x) { return x.i === id; }) : null;
-    if (!t) { t = { i: tdId(), c: new Date().toISOString() }; list.push(t); }
-    t.t = txt; t.d = $('tdD').value || ''; t.h = t.d ? ($('tdHm').value || '') : ''; t.s = $('tdS').value || '';
+    var list = tdAll(), t = id ? list.find(function (x) { return x.i === id; }) : null, isNew = !t;
+    t = readComposer(t || { i: tdId(), c: new Date().toISOString() }); if (!t) return;
+    if (isNew) list.push(t);
     var x = $('tdX'); if (x) { if (x.checked && !t.x) { t.x = 1; t.f = todayISO(); } else if (!x.checked) { delete t.x; delete t.f; } }
     tdSave(list); closeDrawer(); render(); toast(id ? 'To-do saved' : 'Added to your to-do list');
   };
@@ -238,6 +364,10 @@
       if (!ok) return; tdSave(tdAll().filter(function (x) { return x.i !== id; })); closeDrawer(); render(); toast('To-do deleted');
     });
   };
+
+  /* closing the edit form brings back the add form on the To-do page */
+  var cd0 = window.closeDrawer;
+  window.closeDrawer = function () { var r = cd0.apply(this, arguments); if (ui.page === 'todo' && !document.querySelector('.tdq')) setTimeout(function () { if (!$('drawer').classList.contains('show')) render(); }, 0); return r; };
 
   /* sidebar tab, after Exams (or Planner) */
   CRUMB.todo = 'To-do';
@@ -269,7 +399,7 @@
   function noteBody() {
     var list = openSorted(), done = tdAll().filter(function (t) { return justDone[t.i] && t.x; });
     var rows = list.concat(done).map(function (t) {
-      var od = overdue(t), who = stuName(t.s);
+      var od = overdue(t), who = whoLabel(t);
       return '<li class="' + (t.x ? 'x' : '') + '"><button type="button" class="c" data-i="' + t.i + '" role="checkbox" aria-checked="' + !!t.x + '" aria-label="' + (t.x ? 'Mark not done: ' : 'Mark done: ') + h(t.t) + '"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></button>'
         + '<div class="m"><span class="t">' + h(t.t) + '</span>' + (t.d || who ? '<span class="i">' + (t.d ? '<span class="' + (od ? 'od' : '') + '">' + (od ? 'Overdue · ' : '') + h(dueLabel(t)) + '</span>' : '') + (t.d && who ? ' · ' : '') + h(who) + '</span>' : '') + '</div></li>';
     }).join('');
