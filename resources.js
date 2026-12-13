@@ -48,7 +48,7 @@
 
   var st = document.createElement('style');
   st.textContent = '.rsbox{margin:0 40px;position:relative}'
-    + '.rsrow{position:relative;display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:44px;border-top:1px solid var(--bd);background:var(--panel)}'
+    + '.rsrow{position:relative;display:flex;align-items:center;gap:10px;padding:5px 12px;min-height:36px;border-top:1px solid var(--bd);background:var(--panel)}'
     + '.rsrow.rsdrag{z-index:5;box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:8px;transition:none}.rsrow{transition:transform .12s}'
     + '.rsname{flex:1;min-width:0;word-break:break-word}.rslink{color:inherit;text-decoration:none;cursor:pointer}.rslink:hover{text-decoration:none;color:inherit}'
     + '.rsact{display:flex;gap:4px;opacity:0}.rsrow:hover .rsact{opacity:1}'
@@ -56,7 +56,7 @@
     + '.rsplus,.rsmove{width:28px;height:28px;border-radius:50%;border:1px solid var(--bd);background:transparent;color:var(--mut);display:flex;align-items:center;justify-content:center;font-size:16px;line-height:1;padding:0;cursor:pointer;opacity:0;transition:opacity .12s}'
     + '.rsplus{position:absolute;left:5px;bottom:-14px;z-index:3}.rsmove{touch-action:none;cursor:grab;font-size:16px}'
     + '.rszl:hover .rsplus,.rszr:hover .rsmove,.rsplus:focus,.rsmove:focus{opacity:1;background:var(--panel)}'
-    + '.rsadd{display:flex;width:100%;height:36px;align-items:center;justify-content:center;border:0;border-top:1px solid var(--bd);background:transparent;color:var(--mut);font-size:20px;cursor:pointer;opacity:0;transition:opacity .12s}'
+    + '.rsadd{display:flex;width:100%;height:28px;align-items:center;justify-content:center;border:0;border-top:1px solid var(--bd);background:transparent;color:var(--mut);font-size:20px;cursor:pointer;opacity:0;transition:opacity .12s}'
     + '.rsadd:hover,.rsadd:focus{opacity:1;background:var(--panel2)}'
     + '@media (hover:none){.rsplus,.rsmove{opacity:.55}.rsadd{opacity:.6}.rsact{opacity:1}}'
     + '.rsg{margin-bottom:16px}.rsg h3{margin:0;font-size:16px;flex:1}';
