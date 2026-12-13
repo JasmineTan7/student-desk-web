@@ -66,7 +66,7 @@ At the end of every session, before the last reply, update **Current Status** be
 
 ## Current Status
 _Last updated: 2026-12-13_
-- Done on branch `claude/dec-batch` (Version 164, not merged to `main` yet):
+- Done in Version 164 (merged to `main`, live on Netlify once deployed):
   - Data reloads when the app comes back to the front and every 3 minutes (`sdRefresh` in index.html); never while typing or with a drawer open.
   - Phones keep a 52px icon rail on the left (no more top hamburger); the top rail button opens it wide.
   - Attendance rows on one line with slim 32px boxes; the add row is type, time, student, hours.
@@ -75,5 +75,5 @@ _Last updated: 2026-12-13_
   - Available timings: "Check a timing" (Can / Can with dates that do not work / Cannot) and a WhatsApp message (v38.js `avc*`).
   - To-do: Student picker first (compact list, group classes with all or specific students: `g`, `ss`), Due + Time row, Tasks rich-text box (`r` = cleaned HTML, `t` = plain text). Widget changes arrive through `sdPullTodo()` (`AndroidAlarm.takeTodoOps`).
   - Slimmer buttons (block at the end of the CSS); Group class rates moved from Billing to Students; portfolio cards share one header layout with the dropdown chevron.
-- Not yet verified: everything on a real phone and on the live Apps Script (only a mocked backend was used). The Android To-do widget editor needs Android app 1.14.0 (repo `student-desk-android`, branch `claude/dec-batch`).
-- Next task: try branch `claude/dec-batch` on the phone, then merge it into `main` (web and Android together).
+- Not yet verified: everything on a real phone and on the live Apps Script (only a mocked backend was used). The Android To-do widget editor needs Android app 1.14.0 (repo `student-desk-android`, merged to `main`; its CI builds the APK). Untested on a device: alarm over the lock screen, Home stopping the alarm, widget tick/edit/add. The To-do toolbar pen (handwriting) tool was not built.
+- Next task: install the 1.14.0 APK from the Android CI run, test the items above on the phone, and fix what fails.
