@@ -59,6 +59,7 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - Extra settings that need no Apps Script change are stored as JSON inside `S.settings.alarmDefaults` under underscore keys (`_lc`, `_ar`, `_st`, `_pw`, `_td`), then saved with `op('saveSettings', {alarmDefaults})`.
 - Forms open in the side drawer (`openDrawer(title, html, footer)`); confirmations use `confirmBox()`.
 - Keep touch targets at least 44px and text contrast at WCAG AA; respect `prefers-reduced-motion`.
+- Git: this clone only fetches the branches listed in `remote.origin.fetch`. A new branch pushed with `git push -u` gets no tracking branch, so the Stop hook wrongly says it is unpushed. Fix: `git config --add remote.origin.fetch '+refs/heads/<branch>:refs/remotes/origin/<branch>'`, then `git fetch origin`.
 - Do not commit tooling or skill folders into this repo. The one exception is `.claude/settings.json`, which holds the end-of-session hook below.
 
 ## Session handoff
@@ -72,4 +73,4 @@ _Last updated: 2026-12-15_
   - Checked with Playwright and a mocked backend: the tick saves, and class start alarms are built only for that student. Phone alarms (`nativeSync`) and web alarms both use `alarmPlans()`, so this one change covers both.
 - Earlier, Version 164 (on `main`): data reload on resume, phone icon rail, one-line attendance rows, planner custom notification and map links, report page breaks, timing check, To-do student picker and rich text, slimmer buttons.
 - Not yet verified: the alarm ringing on a real phone and on the live Apps Script (only a mocked backend was used). Untested on a device: alarm over the lock screen, Home stopping the alarm, To-do widget tick/edit/add (Android app 1.14.0). The To-do toolbar pen (handwriting) tool was not built.
-- Next task: merge `claude/student-start-alarm` into `main`. Then, on the phone, tick the new box for a student, save, and check that the class start alarm rings. Then test the other device items above.
+- Next task: merge `claude/student-start-alarm` into `main` (the merge was not done in the session that made it). Then, on the phone, tick the new box for a student, save, and check that the class start alarm rings. Then test the other device items above.
