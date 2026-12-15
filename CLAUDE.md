@@ -67,13 +67,13 @@ At the end of every session, before the last reply, update **Current Status** be
 
 ## Current Status
 _Last updated: 2026-12-15_
-- Done in Version 167 (branch `claude/android-dash-share`, built on `claude/cancel-note`; neither is merged to `main` yet):
+- Done in Version 167 (merged to `main`, live on Netlify once deployed):
   - Phones: the Attendance reminder buttons keep their words inside (flex row that wraps; block at the end of the CSS).
   - Android app only (`window.AndroidAlarm`): dashboard "Pending events" card (pink, `.pendc`), above Outstanding, listing From-message messages still waiting, reading, failed or not yet saved (`pendingCard()` in v38.js). It disappears when the queue (`sd_msgq`) is empty. A message now stays in the queue until its events are saved: `mqHold` keeps it while its form is open, `mqDone()` removes it after the holiday save (planner2.js commit, note starting "Message: "), class-dates save (`schedSave`) or replacement/extra class save (`applyClasses`). Messages read without the AI are queued the same way.
   - Fixed: a Student Holiday read from a message opened as a Work item ("Add a title"), because reorg.js reset every new item's Type to Work. It now keeps the preset type.
   - Android app only: long press (550 ms) on a planner event (day, week and month views; `data-ev` tags, `evShare()` in planner2.js) opens Share event: Send on WhatsApp (`wa.me`), Add to Google Calendar (calendar.google.com TEMPLATE link with the phone's time zone), Copy text. A short tap still opens the event.
   - Checked with Playwright (Pixel 7 emulation, mocked backend and a fake `AndroidAlarm`). Not checked: the real WebView handing the WhatsApp and Calendar links to the apps.
-- Done in Version 166 (branch `claude/cancel-note`, not yet merged to `main`):
+- Done in Version 166 (merged to `main` with 167):
   - Attendance → Daily: "Cancel lesson" now opens a pop-up with an optional note ("Back" changes nothing). Cancelled lessons, and past days left unticked, get a "Note" button to add or edit the note (`noClass(sid, edit)` in index.html; the note is saved in the lesson's `note`). Holiday and Replaced lessons get no Note button, because their note is the tag that `clearHoliday` and the planner match on.
   - Checked with Playwright and a mocked backend: Back, cancel with a note, edit the note, past-day Note button; the saves carry the note.
 - Done in Version 165 (merged to `main`, live on Netlify once deployed):
@@ -82,4 +82,4 @@ _Last updated: 2026-12-15_
   - Checked with Playwright and a mocked backend: the tick saves, and class start alarms are built only for that student. Phone alarms (`nativeSync`) and web alarms both use `alarmPlans()`, so this one change covers both.
 - Earlier, Version 164 (on `main`): data reload on resume, phone icon rail, one-line attendance rows, planner custom notification and map links, report page breaks, timing check, To-do student picker and rich text, slimmer buttons.
 - Not yet verified: the alarm ringing on a real phone and on the live Apps Script (only a mocked backend was used). Untested on a device: alarm over the lock screen, Home stopping the alarm, To-do widget tick/edit/add (Android app 1.14.0). The To-do toolbar pen (handwriting) tool was not built.
-- Next task: merge `claude/android-dash-share` into `main` (it includes `claude/cancel-note`). On the phone, try long-press share and the Pending events card. Then, on the phone, tick the new box for a student, save, and check that the class start alarm rings. Then test the other device items above.
+- Next task: on the phone, try long-press share and the Pending events card. Then, on the phone, tick the new box for a student, save, and check that the class start alarm rings. Then test the other device items above.
