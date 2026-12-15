@@ -292,10 +292,10 @@
       if (aw) out.push({ id: 'wk-' + d, theme: thRes({ category: 'wake' }), title: fmtName(D.wake.name, {}), date: d, time: aw.time, category: 'wake', alarm: 1, deviceId: '', virtual: 1, note: 'Automatic: ' + aw.off + ' min before the first ' + (aw.kind === 'commute' ? 'commute' : 'class') });
       var cms = commutesFor(cls, d), cmAt = {};
       cms.forEach(function (m) { (m.group || [m]).forEach(function (g) { cmAt[g.sid + '@' + g.order] = 1; }); });
-      /* class start: rings for every class when switched on, and always for a class that has a commute before it (classes only, never Personal events) */
+      /* class start: rings for every class when switched on in Settings, for a student whose own class start switch is on, and always for a class that has a commute before it (classes only, never Personal events) */
       cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0; })).forEach(function (c) {
-        if (!D.start.on && !cmAt[c.sid + '@' + c.sm]) return;
         var ovS = evOv(c.id, 's'), sc = Object.assign({}, stCfg(c.sid, 's'), ovS);
+        if (!D.start.on && !cmAt[c.sid + '@' + c.sm] && !(window.stStartOn && stStartOn(stCfg(c.sid, 's')))) return;
         out.push({ id: 'st-' + c.id, theme: stTh(sc, D.start.theme), toneId: ovS.song ? 'ov:' + c.id + ':s' : (sc.song ? 'st:' + c.sid + ':s' : ''), title: fmtName(sc.name || D.start.name, { title: c.title, time: c.time, classtime: c.time, student: (stu(c.sid) || {}).name }), date: d, time: c.time, category: 'work', alarm: 1, deviceId: '', note: 'Class starts', virtual: 1 });
       });
       if (D.commute.on) cms.forEach(function (c) {   // rings when it is time to leave

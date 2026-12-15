@@ -65,15 +65,11 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 At the end of every session, before the last reply, update **Current Status** below: what was done (with the version number), what is not yet verified, and the next task. Commit it with the work and push. A Stop hook in `.claude/settings.json` reminds you when code was committed after the last CLAUDE.md change.
 
 ## Current Status
-_Last updated: 2026-12-13_
-- Done in Version 164 (merged to `main`, live on Netlify once deployed):
-  - Data reloads when the app comes back to the front and every 3 minutes (`sdRefresh` in index.html); never while typing or with a drawer open.
-  - Phones keep a 52px icon rail on the left (no more top hamburger); the top rail button opens it wide.
-  - Attendance rows on one line with slim 32px boxes; the add row is type, time, student, hours.
-  - Planner: Custom notification (number + minutes/hours/days/weeks, saved as minutes in `notify`); locations become map links (`mapHref`: `geo:` inside Android, Google Maps on the web); ‹ › are drawn chevrons (`ARW_L/ARW_R`).
-  - Attendance report PDF: a new page after the summary, 1-to-1 classes, group classes and cancelled lessons.
-  - Available timings: "Check a timing" (Can / Can with dates that do not work / Cannot) and a WhatsApp message (v38.js `avc*`).
-  - To-do: Student picker first (compact list, group classes with all or specific students: `g`, `ss`), Due + Time row, Tasks rich-text box (`r` = cleaned HTML, `t` = plain text). Widget changes arrive through `sdPullTodo()` (`AndroidAlarm.takeTodoOps`).
-  - Slimmer buttons (block at the end of the CSS); Group class rates moved from Billing to Students; portfolio cards share one header layout with the dropdown chevron.
-- Not yet verified: everything on a real phone and on the live Apps Script (only a mocked backend was used). The Android To-do widget editor needs Android app 1.14.0 (repo `student-desk-android`, merged to `main`; its CI builds the APK). Untested on a device: alarm over the lock screen, Home stopping the alarm, widget tick/edit/add. The To-do toolbar pen (handwriting) tool was not built.
-- Next task: install the 1.14.0 APK from the Android CI run, test the items above on the phone, and fix what fails.
+_Last updated: 2026-12-15_
+- Done in Version 165 (branch `claude/student-start-alarm`, not yet merged to `main`):
+  - Fixed: class start alarms never rang unless "Class start: ring for every class" was on in Settings (or the class had a commute). The student form's Class start alarm section had no on/off switch, only title, scene and song.
+  - Students → edit → Alarm → Class start alarm now has "Ring an alarm when this student's class starts" (`alarmCfg.s.on`, read by `stStartOn()` in v38.js; used in `alarmPlans()` in planner2.js). Older saves with a custom start title, scene or song count as on.
+  - Checked with Playwright and a mocked backend: the tick saves, and class start alarms are built only for that student. Phone alarms (`nativeSync`) and web alarms both use `alarmPlans()`, so this one change covers both.
+- Earlier, Version 164 (on `main`): data reload on resume, phone icon rail, one-line attendance rows, planner custom notification and map links, report page breaks, timing check, To-do student picker and rich text, slimmer buttons.
+- Not yet verified: the alarm ringing on a real phone and on the live Apps Script (only a mocked backend was used). Untested on a device: alarm over the lock screen, Home stopping the alarm, To-do widget tick/edit/add (Android app 1.14.0). The To-do toolbar pen (handwriting) tool was not built.
+- Next task: merge `claude/student-start-alarm` into `main`. Then, on the phone, tick the new box for a student, save, and check that the class start alarm rings. Then test the other device items above.

@@ -199,7 +199,7 @@
     var D = window.alarmDefs ? alarmDefs() : {}, L = window.ALARM_LBL || {};
     var rows = Object.keys(L).map(function (k) {
       var ths = (TH_BY_CAT[k] || []), thSel = ths.length ? '<label style="font-size:12px;color:var(--mut)">Alarm screen</label><select id="adTh_' + k + '"><option value="std"' + (D[k].theme === 'std' ? ' selected' : '') + '>Standard alarm</option>' + ths.map(function (t) { return '<option value="' + t + '"' + (D[k].theme === t ? ' selected' : '') + '>' + TH_NAMES[t] + '</option>'; }).join('') + '</select>' : '';
-      var what = k === 'start' ? 'ring for every class' : 'ring an alarm', hint = k === 'start' ? '<div class="hint">When this is off, the class start alarm still rings for any class that has a commute before it. Personal events are not affected.</div>' : '';
+      var what = k === 'start' ? 'ring for every class' : 'ring an alarm', hint = k === 'start' ? '<div class="hint">When this is off, the class start alarm still rings for students whose own class start alarm is ticked (Students → edit → Alarm), and for any class that has a commute before it. Personal events are not affected.</div>' : '';
       return '<div style="display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--bd)"><label class="chk"><input type="checkbox" id="adOn_' + k + '"' + (D[k].on ? ' checked' : '') + '> <b>' + L[k] + '</b>: ' + what + '</label>' + hint
         + '<input id="adNm_' + k + '" value="' + esc(D[k].name) + '" aria-label="Alarm name for ' + L[k] + '">' + thSel + '</div>';
     }).join('');
@@ -310,9 +310,14 @@
 
   /* ---------- Student form: "Alarm" section (commute alarm + class-end alarm) ---------- */
   var ST = { c: { name: '', theme: '', song: null }, e: { name: '', theme: '', song: null } };
+  /* the student's own class start switch: saved as on true/false; older saves with a custom title, scene or song count as on */
+  function stStartOn(o) { o = o || {}; return o.on === undefined ? !!(o.name || o.theme || o.song) : !!o.on; }
+  window.stStartOn = stStartOn;
   function stBlock(k, title, defName, defTheme) {
     var o = ST[k], tid = 'st:' + window._stId + ':' + k, android = !!(window.AndroidAlarm && AndroidAlarm.toneInfoFor);
-    return '<div style="display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--bd)"><b>' + title + '</b>'
+    var ring = k === 's' ? '<label class="chk"><input type="checkbox" id="stOns"' + (stStartOn(o) ? ' checked' : '') + '> <b>Ring an alarm when this student\'s class starts</b></label>'
+      + '<div class="hint">' + (alarmDefs().start.on ? 'Class start alarms are on for every class in Settings, so this student\'s classes ring either way.' : 'Class start alarms are off for other students. They still ring when a class has a commute before it.') + '</div>' : '';
+    return '<div style="display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--bd)"><b>' + title + '</b>' + ring
       + '<label class="chk"><input type="checkbox" id="stN' + k + 'D"' + (o.name ? '' : ' checked') + ' onchange="stAlTog(\'' + k + '\')"> Alarm title: follow the default (“' + esc(defName) + '”)</label>'
       + '<input id="stN' + k + '" value="' + esc(o.name || '') + '" placeholder="e.g. {student}, {classtime}hrs" style="' + (o.name ? '' : 'display:none') + '">'
       + '<label class="chk"><input type="checkbox" id="stT' + k + 'D"' + (o.theme ? '' : ' checked') + ' onchange="stAlTog(\'' + k + '\')"> Alarm scene: follow the default (' + TH_NAMES[defTheme || 'std'] + ')</label>'
@@ -367,6 +372,7 @@
       if (!$('stT' + k + 'D').checked) o.theme = $('stT' + k).value;
       var sg = stSgApply(k) || ((!$('stS' + k + 'D').checked) ? ST[k].song : null);
       if (sg) o.song = sg; else if (window.AndroidAlarm && AndroidAlarm.clearToneFor) { try { AndroidAlarm.clearToneFor('st:' + window._stId + ':' + k); } catch (e) {} }
+      if (k === 's' && $('stOns')) o.on = $('stOns').checked;
       if (Object.keys(o).length) out[k] = o;
     });
     return Object.keys(out).length ? JSON.stringify(out) : '';
