@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=165" defer></script>
-<script src="accounts.js?v=165" defer></script>
-<script src="layout.js?v=165" defer></script>
-<script src="planner2.js?v=165" defer></script>
-<script src="v38.js?v=165" defer></script>
-<script src="pay.js?v=165" defer></script>
-<script src="exams.js?v=165" defer></script>
-<script src="portfolio.js?v=165" defer></script>
-<script src="resources.js?v=165" defer></script>
-<script src="reorg.js?v=165" defer></script>
-<script src="sendbills.js?v=165" defer></script>
-<script src="todo.js?v=165" defer></script>
+<script src="lib.js?v=166" defer></script>
+<script src="accounts.js?v=166" defer></script>
+<script src="layout.js?v=166" defer></script>
+<script src="planner2.js?v=166" defer></script>
+<script src="v38.js?v=166" defer></script>
+<script src="pay.js?v=166" defer></script>
+<script src="exams.js?v=166" defer></script>
+<script src="portfolio.js?v=166" defer></script>
+<script src="resources.js?v=166" defer></script>
+<script src="reorg.js?v=166" defer></script>
+<script src="sendbills.js?v=166" defer></script>
+<script src="todo.js?v=166" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -690,7 +690,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 165</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 166</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -1433,8 +1433,9 @@ function dailyView(){
     var sa=schedAt(s,day),tr=l&&l.time?rangeOf(l.time,l.hours):rangeOf(sa.t[dw],l?l.hours:sa.h),chip='';
     (function(){var sp=[];try{sp=segsOf((JSON.parse(s.slotFor||'{}')||{})[dw])}catch(e){}var st0=(l&&l.time)||sa.t[dw],hh=l?+l.hours:sa.h;if(sp.length>1&&st0){var tot=sp.reduce(function(a,x){return a+(+x.h||0)},0)||1,at=st0;tr=sp.map(function(x){var h=hh*(+x.h||0)/tot,r=rangeOf(at,h)+' '+segName(x.v);at=endHM(at,h);return r}).join(' · ')}})();
     if(!(l&&billable(l))){
-      if(l&&l.status==='Cancelled')chip='<span class="badge b-m">Cancelled lesson</span>'+(l.note&&l.note!=='Cancelled'?'<span class="sub">'+esc(l.note)+'</span>':'')+'<button class="btn sm" onclick="tick(\''+s.id+'\',false)">Undo</button>';
-      else chip=day<todayISO()?'<span class="badge b-m">Cancelled lesson</span>':'<button class="btn sm" title="This class will not take place" onclick="noClass(\''+s.id+'\')">Cancel lesson</button>';
+      var nb=l&&['Personal Holiday','Student Holiday','Replaced'].indexOf(l.note)>=0?'':'<button class="btn sm" onclick="noClass(\''+s.id+'\',1)" aria-label="Note for '+esc(s.name)+'\'s cancelled lesson">Note</button>';
+      if(l&&l.status==='Cancelled')chip='<span class="badge b-m">Cancelled lesson</span>'+(l.note&&l.note!=='Cancelled'?'<span class="sub">'+esc(l.note)+'</span>':'')+nb+'<button class="btn sm" onclick="tick(\''+s.id+'\',false)">Undo</button>';
+      else chip=day<todayISO()?'<span class="badge b-m">Cancelled lesson</span>'+nb:'<button class="btn sm" title="This class will not take place" onclick="noClass(\''+s.id+'\')">Cancel lesson</button>';
     }
     return '<div class="trow"><input type="checkbox" id="c_'+s.id+'"'+(l&&billable(l)?' checked':'')+' onchange="tick(\''+s.id+'\',this.checked)" aria-label="Attended">'
       +'<div class="nmc"><label class="nm" for="c_'+s.id+'">'+esc(s.name)+'</label>'+(rateFor(s.id,day)==null?'<span class="sub" style="color:var(--amb)">No rate set</span>':'')+(chip?'<span class="chipl">'+chip+'</span>':'')+'</div>'+(tr?'<span class="sub mono trt">'+tr+'</span>':'')
@@ -1458,12 +1459,21 @@ function dailyView(){
     +'<div class="tw">'+exRows+blank+'</div>'
     +'<div class="sub" style="margin:12px 2px">'+done.length+' attended · '+th+' hour'+(th===1?'':'s')+' · tick = attended · cancelled lessons and unticked past days count as cancelled lessons. Use Cancel lesson when a class will not take place.</div>';
 }
-function noClass(sid){
-  var st=S.students.find(function(x){return x.id===sid}),l=dayLesson(sid);
-  var sa=schedAt(st,ui.day),tm0=sa.t[dowOf(ui.day)]||'';
-  if(l){l.status='Cancelled';if(!l.time)l.time=tm0}
-  else{l={id:uid(),date:ui.day,studentId:sid,hours:sa.h,status:'Cancelled',note:'',extra:'',time:tm0};S.lessons.push(l)}
-  op('saveLesson',l);stash();render();
+/* Cancel lesson (or, with edit, the Note button on a cancelled lesson): a pop-up with an optional note first. Back changes nothing. */
+function noClass(sid,edit){
+  var st=S.students.find(function(x){return x.id===sid}),l0=dayLesson(sid),day=ui.day;
+  var cur=l0&&l0.status==='Cancelled'&&l0.note&&l0.note!=='Cancelled'?l0.note:'';
+  var no=$('mno');no.textContent='Back';
+  var p=confirmBox((edit?'Note: ':'Cancel lesson: ')+st.name,'<div class="sub">'+FULLDAY[dowOf(day)]+', '+dmy(day)+'</div><label for="cxN" style="margin-top:10px">Note (optional)</label><textarea id="cxN" maxlength="300" style="min-height:90px" placeholder="For example: student is sick">'+esc(cur)+'</textarea>',edit?'Save note':'Cancel lesson');
+  setTimeout(function(){var t=$('cxN');if(t)t.focus()},60);
+  p.then(function(ok){
+    no.textContent='Cancel';if(!ok)return;
+    var nt=($('cxN')?$('cxN').value:'').trim().slice(0,300),l=dayLesson(sid);
+    var sa=schedAt(st,day),tm0=sa.t[dowOf(day)]||'';
+    if(l){l.status='Cancelled';l.note=nt;if(!l.time)l.time=tm0}
+    else{l={id:uid(),date:day,studentId:sid,hours:sa.h,status:'Cancelled',note:nt,extra:'',time:tm0};S.lessons.push(l)}
+    op('saveLesson',l);stash();render();toast(edit?'Note saved':'Lesson cancelled');
+  });
 }
 /* ===== syllabus + subject coding ===== */
 var SYL=[{k:'Checkpoint',s:'Checkpoint',c:'#237A49'},{k:'IGCSE',s:'IG',c:'#B8481B'},{k:'AS',s:'AS',c:'#4A4FB0'},{k:'A2',s:'A2',c:'#A62D68'}];

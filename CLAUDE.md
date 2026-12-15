@@ -67,10 +67,13 @@ At the end of every session, before the last reply, update **Current Status** be
 
 ## Current Status
 _Last updated: 2026-12-15_
+- Done in Version 166 (branch `claude/cancel-note`, not yet merged to `main`):
+  - Attendance → Daily: "Cancel lesson" now opens a pop-up with an optional note ("Back" changes nothing). Cancelled lessons, and past days left unticked, get a "Note" button to add or edit the note (`noClass(sid, edit)` in index.html; the note is saved in the lesson's `note`). Holiday and Replaced lessons get no Note button, because their note is the tag that `clearHoliday` and the planner match on.
+  - Checked with Playwright and a mocked backend: Back, cancel with a note, edit the note, past-day Note button; the saves carry the note.
 - Done in Version 165 (merged to `main`, live on Netlify once deployed):
   - Fixed: class start alarms never rang unless "Class start: ring for every class" was on in Settings (or the class had a commute). The student form's Class start alarm section had no on/off switch, only title, scene and song.
   - Students → edit → Alarm → Class start alarm now has "Ring an alarm when this student's class starts" (`alarmCfg.s.on`, read by `stStartOn()` in v38.js; used in `alarmPlans()` in planner2.js). Older saves with a custom start title, scene or song count as on.
   - Checked with Playwright and a mocked backend: the tick saves, and class start alarms are built only for that student. Phone alarms (`nativeSync`) and web alarms both use `alarmPlans()`, so this one change covers both.
 - Earlier, Version 164 (on `main`): data reload on resume, phone icon rail, one-line attendance rows, planner custom notification and map links, report page breaks, timing check, To-do student picker and rich text, slimmer buttons.
 - Not yet verified: the alarm ringing on a real phone and on the live Apps Script (only a mocked backend was used). Untested on a device: alarm over the lock screen, Home stopping the alarm, To-do widget tick/edit/add (Android app 1.14.0). The To-do toolbar pen (handwriting) tool was not built.
-- Next task: on the phone, tick the new box for a student, save, and check that the class start alarm rings. Then test the other device items above.
+- Next task: merge `claude/cancel-note` into `main`. Then, on the phone, tick the new box for a student, save, and check that the class start alarm rings. Then test the other device items above.
