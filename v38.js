@@ -641,6 +641,7 @@
     });
     if (!Object.keys(ov).length) delete all._ov;
     var js = JSON.stringify(all); if (js !== ((S.settings || {}).alarmDefaults || '')) { S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); }
+    window._mqApplied = 1; if (!window._cfQ) mqDone();
     stash(); render(); toast('Done. Open Planner to see the changes.');
   }
   function askClasses(kind, cls, sid0, text, always, done) {
@@ -705,11 +706,12 @@
   window.cfCancel = function () { closeDrawer(); cfNext(); };
   function openNextCf() {
     var q = window._cfQ; if (!q) return;
-    if (q.i >= q.items.length) { window._cfQ = null; return; }
+    if (q.i >= q.items.length) { window._cfQ = null; if (window._mqApplied) mqDone(); return; }
     var c = q.items[q.i];
     window.classForm(c.date, { kind: q.kind, sid: q.sid, orig: c.orig, start: c.start, end: c.end, note: q.note });
   }
   function classFlow(kind, cls, sid, text) {
+    window._mqApplied = 0;
     window._cfQ = { kind: kind, items: cls, i: 0, sid: sid || '', note: String(text || '').replace(/\s+/g, ' ').trim().slice(0, 200) };
     openNextCf();
   }
@@ -718,7 +720,13 @@
   /* ---- messages are saved on this device first, so nothing is lost when the connection is slow or down ---- */
   var MQ = 'sd_msgq', mqBusy = false;
   function mqGet() { try { return JSON.parse(localStorage.getItem(MQ) || '[]') || []; } catch (e) { return []; } }
-  function mqSet(a) { try { localStorage.setItem(MQ, JSON.stringify(a)); } catch (e) {} }
+  function mqSet(a) { try { localStorage.setItem(MQ, JSON.stringify(a)); } catch (e) {} mqRefresh(); }
+  /* a message stays in the queue (and on the dashboard's Pending events card) until its events are saved: mqOpenId is the one being checked now */
+  var mqOpenId = null;
+  function mqRefresh() { setTimeout(function () { if (window.ui && ui.page === 'dashboard' && typeof render === 'function' && !$('drawer').classList.contains('show')) render(); }, 0); }
+  function mqHold(id, x) { var m = mqFind(id); if (!m) return; m.st = 'ready'; m.x = x || {}; delete m.err; mqPut(m); mqOpenId = id; }
+  function mqNew(text, st) { var id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); mqPut({ id: id, text: String(text).slice(0, 2500), at: Date.now(), st: st || 'wait' }); return id; }
+  window.mqDone = function () { if (!mqOpenId) return; var id = mqOpenId; mqOpenId = null; mqDel(id); };
   function mqFind(id) { return mqGet().filter(function (m) { return m.id === id; })[0]; }
   function mqPut(m) { var a = mqGet(), i = a.findIndex(function (x) { return x.id === m.id; }); if (i < 0) a.push(m); else a[i] = m; mqSet(a); }
   function mqDel(id) { mqSet(mqGet().filter(function (m) { return m.id !== id; })); }
@@ -753,13 +761,13 @@
     return post('readHoliday', { text: String(m.text).slice(0, 2500), today: todayISO(), students: names }, 60000).then(function (j) {
       clearTimeout(slow);
       var x = (j && j.result) || {}, cur = mqFind(id); if (!cur) return;
-      if (interactive) { mqDel(id); applyRead(cur.text, x); }
+      if (interactive) { mqHold(id, x); applyRead(cur.text, x); }
       else { cur.st = 'ready'; cur.x = x; mqPut(cur); toast('A saved message has been read. Open Planner → From message to check it.'); if (typeof render === 'function' && ui.page === 'planner' && !$('drawer').classList.contains('show')) render(); }
     }, function (e) {
       clearTimeout(slow);
       var cur = mqFind(id); if (!cur) return;
       var local = parseHol(cur.text);
-      if (interactive && local && !isWordy(cur.text)) { mqDel(id); openHol(local); return; }   // a plain holiday can be read without the AI
+      if (interactive && local && !isWordy(cur.text)) { mqHold(id, {}); openHol(local); return; }   // a plain holiday can be read without the AI
       if (e && e.net) { cur.st = 'wait'; mqPut(cur); if (interactive) toast('No connection right now. The message is saved on this device and will be read later.'); }
       else { cur.st = 'err'; cur.err = String((e && e.message) || 'unknown error').slice(0, 500); mqPut(cur); if (interactive) toast('Could not read the message: ' + cur.err, true); }
     });
@@ -835,19 +843,19 @@
         S.plans = (S.plans || []).concat([o]); op('savePlan', o); if (window.applyHoliday) applyHoliday(o); made++;
       });
     });
+    if (made) mqDone();
     stash(); closeDrawer(); render(); toast(made ? made + ' holiday' + (made === 1 ? '' : 's') + ' saved for the group class.' : 'Nothing to save.');
   };
 
   window.shareHoliday = function (text) {
-    var sch = parseSched(text); if (sch) { if (typeof go === 'function' && ui.page !== 'planner') go('planner'); openSched(sch); return; }
+    var sch = parseSched(text); if (sch) { mqHold(mqNew(text), {}); if (typeof go === 'function' && ui.page !== 'planner') go('planner'); openSched(sch); return; }
     var local = parseHol(text), wordy = isWordy(text);
     if (!window.S || !S.claudeReady || !window.post) {
       if (wordy) { toast('Replacement and extra-class messages need the free AI service saved in Settings.', true); return; }
-      if (!local) { toast('No dates found in that message.', true); return; } openHol(local); return;
+      if (!local) { toast('No dates found in that message.', true); return; } mqHold(mqNew(text), {}); openHol(local); return;
     }
-    if (!wordy && local && navigator.onLine === false) { openHol(local); return; }
-    var id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    mqPut({ id: id, text: String(text).slice(0, 2500), at: Date.now(), st: 'wait' });   // saved on this device before anything is sent
+    if (!wordy && local && navigator.onLine === false) { mqHold(mqNew(text), {}); openHol(local); return; }
+    var id = mqNew(text);   // saved on this device before anything is sent
     if (navigator.onLine === false) { toast('You are offline. The message is saved on this device and will be read when you are back online.'); return; }
     toast('Reading the message…'); mqRun(id, true);
   };
@@ -870,9 +878,12 @@
     openDrawer('Read a message', '<div class="hint">Paste the message from the parent or student: a holiday (“away 18/12-31/12”), a replacement class or an extra class. It can be in any style. You check the details before anything is saved. On the Android app you can also share a WhatsApp message straight to Student Desk.</div><textarea id="mhT" style="min-height:130px" placeholder="Paste the message here"></textarea>' + list,
       '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="msgHolGo()">Read message</button>');
   };
-  window.mqCheck = function (id) { var m = mqFind(id); if (!m) return; mqDel(id); closeDrawer(); setTimeout(function () { applyRead(m.text, m.x || {}); if (ui.page === 'planner') render(); }, 80); };
+  window.mqCheck = function (id) {
+    var m = mqFind(id); if (!m) return; mqOpenId = id; closeDrawer();
+    setTimeout(function () { var sch = parseSched(m.text); if (sch) { if (ui.page !== 'planner') go('planner'); openSched(sch); return; } applyRead(m.text, m.x || {}); if (ui.page === 'planner') render(); }, 80);
+  };
   window.mqRetry = function (id) { var m = mqFind(id); if (!m) return; closeDrawer(); toast('Reading the message…'); mqRun(id, true); };
-  window.mqRemove = function (id) { mqDel(id); msgHol(); if (ui.page === 'planner') render(); };
+  window.mqRemove = function (id) { if (mqOpenId === id) mqOpenId = null; mqDel(id); if ($('drawer').classList.contains('show')) msgHol(); if (ui.page === 'planner') render(); };
   window.msgHolGo = function () { var t = $('mhT').value; if (!t.trim()) { toast('Paste the message first.', true); return; } closeDrawer(); setTimeout(function () { shareHoliday(t); }, 80); };
 
   /* ---- edit the automatic wake-up time: just that day, or every same weekday ---- */
@@ -909,5 +920,22 @@
   window.wakeReset = function (iso) {
     var dw = dowOf(iso); wkWrite(function (w) { delete w.d[iso]; delete w.w[dw]; });
     closeDrawer(); toast('Wake-up is automatic again'); render();
+  };
+
+  /* ---- Android app: dashboard "Pending events" card, above Outstanding, while any From-message event is still being read or not yet saved ---- */
+  window.pendingCard = function () {
+    var q = mqGet(); if (!window.AndroidAlarm || !q.length) return '';
+    var lab = { wait: 'Waiting for a connection', busy: 'Reading…', ready: 'Ready to check', err: 'Could not read' };
+    return '<section class="card pendc" aria-labelledby="pendT"><div class="pendh"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3 id="pendT">Pending events</h3><span class="pendn">' + q.length + '</span></div>'
+      + '<div class="pends">From messages. Nothing is saved until you check it.</div>'
+      + q.map(function (m) {
+        var btn = m.st === 'ready' ? '<button class="btn sm pendb" onclick="mqCheck(\'' + m.id + '\')">Check</button>' : m.st === 'busy' ? '' : '<button class="btn sm" onclick="mqRetry(\'' + m.id + '\')">Try now</button>';
+        return '<div class="pendr"><div class="pendx"><div class="pendm">' + esc(String(m.text).replace(/\s+/g, ' ').slice(0, 90)) + '</div><div class="pendst">' + (lab[m.st] || '') + '</div></div>' + btn + '</div>';
+      }).join('') + '</section>';
+  };
+  var _dashP = PAGES.dashboard;
+  PAGES.dashboard = function () {
+    var h = _dashP.apply(this, arguments), c = window.pendingCard(); if (!c) return h;
+    var i = h.indexOf('<div class="two grow g4"'); return i < 0 ? h : h.slice(0, i) + c + h.slice(i);
   };
 })();

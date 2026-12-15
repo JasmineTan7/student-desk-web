@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=166" defer></script>
-<script src="accounts.js?v=166" defer></script>
-<script src="layout.js?v=166" defer></script>
-<script src="planner2.js?v=166" defer></script>
-<script src="v38.js?v=166" defer></script>
-<script src="pay.js?v=166" defer></script>
-<script src="exams.js?v=166" defer></script>
-<script src="portfolio.js?v=166" defer></script>
-<script src="resources.js?v=166" defer></script>
-<script src="reorg.js?v=166" defer></script>
-<script src="sendbills.js?v=166" defer></script>
-<script src="todo.js?v=166" defer></script>
+<script src="lib.js?v=167" defer></script>
+<script src="accounts.js?v=167" defer></script>
+<script src="layout.js?v=167" defer></script>
+<script src="planner2.js?v=167" defer></script>
+<script src="v38.js?v=167" defer></script>
+<script src="pay.js?v=167" defer></script>
+<script src="exams.js?v=167" defer></script>
+<script src="portfolio.js?v=167" defer></script>
+<script src="resources.js?v=167" defer></script>
+<script src="reorg.js?v=167" defer></script>
+<script src="sendbills.js?v=167" defer></script>
+<script src="todo.js?v=167" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -674,6 +674,31 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
 #view .athd>.btn,#view .athd .dpk{height:36px!important;min-height:36px!important}
 #view .athd>.athp{width:40px;padding:0!important;justify-content:center}
 @media (pointer:coarse){:is(#view,.drawer,.modal) .btn{min-width:36px!important}:is(#view,.drawer,.modal) .btn,:is(#view,.drawer,.modal) .seg button{min-height:36px!important}:is(#view,.drawer,.modal) .btn.sm{min-height:30px!important}}
+/* phone: reminder buttons keep their words inside. The day box shrinks first, then a long label wraps to two lines */
+@media (max-width:720px){
+ .dash .alertbar .tb{display:flex;flex-wrap:wrap;gap:6px}
+ .dash .alertbar .tb select{flex:1 1 96px;min-width:96px;width:auto}
+ .dash .alertbar .tb .btn{flex:1 1 auto;width:auto;min-width:0;white-space:normal;line-height:1.15;text-align:center;padding:2px 10px;overflow-wrap:anywhere}
+ .dash .alertbar .tb select{height:auto;min-height:34px!important;padding-top:0;padding-bottom:0}
+}
+@media (max-width:720px) and (pointer:coarse){
+ .dash .alertbar .tb select{min-height:36px!important}
+}
+/* dashboard: Pending events (messages still being read or not yet saved), Android app only */
+.dash .pendc{background:#FDE8EC;border:1.5px solid #E11D48;color:#4C0519;display:grid;grid-template-columns:minmax(0,1fr);gap:6px;overflow:hidden}
+.dash .pendh{display:flex;align-items:center;gap:8px}
+.dash .pendh svg{width:22px;height:22px;fill:none;stroke:#BE123C;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.dash .pendh h3{margin:0;color:#9F1239;font-size:16px;font-weight:700}
+.dash .pendn{background:#BE123C;color:#fff;border-radius:999px;font-size:12px;font-weight:700;min-width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;padding:0 7px}
+.dash .pends{font-size:12px;color:#881337}
+.dash .pendr{display:flex;align-items:center;gap:10px;border-top:1px solid #F9A8B8;padding-top:6px}
+.dash .pendx{flex:1;min-width:0}
+.dash .pendm{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dash .pendst{font-size:12px;color:#9F1239;font-weight:600}
+.dash .pendc .btn{flex:none}
+.dash .pendc .pendb{background:#BE123C;border-color:#BE123C;color:#fff}
+/* Android app: long press on a planner event shares it, so the press must not select text */
+[data-ev]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 </style>
 </head>
 <body>
@@ -690,7 +715,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 166</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 167</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
