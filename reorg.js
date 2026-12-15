@@ -148,7 +148,7 @@
     var r = planForm0.apply(this, arguments);
     if (!id) addFromMsg();
     var sel = document.getElementById('pC');
-    if (!id && sel && !sel.querySelector('option[value="__class"]')) { var o = document.createElement('option'); o.value = '__class'; o.textContent = 'Class: extra or replacement'; sel.insertBefore(o, sel.firstChild); sel.value = 'work'; }
+    if (!id && sel && !sel.querySelector('option[value="__class"]')) { var o = document.createElement('option'); o.value = '__class'; o.textContent = 'Class: extra or replacement'; sel.insertBefore(o, sel.firstChild); sel.value = (arguments[2] && arguments[2].category) || 'work'; }   // keep a preset type (e.g. Student Holiday from a message)
     return r;
   };
   /* "From message" sits at the bottom of the manual entries of + Schedule */

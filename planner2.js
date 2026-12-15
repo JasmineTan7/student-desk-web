@@ -341,6 +341,73 @@
 
   /* ---- planner page ---- */
   window._pvMap = window._pvMap || {};
+
+  /* ---- Android app: long press a planner event to share it (WhatsApp, Google Calendar, copy) ---- */
+  var _evAll = {};
+  function evTag(p, iso) { if (!window.AndroidAlarm) return ''; var k = String(p.id) + '|' + iso; _evAll[k] = Object.assign({}, p, { _on: iso }); return ' data-ev="' + esc(k) + '"'; }
+  function evInfo(p) {
+    var on = p._on || p.date, s = p.sid ? stu(p.sid) : null, r = { title: p.title || CATS[p.category] || 'Event', day: on, end: on, from: '', to: '', loc: '', note: '' };
+    if (isHol(p.category)) { r.day = p.date; r.end = endDateOf(p); var w = holWin(p, p.date); if (!(w[0] === 0 && w[1] === 1440)) { r.from = p.time && p.time !== '00:00' ? p.time : ''; r.to = p.endTime || ''; } if (p.category === 'shol') r.note = ids(p).map(gTitle).join(', '); }
+    else if (p.category === 'personal' && !p.virtual && p.endDate && p.endDate > p.date) { r.day = p.date; r.end = p.endDate; if (!p.allDay) { r.from = p.time || ''; r.to = p.endTime || ''; } }
+    else if (!p.allDay) { r.from = p.time || ''; r.to = p.endTime || ''; }
+    if (s) r.loc = [String(s.location || '').trim(), String(s.address || '').trim()].filter(Boolean).join(', ');
+    else if (p.location) r.loc = String(p.location).trim();
+    var n = [];
+    if (r.note) n.push(r.note);
+    if (p.who) n.push(p.who); else if (s && p.kind === 'class' && s.name && String(r.title).indexOf(s.name) < 0) n.push(s.name);
+    if (p.cancelled) n.push(p.replaced ? 'Class replaced' : 'Class cancelled');
+    if (!p.virtual && p.note) n.push(String(p.note));
+    if (p.virtual && p.kind !== 'commute') { var en = evOv(p.id, 'n'); if (typeof en === 'string' && en) n.push(en); }
+    r.note = n.join(' · ');
+    return r;
+  }
+  function evText(r) {
+    var when = FULLDAY[dowOf(r.day)] + ' ' + dmy(r.day) + (r.end > r.day ? ' to ' + FULLDAY[dowOf(r.end)] + ' ' + dmy(r.end) : '');
+    var tm = r.from ? r.from + (r.to ? '–' + r.to : '') : 'All day';
+    return '*' + r.title + '*\n' + when + ', ' + tm + (r.loc ? '\nLocation: ' + r.loc : '') + (r.note ? '\n' + r.note : '');
+  }
+  function gcal(r) {
+    var ymd = function (iso) { return iso.replace(/-/g, ''); }, dates;
+    if (!r.from) dates = ymd(r.day) + '/' + ymd(addD(r.end, 1));   // all day: the end date is the day after
+    else {
+      var st = t2m(r.from), en = r.to ? t2m(r.to) : st + 60, ed = r.end;
+      if (ed === r.day && en <= st) { ed = addD(ed, 1); if (en === st) en = st + 60; }
+      if (en >= 1440) { ed = addD(ed, Math.floor(en / 1440)); en = en % 1440; }
+      dates = ymd(r.day) + 'T' + m2t(st).replace(':', '') + '00/' + ymd(ed) + 'T' + m2t(en).replace(':', '') + '00';
+    }
+    var tz = ''; try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(r.title) + '&dates=' + dates + (r.note ? '&details=' + encodeURIComponent(r.note) : '') + (r.loc ? '&location=' + encodeURIComponent(r.loc) : '') + (tz ? '&ctz=' + encodeURIComponent(tz) : '');
+  }
+  window.evShare = function (k) {
+    var p = _evAll[k]; if (!p) return;
+    var r = evInfo(p), txt = evText(r); window._evShareR = { txt: txt, url: gcal(r) };
+    openDrawer('Share event', '<div class="card" style="white-space:pre-wrap;word-break:break-word;font-size:14px">' + esc(txt.replace(/^\*|\*(?=\n)/g, '')) + '</div>'
+      + '<div style="display:grid;gap:8px;margin-top:12px">'
+      + '<button class="btn pri" onclick="evShareGo(\'wa\')">' + '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.4A9 9 0 1 1 21 12z"/></svg> Send on WhatsApp</button>'
+      + '<button class="btn" onclick="evShareGo(\'cal\')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M16 2v4M8 2v4M3 10h18M12 14v4M10 16h4"/></svg> Add to Google Calendar</button>'
+      + '<button class="btn" onclick="evShareGo(\'copy\')">Copy text</button></div>',
+      '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Close</button>');
+  };
+  window.evShareGo = function (how) {
+    var r = window._evShareR; if (!r) return;
+    if (how === 'wa') { closeDrawer(); window.open('https://wa.me/?text=' + encodeURIComponent(r.txt), '_blank'); }
+    else if (how === 'cal') { closeDrawer(); window.open(r.url, '_blank'); }
+    else { var done = function () { toast('Copied'); }; try { navigator.clipboard.writeText(r.txt).then(done, function () { toast('Copy failed', true); }); } catch (e) { toast('Copy failed', true); } }
+  };
+  (function () {   // long press (about half a second) on an event; a short tap still opens it as before
+    var t = null, x0 = 0, y0 = 0, fired = false;
+    function clear() { if (t) { clearTimeout(t); t = null; } }
+    document.addEventListener('pointerdown', function (e) {
+      if (!window.AndroidAlarm) return;
+      var el = e.target.closest && e.target.closest('[data-ev]'); fired = false; clear(); if (!el) return;
+      x0 = e.clientX; y0 = e.clientY;
+      t = setTimeout(function () { t = null; fired = true; try { if (navigator.vibrate) navigator.vibrate(25); } catch (x) {} evShare(el.getAttribute('data-ev')); }, 550);
+    }, true);
+    document.addEventListener('pointermove', function (e) { if (t && (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10)) clear(); }, true);
+    ['pointerup', 'pointercancel', 'scroll'].forEach(function (n) { document.addEventListener(n, clear, true); });
+    document.addEventListener('click', function (e) { if (fired && e.target.closest && e.target.closest('[data-ev]')) { fired = false; e.preventDefault(); e.stopPropagation(); } }, true);
+    document.addEventListener('contextmenu', function (e) { if (window.AndroidAlarm && e.target.closest && e.target.closest('[data-ev]')) e.preventDefault(); }, true);
+  })();
   function pRow2(p) {
     if (p.virtual) window._pvMap[p.id] = p;
     var open = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
@@ -348,7 +415,7 @@
     var evn = p.virtual && p.kind !== 'commute' && typeof evOv === 'function' ? evOv(p.id, 'n') : '';
     var sub = p.cancelled ? '<span class="sub">' + (p.replaced ? 'Class replaced' : 'Class cancelled') + '</span>' : p.virtual ? ((p.who || (typeof evn === 'string' && evn)) ? '<span class="sub">' + esc([p.who, typeof evn === 'string' ? evn : ''].filter(Boolean).join(' · ')) + '</span>' : '') : ((p.note || p.location) ? '<span class="sub">' + [p.location ? mapLink(p.location) : '', esc(p.note || '')].filter(Boolean).join(' · ') + '</span>' : '');
     var tag = p.category === 'shol' ? '<span class="sub">' + ids(p).map(gTitle).join(', ') + '</span>' : '';
-    return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="' + open + '">' + tm + '<span class="nm"><span class="tt">' + esc(p.title || CATS[p.category]) + '</span>' + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
+    return '<div class="prow c-' + p.category + (p.cancelled ? ' canc' : '') + '"' + evTag(p, p._on || p.date) + ' onclick="' + open + '">' + tm + '<span class="nm"><span class="tt">' + esc(p.title || CATS[p.category]) + '</span>' + sub + tag + '</span>' + (p.virtual ? '' : alarmTag(p)) + '</div>';
   }
   /* a group class is one event with the group's name; its students are listed under it like a note (display only) */
   function grpKey(c, iso) {
@@ -381,7 +448,7 @@
           + ps.slice(0, 4).map(function (p) {
             if (p.virtual) window._pvMap[p.id] = p;
             var go = p.open || (p.virtual ? "evAlarm('" + p.id + "','" + p.sid + "')" : "planForm('" + p.id + "')");
-            return '<span class="chip c-' + p.category + (p.cancelled ? ' canc' : '') + '" onclick="event.stopPropagation();' + go + '">' + (p.alarm ? SDI.bell + ' ' : '') + (isHol(p.category) || !p.time ? '' : esc(p.time) + ' ') + esc(p.title || CATS[p.category]) + '</span>';
+            return '<span class="chip c-' + p.category + (p.cancelled ? ' canc' : '') + '"' + evTag(p, iso) + ' onclick="event.stopPropagation();' + go + '">' + (p.alarm ? SDI.bell + ' ' : '') + (isHol(p.category) || !p.time ? '' : esc(p.time) + ' ') + esc(p.title || CATS[p.category]) + '</span>';
           }).join('')
           + (ps.length > 4 ? '<span class="sub" style="font-size:12px">+' + (ps.length - 4) + ' more</span>' : '') + '</div>';
       }
@@ -500,6 +567,7 @@
       S.plans = (S.plans || []).filter(function (x) { return x.id !== o.id; }); S.plans.push(o);
       hdWrite(o.id, (c === 'personal' || c === 'work') ? clashes.map(function (x) { return x.id; }).filter(Boolean) : null);
       op('savePlan', o); if (isHol(c)) applyHoliday(o);
+      if (c === 'shol' && /^Message: /.test(o.note || '') && window.mqDone) mqDone();   // a holiday read from a message is now saved
       stash(); closeDrawer(); if (o.alarm) unlockAudio(); render();
       if (c === 'shol') toast('Saved. Their classes are marked Cancelled (Student Holiday).');
       if (c === 'phol') toast('Saved. All classes in these dates are marked Cancelled and alarms are snoozed.');
