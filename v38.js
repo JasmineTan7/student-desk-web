@@ -198,27 +198,29 @@
   PAGES.settings = function () {
     var D = window.alarmDefs ? alarmDefs() : {}, L = window.ALARM_LBL || {};
     var rows = Object.keys(L).map(function (k) {
-      var ths = (TH_BY_CAT[k] || []), thSel = ths.length ? '<label style="font-size:12px;color:var(--mut)">Alarm screen</label><select id="adTh_' + k + '"><option value="std"' + (D[k].theme === 'std' ? ' selected' : '') + '>Standard alarm</option>' + ths.map(function (t) { return '<option value="' + t + '"' + (D[k].theme === t ? ' selected' : '') + '>' + TH_NAMES[t] + '</option>'; }).join('') + '</select>' : '';
+      var ths = (TH_BY_CAT[k] || []), thSel = ths.length ? '<label style="font-size:12px;color:var(--mut)">Alarm screen</label><select id="adTh_' + k + '" onchange="saveAlarmDefs(1)"><option value="std"' + (D[k].theme === 'std' ? ' selected' : '') + '>Standard alarm</option>' + ths.map(function (t) { return '<option value="' + t + '"' + (D[k].theme === t ? ' selected' : '') + '>' + TH_NAMES[t] + '</option>'; }).join('') + '</select>' : '';
       var what = k === 'start' ? 'ring for every class' : 'ring an alarm', hint = k === 'start' ? '<div class="hint">When this is off, the class start alarm still rings for students whose own class start alarm is ticked (Students → edit → Alarm), and for any class that has a commute before it. Personal events are not affected.</div>' : '';
-      return '<div style="display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--bd)"><label class="chk"><input type="checkbox" id="adOn_' + k + '"' + (D[k].on ? ' checked' : '') + '> <b>' + L[k] + '</b>: ' + what + '</label>' + hint
-        + '<input id="adNm_' + k + '" value="' + esc(D[k].name) + '" aria-label="Alarm name for ' + L[k] + '">' + thSel + '</div>';
+      return '<div style="display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--bd)"><label class="chk"><input type="checkbox" id="adOn_' + k + '"' + (D[k].on ? ' checked' : '') + ' onchange="saveAlarmDefs(1)"> <b>' + L[k] + '</b>: ' + what + '</label>' + hint
+        + '<input id="adNm_' + k + '" value="' + esc(D[k].name) + '" onchange="saveAlarmDefs(1)" aria-label="Alarm name for ' + L[k] + '">' + thSel + '</div>';
     }).join('');
     var card = '<div class="card" style="max-width:640px;margin-top:12px;display:grid;gap:4px"><strong>Default alarm settings</strong>'
       + '<div class="hint">One default per category. Any event can use its category default or its own custom alarm. In names, <b>{student}</b>, <b>{classtime}</b> (class start), <b>{time}</b> and <b>{title}</b> are filled in automatically.</div>' + rows
       + '<div style="padding:10px 0;border-top:1px solid var(--bd);display:grid;gap:8px"><b>Themed alarm screens</b>'
-      + '<label class="chk"><input type="checkbox" id="adWx"' + (thWeatherOn() ? ' checked' : '') + ' onchange="thAskLoc(this)"> Use my location to show the weather on my commute alarm</label>'
+      + '<label class="chk"><input type="checkbox" id="adWx"' + (thWeatherOn() ? ' checked' : '') + ' onchange="thAskLoc(this);saveAlarmDefs(1)"> Use my location to show the weather on my commute alarm</label>'
       + '<div class="hint">Only the weather is looked up (Open-Meteo). Your location is not stored or sent anywhere else. It is asked for only here.</div>'
-      + '<div style="display:flex;gap:10px;flex-wrap:wrap">' + ['lakeside', 'luggage', 'travel', 'commute', 'classend'].map(function (t) { return '<label style="font-size:12px;color:var(--mut)">' + TH_NAMES[t] + ' snooze (min)<input id="adSz_' + t + '" type="number" min="1" max="30" value="' + thSnz(t) + '" style="width:90px"></label>'; }).join('') + '</div>'
+      + '<div style="display:flex;gap:10px;flex-wrap:wrap">' + ['lakeside', 'luggage', 'travel', 'commute', 'classend'].map(function (t) { return '<label style="font-size:12px;color:var(--mut)">' + TH_NAMES[t] + ' snooze (min)<input id="adSz_' + t + '" type="number" min="1" max="30" value="' + thSnz(t) + '" onchange="saveAlarmDefs(1)" style="width:90px"></label>'; }).join('') + '</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap">' + ['lakeside', 'luggage', 'travel', 'commute', 'classend'].map(function (t) { return '<button class="btn" onclick="thPreview(\'' + t + '\')">Preview ' + TH_NAMES[t] + '</button>'; }).join('') + '</div></div>'
-      + '<div style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap"><button class="btn pri" onclick="saveAlarmDefs()">Save defaults</button><button class="btn" onclick="resetAlarmDefs()">Reset to original</button></div></div>';
+      + '<div style="margin-top:8px;display:flex;gap:10px;flex-wrap:wrap"><span class="hint" style="align-self:center">Changes here save straight away.</span><button class="btn" onclick="resetAlarmDefs()">Reset to original</button></div></div>';
     return _settings() + card + toneCard();
   };
-  window.saveAlarmDefs = function () {
-    var o = {}; Object.keys(window.ALARM_LBL).forEach(function (k) { o[k] = { on: $('adOn_' + k).checked, name: $('adNm_' + k).value.trim() || ALARM_DEF[k].name, theme: $('adTh_' + k) ? $('adTh_' + k).value : 'std' }; });
-    try { var _o0 = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; if (_o0._ov) o._ov = _o0._ov; if (_o0._st) o._st = _o0._st; if (_o0._wk) o._wk = _o0._wk; if (_o0._pw) o._pw = _o0._pw; if (_o0._lc) o._lc = _o0._lc; if (_o0._cx) o._cx = _o0._cx; if (_o0._hd) o._hd = _o0._hd; } catch (e) {} o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
-    var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); toast('Default alarm settings saved'); render();
+  window.saveAlarmDefs = function (quiet) {
+    if (!$('adOn_start')) return;
+    var o = {}; try { o = JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) { o = {}; }   // keep everything else stored here (archive dates, to-dos, group billing...)
+    Object.keys(window.ALARM_LBL).forEach(function (k) { o[k] = { on: $('adOn_' + k).checked, name: $('adNm_' + k).value.trim() || ALARM_DEF[k].name, theme: $('adTh_' + k) ? $('adTh_' + k).value : 'std' }; });
+    o._weather = $('adWx').checked; o._snz = {}; ['lakeside', 'luggage', 'travel', 'commute', 'classend'].forEach(function (t) { var v = +$('adSz_' + t).value; if (v >= 1 && v <= 30) o._snz[t] = v; });
+    var js = JSON.stringify(o); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); stash(); toast(quiet ? 'Saved' : 'Default alarm settings saved'); render();
   };
-  window.resetAlarmDefs = function () { S.settings = S.settings || {}; var _k = {}; try { var _o1 = JSON.parse(S.settings.alarmDefaults || '{}') || {}; if (_o1._ov) _k._ov = _o1._ov; if (_o1._st) _k._st = _o1._st; if (_o1._wk) _k._wk = _o1._wk; if (_o1._pw) _k._pw = _o1._pw; if (_o1._lc) _k._lc = _o1._lc; if (_o1._cx) _k._cx = _o1._cx; if (_o1._hd) _k._hd = _o1._hd; } catch (e) {} var _js = Object.keys(_k).length ? JSON.stringify(_k) : ''; S.settings.alarmDefaults = _js; op('saveSettings', { alarmDefaults: _js }); stash(); toast('Defaults restored'); render(); };
+  window.resetAlarmDefs = function () { S.settings = S.settings || {}; var _k = {}; try { var _o1 = JSON.parse(S.settings.alarmDefaults || '{}') || {}; Object.keys(_o1).forEach(function (x) { if (x.charAt(0) === '_' && x !== '_weather' && x !== '_snz') _k[x] = _o1[x]; }); } catch (e) {} var _js = Object.keys(_k).length ? JSON.stringify(_k) : ''; S.settings.alarmDefaults = _js; op('saveSettings', { alarmDefaults: _js }); stash(); toast('Defaults restored'); render(); };
 
   function ti() { try { return JSON.parse(AndroidAlarm.toneInfo()); } catch (e) { return null; } }
   function mmss(s) { s = Math.max(0, Math.round(+s || 0)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
