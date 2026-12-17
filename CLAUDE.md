@@ -67,7 +67,7 @@ At the end of every session, before the last reply, update **Current Status** be
 
 ## Current Status
 _Last updated: 2026-12-17_
-- Done in Version 168 (branch `claude/fix-saves-alarms`, not yet merged to `main`). Small edits to existing code only:
+- Done in Version 168 (merged to `main` 2026-12-17, live on Netlify once deployed). Small edits to existing code only:
   - Fixed: saves (students, planner, classes) vanished from the screen. A `load` already in flight when the user saved came back with the older sheet copy and overwrote `S`, and nothing reloaded afterwards. `reload()` now drops a reply that started before a save (`wgen` counter in index.html) and loads again once the queue is sent. `call()` no longer replaces `S` while saves are queued.
   - Fixed: Planner settings → Alarm → "Class start" tick unticked itself. It only saved with "Save defaults", and Close or any redraw threw it away. Every field in Default alarm settings now saves on change (`saveAlarmDefs(1)`). `saveAlarmDefs` and `resetAlarmDefs` used to rebuild `alarmDefaults` from a short whitelist, deleting `_ar`, `_td`, `_gb` and other underscore keys. They now keep everything.
   - Fixed: cancelling or deleting a replacement class left its original date as "Replaced". `unReplace()` and `fixReplaced()` in planner2.js (they wrap `op` and `render`) set the original lesson's note to "Cancelled", unless another live replacement for that date exists. Data that was already wrong is corrected on the next render. Not handled: un-cancelling the replacement does not turn the original back to "Replaced".
@@ -75,7 +75,7 @@ _Last updated: 2026-12-17_
   - Fixed: a group class rang one start alarm and one end alarm per student. It now rings once per group, keyed by `grpKey()`, start and end minute, and the alarm is titled with the group name.
   - Phones up to 430px wide: Attendance title, Report/Daily/Records, day picker and extra-class row, and the Planner week label, now wrap instead of spilling past the edge. This is one block, kept last in the CSS.
   - Checked with Playwright and a mocked backend (slow-load race, settings tick, alarm list, replacement cancel, layout scan at 360/393/412/800px). Not checked on a real phone or the live Apps Script.
-- Next task: merge `claude/fix-saves-alarms` to `main` once the user agrees. Then, on the phone, check that a new student or planner item stays after saving, that the class start tick stays ticked, and the late-class and group end alarms.
+- Next task: on the phone, check that a new student or planner item stays after saving, that the class start tick stays ticked, and the late-class and group end alarms.
 - Done in Version 167 (merged to `main`, live on Netlify once deployed):
   - Phones: the Attendance reminder buttons keep their words inside (flex row that wraps; block at the end of the CSS).
   - Android app only (`window.AndroidAlarm`): dashboard "Pending events" card (pink, `.pendc`), above Outstanding, listing From-message messages still waiting, reading, failed or not yet saved (`pendingCard()` in v38.js). It disappears when the queue (`sd_msgq`) is empty. A message now stays in the queue until its events are saved: `mqHold` keeps it while its form is open, `mqDone()` removes it after the holiday save (planner2.js commit, note starting "Message: "), class-dates save (`schedSave`) or replacement/extra class save (`applyClasses`). Messages read without the AI are queued the same way.
