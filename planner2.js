@@ -286,24 +286,30 @@
     });
     /* a Student Holiday rings no alarm: its classes simply drop out of the planner and stop ringing */
     var on; try { on = localStorage.getItem('sd_endalarm') !== 'off'; } catch (e) { on = true; }
-    for (var i = 0; i < 14; i++) {
+    for (var i = -1; i < 14; i++) {   // yesterday too, only for a class that ends after midnight (its end alarm is today)
       var d = addD(today, i), cls = classesOn(d);
-      var aw = D.wake.on ? window.autoWake(d) : null;
+      if (i < 0) cls = cls.filter(function (c) { return c.em >= 1440; });
+      var aw = i >= 0 && D.wake.on ? window.autoWake(d) : null;
       if (aw) out.push({ id: 'wk-' + d, theme: thRes({ category: 'wake' }), title: fmtName(D.wake.name, {}), date: d, time: aw.time, category: 'wake', alarm: 1, deviceId: '', virtual: 1, note: 'Automatic: ' + aw.off + ' min before the first ' + (aw.kind === 'commute' ? 'commute' : 'class') });
       var cms = commutesFor(cls, d), cmAt = {};
       cms.forEach(function (m) { (m.group || [m]).forEach(function (g) { cmAt[g.sid + '@' + g.order] = 1; }); });
       /* class start: rings for every class when switched on in Settings, for a student whose own class start switch is on, and always for a class that has a commute before it (classes only, never Personal events) */
-      cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0; })).forEach(function (c) {
+      var stSeen = {};
+      if (i >= 0) cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0; })).forEach(function (c) {
         var ovS = evOv(c.id, 's'), sc = Object.assign({}, stCfg(c.sid, 's'), ovS);
         if (!D.start.on && !cmAt[c.sid + '@' + c.sm] && !(window.stStartOn && stStartOn(stCfg(c.sid, 's')))) return;
-        out.push({ id: 'st-' + c.id, theme: stTh(sc, D.start.theme), toneId: ovS.song ? 'ov:' + c.id + ':s' : (sc.song ? 'st:' + c.sid + ':s' : ''), title: fmtName(sc.name || D.start.name, { title: c.title, time: c.time, classtime: c.time, student: (stu(c.sid) || {}).name }), date: d, time: c.time, category: 'work', alarm: 1, deviceId: '', note: 'Class starts', virtual: 1 });
+        var gk = grpKey(c, d); if (gk) { var gkk = gk.toLowerCase() + '|' + c.sm + '|' + c.em; if (stSeen[gkk]) return; stSeen[gkk] = 1; }   // a group class rings once, not once per student
+        out.push({ id: 'st-' + c.id, theme: stTh(sc, D.start.theme), toneId: ovS.song ? 'ov:' + c.id + ':s' : (sc.song ? 'st:' + c.sid + ':s' : ''), title: fmtName(sc.name || D.start.name, { title: gk ? grpTitle(gk) : c.title, time: c.time, classtime: c.time, student: gk ? grpTitle(gk) : (stu(c.sid) || {}).name }), date: d, time: c.time, category: 'work', alarm: 1, deviceId: '', note: 'Class starts', virtual: 1 });
       });
-      if (D.commute.on) cms.forEach(function (c) {   // rings when it is time to leave
+      if (i >= 0 && D.commute.on) cms.forEach(function (c) {   // rings when it is time to leave
         var s = stu(c.sid) || {}, sc = Object.assign({}, stCfg(c.sid, 'c'), evOv(c.id, 'c')), ovC = evOv(c.id, 'c');
         out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: ovC.song ? 'ov:' + c.id + ':c' : (sc.song ? 'st:' + c.sid + ':c' : ''), title: fmtName(sc.name || D.commute.name, { student: c.names || s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
       });
-      if (on && D.end.on) cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0; })).forEach(function (c) {   // first ring + 3 snoozes of 5 min
-        var ovE = evOv(c.id, 'e'), sc = Object.assign({}, stCfg(c.sid, 'e'), ovE); out.push({ id: 'end-' + c.id, theme: stTh(sc, D.end.theme), toneId: ovE.song ? 'ov:' + c.id + ':e' : (sc.song ? 'st:' + c.sid + ':e' : ''), title: fmtName(sc.name || D.end.name, { title: c.title, time: c.endTime, student: (stu(c.sid) || {}).name }), date: d, time: c.endTime, category: 'work', alarm: 1, deviceId: '', note: c.title, virtual: 1, maxRing: END_RINGS, snoozeMs: END_SNOOZE });
+      var enSeen = {};
+      if (on && D.end.on) cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0 && (i >= 0 || c.em >= 1440); })).forEach(function (c) {   // first ring + 3 snoozes of 5 min
+        var gk = grpKey(c, d); if (gk) { var gkk = gk.toLowerCase() + '|' + c.sm + '|' + c.em; if (enSeen[gkk]) return; enSeen[gkk] = 1; }   // a group class rings once, not once per student
+        var eDay = c.em >= 1440 ? addD(d, Math.floor(c.em / 1440)) : d, eTime = m2t(((c.em % 1440) + 1440) % 1440);   // 22:00 to 00:00 on Wednesday ends at 00:00 on Thursday
+        var ovE = evOv(c.id, 'e'), sc = Object.assign({}, stCfg(c.sid, 'e'), ovE); out.push({ id: 'end-' + c.id, theme: stTh(sc, D.end.theme), toneId: ovE.song ? 'ov:' + c.id + ':e' : (sc.song ? 'st:' + c.sid + ':e' : ''), title: fmtName(sc.name || D.end.name, { title: gk ? grpTitle(gk) : c.title, time: eTime, student: gk ? grpTitle(gk) : (stu(c.sid) || {}).name }), date: eDay, time: eTime, category: 'work', alarm: 1, deviceId: '', note: c.title, virtual: 1, maxRing: END_RINGS, snoozeMs: END_SNOOZE });
       });
     }
     return out;
@@ -423,6 +429,7 @@
     var st = stu(c.sid); if (!st || !window.slotParts || !window.groupsOf || !groupsOf(st).length) return '';
     var pt = slotParts(st, { date: iso }); return pt.length === 1 && /^g:/.test(pt[0].v) ? pt[0].v.slice(2) : '';
   }
+  function grpTitle(g) { return typeof gbName === 'function' ? gbName(g.toLowerCase()) : g; }
   function groupMerge(list, iso) {
     var seen = {}, out = [];
     list.forEach(function (c) {
@@ -615,6 +622,32 @@
     else { l = { id: uid(), date: iso, studentId: sid, hours: +s0.defaultHours || 1, status: 'Cancelled', note: 'Replaced', extra: '' }; S.lessons.push(l); }
     op('saveLesson', l);
   };
+  /* ---- a replacement class that is cancelled or deleted: its original class date becomes "Cancelled" again, not "Replaced" ---- */
+  var REPX = /^Replacement class for (\d{2}\/\d{2})/, repSeen = {};
+  function unReplace(x) {   // x: the replacement lesson (or what was kept of it after it was deleted)
+    var m = REPX.exec(x.note || ''); if (!m) return 0;
+    var live = (S.lessons || []).some(function (y) { return y.id !== x.id && y.extra && y.studentId === x.studentId && y.status !== 'Cancelled' && (REPX.exec(y.note || '') || [])[1] === m[1]; });
+    if (live) return 0;   // another replacement for that date is still on
+    var best = null, dist = function (o) { return Math.abs(new Date(o.date) - new Date(x.date)); };
+    (S.lessons || []).forEach(function (o) { if (!o.extra && o.studentId === x.studentId && o.status === 'Cancelled' && o.note === 'Replaced' && dm(String(o.date)) === m[1] && (!best || dist(o) < dist(best))) best = o; });
+    if (!best) return 0;
+    best.note = 'Cancelled'; op('saveLesson', best); return 1;
+  }
+  function fixReplaced() {
+    var n = 0;
+    (S.lessons || []).forEach(function (x) { if (!x.extra || !REPX.test(x.note || '')) return; repSeen[x.id] = { id: x.id, studentId: x.studentId, date: x.date, note: x.note }; if (x.status === 'Cancelled') n += unReplace(x); });
+    if (n) stash();
+  }
+  var op0 = window.op;
+  window.op = function (action, p) {
+    var r = op0.apply(this, arguments);
+    if (action === 'deleteLesson' && p && repSeen[p.id]) { var x = repSeen[p.id]; delete repSeen[p.id]; unReplace(x); stash(); }
+    else if (action === 'saveLesson' && p && p.extra && p.status === 'Cancelled' && REPX.test(p.note || '')) { unReplace(p); }
+    return r;
+  };
+  var render1 = window.render;
+  window.render = function () { try { if (typeof S !== 'undefined' && S && S.lessons) fixReplaced(); } catch (e) {} return render1.apply(this, arguments); };
+
   window.extraCancel = function (lid) {
     var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
     var nt = ((document.getElementById('evNote') || {}).value || '').trim().slice(0, 200);

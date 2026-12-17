@@ -5,18 +5,18 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=167" defer></script>
-<script src="accounts.js?v=167" defer></script>
-<script src="layout.js?v=167" defer></script>
-<script src="planner2.js?v=167" defer></script>
-<script src="v38.js?v=167" defer></script>
-<script src="pay.js?v=167" defer></script>
-<script src="exams.js?v=167" defer></script>
-<script src="portfolio.js?v=167" defer></script>
-<script src="resources.js?v=167" defer></script>
-<script src="reorg.js?v=167" defer></script>
-<script src="sendbills.js?v=167" defer></script>
-<script src="todo.js?v=167" defer></script>
+<script src="lib.js?v=168" defer></script>
+<script src="accounts.js?v=168" defer></script>
+<script src="layout.js?v=168" defer></script>
+<script src="planner2.js?v=168" defer></script>
+<script src="v38.js?v=168" defer></script>
+<script src="pay.js?v=168" defer></script>
+<script src="exams.js?v=168" defer></script>
+<script src="portfolio.js?v=168" defer></script>
+<script src="resources.js?v=168" defer></script>
+<script src="reorg.js?v=168" defer></script>
+<script src="sendbills.js?v=168" defer></script>
+<script src="todo.js?v=168" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -699,6 +699,15 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
 .dash .pendc .pendb{background:#BE123C;border-color:#BE123C;color:#fff}
 /* Android app: long press on a planner event shares it, so the press must not select text */
 [data-ev]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+/* narrow phones (up to 430px wide): rows that ran out of room wrap onto a second line instead of spilling past the edge or cutting words.
+   Keep this block LAST so earlier phone rules cannot undo it. */
+@media (max-width:430px){
+ .ath{flex-wrap:wrap!important;row-gap:2px}
+ .athb{flex-wrap:wrap!important}.athb>.btn.attst{flex:1 1 auto!important}.athb .seg{flex:1 1 auto;display:flex}.athb .seg button{flex:1;padding-left:8px!important;padding-right:8px!important}
+ #view .athd .dpk{padding:0 10px;font-size:14px}#view .athd .dpk svg{display:none}#view .athd{gap:6px}#view .athd>.btn.arw{width:36px;padding:0!important;justify-content:center}
+ #view .trow.xadd{flex-wrap:wrap}#view .trow.xadd #xs{flex:1 1 140px!important}
+ .plnav{flex-wrap:wrap!important}.plnav .pld{flex:1 0 100%!important;order:-1;margin:0 0 2px!important}
+}
 </style>
 </head>
 <body>
@@ -715,7 +724,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 167</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 168</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -956,12 +965,14 @@ document.addEventListener('visibilitychange',function(){if(document.hidden)stash
 function uid(){return window.crypto&&crypto.randomUUID?crypto.randomUUID():'id'+Date.now().toString(36)+Math.random().toString(36).slice(2,10)}
 /* slower actions (forms): wait for the server, which returns fresh data */
 function call(action,p){
-  busy(true);
-  return post(action,p).then(function(j){busy(false);if(j.data){S=j.data;stash()}return j},function(e){busy(false,true);toast(e.message||String(e),true);throw e});
+  busy(true);wgen++;
+  return post(action,p).then(function(j){busy(false);if(j.data){if(sending||pending.length)window.__needReload=1;else{S=j.data;stash()}}return j},function(e){busy(false,true);toast(e.message||String(e),true);throw e});
 }
 /* instant actions (ticks etc.): the screen updates first, saves queue in the background */
 var flushT=null;
+var wgen=0;   // goes up with every save, so a reload that started before the save cannot wipe it off the screen
 function op(action,p){
+  wgen++;
   if(action==='saveLesson'&&p&&p.id)pending=pending.filter(function(o){return !(o.action==='saveLesson'&&o.p&&o.p.id===p.id)});   // keep only the latest save of a lesson
   pending.push({action:action,p:p});saveQ();
   clearTimeout(flushT);flushT=setTimeout(flush,60);   // taps made within 60ms travel in one request
@@ -978,7 +989,9 @@ function flush(){
 }
 function reload(){
   if(sending||pending.length){window.__needReload=1;return Promise.resolve()}
-  window.__lastLoad=Date.now();return post('load').then(function(j){S=j.data;S.plans=S.plans||[];S.expenses=S.expenses||[];window.__fresh=1;stash();busy(false);if(!$('drawer').classList.contains('show'))render();if(window.sdPullTodo)sdPullTodo()});
+  var g=wgen;window.__lastLoad=Date.now();return post('load').then(function(j){
+    if(g!==wgen||sending||pending.length){window.__needReload=1;if(!sending&&!pending.length){window.__needReload=0;return reload()}return}   // a save happened while loading: this copy is older than the screen, so load again after the save
+    S=j.data;S.plans=S.plans||[];S.expenses=S.expenses||[];window.__fresh=1;stash();busy(false);if(!$('drawer').classList.contains('show'))render();if(window.sdPullTodo)sdPullTodo()});
 }
 function toast(m,err){var t=$('toast');t.textContent=m;
   /* the visible toast comes and goes; screen readers hear it through a live region that is always there */
