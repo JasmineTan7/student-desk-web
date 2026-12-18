@@ -211,8 +211,8 @@
     S.students.filter(function (st) { return payerOf(st) === who; }).sort(function (a, b) { return a.name.localeCompare(b.name); })
       .forEach(function (st) { var r = studentRow(st, f, t); if (r) rows.push(r); });
     groupKeys().forEach(function (gk) { if (groupPayers(gk).indexOf(who) >= 0) { var r = groupRow(gk, f, t, who); if (r) rows.push(r); } });
-    var total = Math.round(rows.reduce(function (a, r) { return a + r.amount; }, 0) * 100) / 100, n = rows.reduce(function (a, r) { return a + r.count; }, 0);
-    return { from: f, to: t, who: who, rows: rows, total: total, classes: n, missing: rows.some(function (r) { return r.missing; }) };
+    var total = Math.round(rows.reduce(function (a, r) { return a + r.amount; }, 0) * 100) / 100, n = rows.reduce(function (a, r) { return a + r.count; }, 0), hrs = Math.round(rows.reduce(function (a, r) { return a + r.hours; }, 0) * 100) / 100;
+    return { from: f, to: t, who: who, rows: rows, total: total, classes: n, hours: hrs, missing: rows.some(function (r) { return r.missing; }) };
   }
   window.invoiceData = build;
 
@@ -245,7 +245,7 @@
           + '<div class="invd">' + cellHTML(detailLines(r, true)) + '</div>'
           + '<div class="invtot"><b>Total</b><b>' + num(r.amount) + '</b><span>' + classesTxt(r.count) + '</span></div></div>';
       }).join('')
-      + '<div class="card invc invsum"><div><span>Total Amount</span><b>' + rm(inv.total) + '</b></div><div><span>Total Classes</span><b>' + inv.classes + '</b></div></div>';
+      + '<div class="card invc invsum"><div><span>Total Amount</span><b>' + rm(inv.total) + '</b></div><div><span>Total Classes</span><b>' + inv.classes + '</b></div><div><span>Total Billable Hours</span><b>' + hrsTxt(inv.hours) + '</b></div></div>';
   }
   var css = document.createElement('style');
   css.textContent = '.invh{display:grid;gap:4px;margin:14px 0 10px;font-size:14px}.invh div{display:grid;grid-template-columns:110px 14px 1fr}'
@@ -328,7 +328,8 @@
     });
     R++;
     put(R, 5, 'Total Amount', {}); put(R, 6, inv.total, { b: 1, rm: 1 }, true); R++;
-    put(R, 5, 'Total Classes', {}); put(R, 6, inv.classes, { b: 1 }, true);
+    put(R, 5, 'Total Classes', {}); put(R, 6, inv.classes, { b: 1 }, true); R++;
+    put(R, 5, 'Total Billable Hours', {}); put(R, 6, inv.hours, { b: 1 }, true);
     var col = function (c) { return String.fromCharCode(65 + c); };
     var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"/></sheetViews>'
       + '<cols><col min="1" max="1" width="14" customWidth="1"/><col min="2" max="2" width="6" customWidth="1"/><col min="3" max="3" width="22" customWidth="1"/><col min="4" max="4" width="14" customWidth="1"/><col min="5" max="5" width="12" customWidth="1"/><col min="6" max="6" width="17" customWidth="1"/><col min="7" max="7" width="30" customWidth="1"/></cols><sheetData>'
@@ -370,7 +371,7 @@
     });
     Rp.table([{ key: 'a', label: 'Class Name (1-to-1 / Group)', w: 2.8 }, { key: 'b', label: 'Weekly Class (Day / Time)', w: 2.8 }, { key: 'c', label: 'Billable Hours', w: 1.4, align: 'right' }, { key: 'r', label: 'Hourly Rate (RM)', w: 1.5, align: 'right' }, { key: 'd', label: 'Syllabus & Subject', w: 2.2 }, { key: 'e', label: 'Details', w: 4.4 }], rows, { size: 8.5 });
     Rp.space(6);
-    Rp.table([{ key: 'k', label: 'Summary', w: 3 }, { key: 'v', label: '', w: 2, align: 'right' }], [{ k: 'Total Amount', v: rm(inv.total), __type: 'total' }, { k: 'Total Classes', v: String(inv.classes), __type: 'total' }], { size: 10 });
+    Rp.table([{ key: 'k', label: 'Summary', w: 3 }, { key: 'v', label: '', w: 2, align: 'right' }], [{ k: 'Total Amount', v: rm(inv.total), __type: 'total' }, { k: 'Total Classes', v: String(inv.classes), __type: 'total' }, { k: 'Total Billable Hours', v: hrsTxt(inv.hours), __type: 'total' }], { size: 10 });
     return Rp.finish().blob();
   }
 
