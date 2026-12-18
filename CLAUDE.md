@@ -69,13 +69,13 @@ At the end of every session, before the last reply, update **Current Status** be
 
 ## Current Status
 _Last updated: 2026-12-18_
-- Done in Version 169 (branch `claude/issue-invoice`, not yet merged to `main`):
+- Done in Version 169 (merged to `main` 2026-12-18, live on Netlify once deployed):
   - Billing → "Issue invoice" (after Send bills): pick a start date, an end date and a Bill to, see the invoice, then Download Excel or Download PDF. The layout follows the user's paper invoice: Invoice Period / Bill To, then Class Name (1-to-1 / Group), Weekly Class (Day/Time), Billable Hours, Syllabus & Subject, and Details (Class conducted on, Class cancelled, Extra class, Trial class).
   - Rules: billable hours count Present lessons in the period, including replacement and extra classes. A group is counted once per class, as in `groupItems`. A regular class that is cancelled, or a past class day left unticked, is listed as cancelled. A "Replaced" class reads "18/12 class was replaced on 10/12 at 2:00 PM to 4:00 PM", matched through the replacement's "Replacement class for DD/MM" note. A group row lists its students with "(joined d/m)": the student's start date, or else their first lesson in the group. AS and A2 print as "A Levels". A student whose only lesson in the period is the trial gets just the "Trial class" section.
   - New: Students → edit → "Trial class (DD/MM/YY, optional)", stored as `_tr` in alarmDefaults (no Apps Script change).
   - Phones up to 430px: the four Billing buttons sit in two rows of two.
   - Checked with Playwright and a mocked backend, using the user's own example (Ali, O27 Physics, Lily), at 360px and 1280px. The .xlsx was opened with openpyxl and printed through LibreOffice (one landscape A4 page). Not checked: opening it in Microsoft Excel, and the Android app saving it to Downloads.
-- Next task: merge `claude/issue-invoice` once the user agrees, then issue a real invoice on the phone.
+- Next task: issue a real invoice on the phone (Excel and PDF), and open the Excel file in Microsoft Excel.
 - Done in Version 168 (merged to `main` 2026-12-17, live on Netlify once deployed). Small edits to existing code only:
   - Fixed: saves (students, planner, classes) vanished from the screen. A `load` already in flight when the user saved came back with the older sheet copy and overwrote `S`, and nothing reloaded afterwards. `reload()` now drops a reply that started before a save (`wgen` counter in index.html) and loads again once the queue is sent. `call()` no longer replaces `S` while saves are queued.
   - Fixed: Planner settings → Alarm → "Class start" tick unticked itself. It only saved with "Save defaults", and Close or any redraw threw it away. Every field in Default alarm settings now saves on change (`saveAlarmDefs(1)`). `saveAlarmDefs` and `resetAlarmDefs` used to rebuild `alarmDefaults` from a short whitelist, deleting `_ar`, `_td`, `_gb` and other underscore keys. They now keep everything.
