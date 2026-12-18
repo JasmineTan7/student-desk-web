@@ -83,7 +83,7 @@
     /* regular (weekly) classes, day by day */
     var reg = {}; inP.forEach(function (l) { if (!l.extra) reg[l.date] = l; });
     var schedDates = datesIn(f, t).filter(function (iso) {
-      if (!isActiveOn(st, iso) || schedDays(st).indexOf(dowOf(iso)) < 0 || !regTime(st, iso).t) return false;
+      if (!isActiveOn(st, iso) || beforeStart(st, iso) || schedDays(st).indexOf(dowOf(iso)) < 0 || !regTime(st, iso).t) return false;
       return !isGroupDay(st, iso);
     });
     var regDates = {}; schedDates.forEach(function (d) { regDates[d] = 1; }); Object.keys(reg).forEach(function (d) { if (!isGroupDay(st, d)) regDates[d] = 1; });
@@ -95,10 +95,11 @@
         return;
       }
       if (!l && iso > today) return;   // not happened yet
+      if (beforeStart(st, iso)) return;   // before the student started: never a cancelled class
       if (l && l.status === 'Scheduled') return;
       var note = l ? String(l.note || '') : '';
       if (note === 'Replaced') { var x = repFor(iso); cancelled.push(d2(iso) + ' class was replaced' + (x ? ' on ' + repTxt(x) : '')); return; }
-      cancelled.push(d2(iso) + (note && note !== 'Cancelled' ? ' (' + note + ')' : ''));
+      cancelled.push({ s: d2(iso), why: note && note !== 'Cancelled' ? note : '' });
     });
     /* extra classes in the period (replacement classes are counted here and named under the class they replace) */
     inP.filter(function (l) { return l.extra && billable(l); }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).forEach(function (l) {
@@ -137,14 +138,14 @@
         if (l.studentId !== st.id || l.extra || l.date < f || l.date > t) return;
         var fr = grpFrac(st, l, gk); if (fr <= 0) return;
         if (billable(l)) { var h = Math.round(+l.hours * fr * 100) / 100; if (!byD[l.date] || h > byD[l.date]) byD[l.date] = h; }
-        else if (l.status === 'Cancelled') cancNote[l.date] = String(l.note || '');
+        else if (l.status === 'Cancelled' && !beforeStart(st, l.date)) cancNote[l.date] = String(l.note || '');
       });
     });
     /* days the group was due to meet: a member active that day whose slot that weekday is this group */
     var due = {};
     datesIn(f, t).forEach(function (iso) {
       mem.forEach(function (st) {
-        if (!isActiveOn(st, iso) || schedDays(st).indexOf(dowOf(iso)) < 0 || !regTime(st, iso).t) return;
+        if (!isActiveOn(st, iso) || beforeStart(st, iso) || schedDays(st).indexOf(dowOf(iso)) < 0 || !regTime(st, iso).t) return;
         if (grpFrac(st, { date: iso, extra: '' }, gk) > 0) due[iso] = 1;
       });
     });
@@ -153,7 +154,7 @@
       if (byD[iso]) return;
       if (iso > today && !cancNote.hasOwnProperty(iso)) return;
       var n = cancNote[iso] || '';
-      cancelled.push(d2(iso) + (n && n !== 'Cancelled' && n !== 'Replaced' ? ' (' + n + ')' : ''));
+      cancelled.push({ s: d2(iso), why: n && n !== 'Cancelled' && n !== 'Replaced' ? n : '' });
     });
     if (!conducted.length && !cancelled.length) return null;
     /* students and the day each joined the class */
@@ -190,12 +191,13 @@
 
   /* ---------- the lines of each cell (same for the screen, Excel and PDF) ---------- */
   function nameLines(r) { return r.members ? [{ s: r.name, b: 1 }, { s: 'Students' }].concat(r.members.map(function (m) { return { s: m }; })) : [{ s: r.name, b: 1 }]; }
-  function detailLines(r) {
+  /* why: true adds the reason of each cancelled class, e.g. "9/12 (student is sick)". Screen and Excel show reasons; the PDF does not. */
+  function detailLines(r, why) {
     var out = [];
     r.sec.forEach(function (s, i) {
       if (i) out.push({ s: '' });
       out.push({ s: s.t + (s.t === 'Trial class' ? '' : ':'), b: 1 });
-      if (s.i.length) s.i.forEach(function (x) { out.push({ s: x }); }); else out.push({ s: 'None', it: 1 });
+      if (s.i.length) s.i.forEach(function (x) { out.push({ s: typeof x === 'string' ? x : x.s + (why && x.why ? ' (' + x.why + ')' : '') }); }); else out.push({ s: 'None', it: 1 });
     });
     return out;
   }
@@ -210,7 +212,7 @@
         return '<div class="card invc"><div class="invn">' + cellHTML(nameLines(r)) + '</div><dl>'
           + '<dt>Weekly Class (Day/Time)</dt><dd>' + (cellHTML(r.weekly.map(function (w) { return { s: w }; })) || '–') + '</dd>'
           + '<dt>Billable Hours</dt><dd>' + hrsTxt(r.hours) + '</dd><dt>Syllabus &amp; Subject</dt><dd>' + (esc(r.syl) || '–') + '</dd></dl>'
-          + '<div class="invd">' + cellHTML(detailLines(r)) + '</div></div>';
+          + '<div class="invd">' + cellHTML(detailLines(r, true)) + '</div></div>';
       }).join('');
   }
   var css = document.createElement('style');
@@ -265,7 +267,7 @@
     put(R, 1, '', 1 + 4 + 3); merges.push('A' + (R + 1) + ':B' + (R + 1));
     R++;
     inv.rows.forEach(function (r) {
-      var cols = [nameLines(r), r.weekly.map(function (w) { return { s: w }; }), [{ s: r.hours, num: 1 }], [{ s: r.syl }], detailLines(r)];
+      var cols = [nameLines(r), r.weekly.map(function (w) { return { s: w }; }), [{ s: r.hours, num: 1 }], [{ s: r.syl }], detailLines(r, true)];
       var n = Math.max.apply(null, cols.map(function (c) { return c.length; })), start = R;
       for (var i = 0; i < n; i++) {
         cols.forEach(function (c, k) {
@@ -316,7 +318,7 @@
     var Rp = new SDLib.Report({ title: 'Invoice', subtitle: 'Invoice Period: ' + dmyLong(inv.from) + ' to ' + dmyLong(inv.to) + '    Bill To: ' + inv.who, footer: 'Invoice · ' + inv.who });
     var txt = function (ls) { return ls.map(function (l) { return l.s === '' ? ' ' : String(l.s); }).join('\n'); };
     Rp.table([{ key: 'a', label: 'Class Name (1-to-1 / Group)', w: 3 }, { key: 'b', label: 'Weekly Class (Day/Time)', w: 3.2 }, { key: 'c', label: 'Billable Hours', w: 1.4, align: 'right' }, { key: 'd', label: 'Syllabus & Subject', w: 2.4 }, { key: 'e', label: 'Details', w: 5 }],
-      inv.rows.map(function (r) { return { a: txt(nameLines(r)), b: r.weekly.join('\n'), c: hrsTxt(r.hours), d: r.syl, e: txt(detailLines(r)) }; }), { size: 8.5 });
+      inv.rows.map(function (r) { return { a: txt(nameLines(r)), b: r.weekly.join('\n'), c: hrsTxt(r.hours), d: r.syl, e: txt(detailLines(r, false)) }; }), { size: 8.5 });
     return Rp.finish().blob();
   }
 

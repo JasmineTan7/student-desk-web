@@ -603,6 +603,7 @@
     var s0 = stu(sid); if (!s0) return;
     var l = (S.lessons || []).filter(function (x) { return x.date === iso && x.studentId === sid && !x.extra; })[0];
     if (on) {
+      if (window.beforeStart && beforeStart(s0, iso)) { toast(s0.name + ' starts on ' + dmy(startOf(s0)) + '. A class before that cannot be cancelled.', true); return; }
       if (l && billable(l)) { toast('This class is already marked as attended. Untick it in Attendance first.', true); return; }
       var nt = ((document.getElementById('evNote') || {}).value || '').trim().slice(0, 300);   // the note typed on this screen goes with the cancelled lesson
       if (l) { l.status = 'Cancelled'; l.note = nt || (HOLN.indexOf(l.note) < 0 && l.note) || 'Cancelled'; }
