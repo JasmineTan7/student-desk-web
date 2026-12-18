@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=169" defer></script>
-<script src="accounts.js?v=169" defer></script>
-<script src="layout.js?v=169" defer></script>
-<script src="planner2.js?v=169" defer></script>
-<script src="v38.js?v=169" defer></script>
-<script src="pay.js?v=169" defer></script>
-<script src="exams.js?v=169" defer></script>
-<script src="portfolio.js?v=169" defer></script>
-<script src="resources.js?v=169" defer></script>
-<script src="reorg.js?v=169" defer></script>
-<script src="sendbills.js?v=169" defer></script>
-<script src="invoice.js?v=169" defer></script>
-<script src="todo.js?v=169" defer></script>
+<script src="lib.js?v=170" defer></script>
+<script src="accounts.js?v=170" defer></script>
+<script src="layout.js?v=170" defer></script>
+<script src="planner2.js?v=170" defer></script>
+<script src="v38.js?v=170" defer></script>
+<script src="pay.js?v=170" defer></script>
+<script src="exams.js?v=170" defer></script>
+<script src="portfolio.js?v=170" defer></script>
+<script src="resources.js?v=170" defer></script>
+<script src="reorg.js?v=170" defer></script>
+<script src="sendbills.js?v=170" defer></script>
+<script src="invoice.js?v=170" defer></script>
+<script src="todo.js?v=170" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -725,7 +725,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 169</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 170</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -796,7 +796,17 @@ function addMonthsISO(iso,n){var d=new Date(iso+'T12:00:00Z'),day=d.getUTCDate()
 function setLast(id,iso){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._lc=o._lc||{};if(iso)o._lc[id]=iso;else delete o._lc[id];if(!Object.keys(o._lc).length)delete o._lc;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
 function stState(st){var f=stFrom(st),t=todayISO(),lc=stLast(st);if(lc&&t>lc)return t>addMonthsISO(lc,6)?'removed':'archived';if(f&&f<=t)return'active';if(f)return stFlag(st)?'upcoming':'archived';return stFlag(st)?'active':'archived'}
 function isActive(st){return stState(st)==='active'}
-function isActiveOn(st,iso){var lc=stLast(st);if(lc&&iso>lc)return false;var f=stFrom(st);if(f)return iso>=f;if(stFlag(st))return true;var a=arMap()[st.id];return !!a&&iso<=a}
+/* the day the student starts (_sd: {studentId:'yyyy-mm-dd'}), kept for good, past or future. Before it the student's classes are not listed and cannot be cancelled.
+   An attended lesson before it moves it back (the student evidently had a class by then). */
+var _sdC={s:null,o:{}},_fpC={k:null,o:{}};
+function sdMap(){var s=(S.settings||{}).alarmDefaults||'';if(s!==_sdC.s){_sdC.s=s;try{_sdC.o=(JSON.parse(s||'{}')||{})._sd||{}}catch(e){_sdC.o={}}}return _sdC.o}
+function firstPresent(id){var L=S.lessons||[],k=[L.length,typeof wgen==='undefined'?0:wgen].join('|');if(_fpC.k!==k||_fpC.l!==L){_fpC.k=k;_fpC.l=L;_fpC.o={};L.forEach(function(l){if(l.status==='Present'&&(!_fpC.o[l.studentId]||String(l.date)<_fpC.o[l.studentId]))_fpC.o[l.studentId]=String(l.date)})}return _fpC.o[id]||''}
+function sdOf(st){var a=sdMap()[st.id]||'',p=firstPresent(st.id);return a&&p&&p<a?p:a}
+/* where cancelled lessons start counting: the start date; without one, the first attended lesson, then the first rate date */
+function startOf(st){return sdOf(st)||firstPresent(st.id)||((ratesOf(st.id)[0]||{}).effectiveFrom)||''}
+function beforeStart(st,iso){var s=st&&startOf(st);return !!s&&String(iso)<s}
+function setSd(id,iso){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._sd=o._sd||{};if((o._sd[id]||'')===(iso||''))return;if(iso)o._sd[id]=iso;else delete o._sd[id];if(!Object.keys(o._sd).length)delete o._sd;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
+function isActiveOn(st,iso){var sd=sdOf(st);if(sd&&iso<sd)return false;var lc=stLast(st);if(lc&&iso>lc)return false;var f=stFrom(st);if(f)return iso>=f;if(stFlag(st))return true;var a=arMap()[st.id];return !!a&&iso<=a}
 /* the day a student was archived: classes up to that day can still be marked in Attendance, so the month's bill is complete */
 function arMap(){try{return (JSON.parse((S.settings||{}).alarmDefaults||'{}')||{})._ar||{}}catch(e){return {}}}
 function setArch(id,iso){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._ar=o._ar||{};if(iso)o._ar[id]=iso;else delete o._ar[id];if(!Object.keys(o._ar).length)delete o._ar;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
@@ -1204,6 +1214,8 @@ function saveLesson(id){
   var o={id:id||uid(),date:$('lDate').value,studentId:$('lStu').value,hours:+$('lHrs').value,status:$('lSta').value,note:$('lNote').value.trim(),extra:(S.lessons.find(function(x){return x.id===id})||{}).extra||'',time:(S.lessons.find(function(x){return x.id===id})||{}).time||''};
   if(!/^\d{4}-\d{2}-\d{2}$/.test(o.date)){toast('Enter the lesson date.',true);return}
   if(!(o.hours>0)){toast('Hours must be greater than 0.',true);return}
+  var lst=S.students.find(function(x){return x.id===o.studentId});
+  if(o.status==='Cancelled'&&!o.extra&&beforeStart(lst,o.date)){toast(lst.name+' starts on '+dmy(startOf(lst))+'. A class before that cannot be cancelled.',true);return}
   var ix=S.lessons.findIndex(function(x){return x.id===o.id});
   if(ix>=0)S.lessons[ix]=Object.assign({},S.lessons[ix],o);else S.lessons.push(o);
   op('saveLesson',o);stash();closeDrawer();toast('Lesson saved');render();   // shows at once; the sheet updates in the background
@@ -1253,7 +1265,7 @@ function studentForm(id){
    +'<div><label>Status</label><select id="sAct" onchange="stDateHint()"><option value="1"'+(stState(s)==='archived'?'':' selected')+'>Active</option><option value="0"'+(stState(s)==='archived'?' selected':'')+'>Archived</option></select></div></div>'
    +'<div><label>Payment</label><select id="sPay"><option value="m"'+(isWeekly(s)?'':' selected')+'>Monthly</option><option value="w"'+(isWeekly(s)?' selected':'')+'>Weekly (a bill every week)</option></select></div>'
    +'<div id="sLastBox"><label>Last class (DD/MM/YY, optional)</label><input id="sLast" placeholder="DD/MM/YY" inputmode="numeric" maxlength="8" value="'+(stLast(s)?dmy(stLast(s)):'')+'"><div class="hint">For short-term students. After this day the student is archived automatically, and 6 months later removed from the lists (past lessons and bills are kept). Clear the date to make the student long-term.</div></div>'
-   +'<div><label id="sFromLb">Starts on (DD/MM/YY)</label><input id="sFrom" placeholder="DD/MM/YY" inputmode="numeric" maxlength="8" value="'+(stFrom(s)>todayISO()?dmy(stFrom(s)):'')+'"><div class="hint" id="sFromHint"></div></div>'
+   +'<div><label id="sFromLb">Starts on (DD/MM/YY)</label><input id="sFrom" placeholder="DD/MM/YY" inputmode="numeric" maxlength="8" value="'+((s.id&&stFlag(s)&&(sdMap()[s.id]||stFrom(s)))?dmy(sdMap()[s.id]||stFrom(s)):(stFrom(s)>todayISO()?dmy(stFrom(s)):''))+'"><div class="hint" id="sFromHint"></div></div>'
    +'<div><label>Weekly class days</label><div class="days">'+DOW7.map(function(d){return '<label class="chk day"><input type="checkbox" class="dayc" onchange="timesRefresh()" value="'+d+'"'+(schedDays(s).indexOf(d)>=0?' checked':'')+'> '+d+'</label>'}).join('')+'</div><div class="hint">The student appears on that day\'s attendance tick list.</div></div>'
    +'<div><label>Class start time (each day is blocked on the Planner for the lesson hours)</label><div id="sTimes" class="subcols" data-base="'+esc(s.times||'{}')+'" data-basef="'+esc(s.slotFor||'{}')+'"></div></div>'
    +'<div><label>Commute before class</label><select id="sCom"><option value="0"'+(+s.commute?'':' selected')+'>None</option><option value="30"'+(+s.commute===30?' selected':'')+'>30 minutes</option><option value="60"'+(+s.commute===60?' selected':'')+'>1 hour</option></select><div class="hint">Shown on the Planner in a paler Work colour before the class.</div></div>'
@@ -1284,7 +1296,7 @@ function studentForm(id){
     (id?'<button class="btn dng" onclick="delStudent(\''+id+'\')">Delete</button><span style="flex:1"></span>':'')+'<button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="saveStudent(\''+(id||'')+'\')">Save student</button>');
   sylChange();subCols();if($('sGrp')&&$('sGrp').checked)grpRows(groupsOf(s));timesRefresh();stDateHint();if(window.stAlDraw)stAlDraw(s,id);
 }
-function stDateHint(){var a=$('sAct').value==='1';$('sLastBox').style.display=a?'':'none';$('sFromLb').textContent=a?'Starts on (DD/MM/YY, optional)':'Resumes on (DD/MM/YY, optional)';$('sFromHint').textContent=a?'Leave empty if the student starts now. With a date, the student shows as Upcoming and joins attendance, the planner and alarms on that day.':'Leave empty to keep the student archived. With a date (for example the next school year), the student becomes Active again on that day by itself.'}
+function stDateHint(){var a=$('sAct').value==='1';$('sLastBox').style.display=a?'':'none';$('sFromLb').textContent=a?'Starts on (DD/MM/YY, optional)':'Resumes on (DD/MM/YY, optional)';$('sFromHint').textContent=a?'The first class. Before this day the student is not in attendance or the planner, and no class can be marked as cancelled. Leave empty if the student starts today. A future date shows the student as Upcoming until then; it joins attendance, the planner and alarms on that day.':'Leave empty to keep the student archived. With a date (for example the next school year), the student becomes Active again on that day by itself.'}
 function slotOpts(){var o=[],subs=String(($('sSub')&&$('sSub').value)||'').split(',').map(function(x){return x.trim()}).filter(Boolean);subs.forEach(function(x){o.push({v:'s:'+x,l:x})});if($('sGrp')&&$('sGrp').checked)grpVals().forEach(function(g){o.push({v:'g:'+g,l:'Group: '+g})});return o}
 function segRow(op,v,h){return '<div class="segr" style="display:flex;gap:6px;align-items:center;margin-top:4px"><select class="segv" style="flex:1">'+op.map(function(o){return '<option value="'+esc(o.v)+'"'+(o.v===v?' selected':'')+'>'+esc(o.l)+'</option>'}).join('')+'</select><input class="segh" type="number" step="0.25" min="0.25" inputmode="decimal" style="width:80px" value="'+(h||'')+'" oninput="segTot(this)" aria-label="Hours"><span class="sub">h</span><button type="button" class="btn sm" onclick="segDel(this)" aria-label="Remove part">'+SDI.close+'</button></div>'}
 function segTot(el){var w=el.closest('.spl');if(!w)return;var t=0;w.querySelectorAll('.segh').forEach(function(i){t+=+i.value||0});var c=+$('sHrs').value||1,m=w.querySelector('.segt');if(m){m.textContent='Parts add up to '+(Math.round(t*100)/100)+' h of the '+c+' h class.';m.style.color=Math.abs(t-c)<0.001?'':'var(--red)'}}
@@ -1323,7 +1335,7 @@ function saveStudent(id){
   var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,board:$('sBoard').value.trim(),subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),grp:$('sGrp').checked?JSON.stringify(grpVals()):'',slotFor:JSON.stringify(slotVals()),syl2:$('sSyl').value==='AS'?JSON.stringify({syllabus:'A2',sitting:$('sSit2').value,sitYear:$('sYr2').value.trim()}):'',days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
   (function(){var t={};document.querySelectorAll('.dayt').forEach(function(i){if(i.value)t[i.dataset.d]=i.value});p.times=JSON.stringify(t);p.commute=+$('sCom').value||0;p.location=$('sLoc').value.trim();p.address=$('sAddr').value.trim();p.alarmCfg=window.stAlRead?stAlRead():''})();
   if(!p.location){toast('Enter the class location.',true);return}
-  var fromIso='';if($('sFrom').value.trim()){fromIso=parseDMY($('sFrom').value);if(!fromIso){toast('Enter the date as DD/MM/YY, for example 04/01/27.',true);return}if(fromIso<=todayISO()){toast('Choose a date after today, or leave it empty.',true);return}}
+  var fromIso='';if($('sFrom').value.trim()){fromIso=parseDMY($('sFrom').value);if(!fromIso){toast('Enter the date as DD/MM/YY, for example 04/01/27.',true);return}if(fromIso<=todayISO()&&$('sAct').value!=='1'){toast('Choose a date after today, or leave it empty.',true);return}}
   if(!id){
     var iso=parseDMY($('sEff').value);
     if(!iso){toast('Enter the rate start date as DD/MM/YY, for example 01/12/26.',true);return}
@@ -1340,6 +1352,10 @@ function saveStudent(id){
   if(ix>=0)S.students[ix]=Object.assign({},S.students[ix],loc);else{S.students.push(loc);S.rates.push({studentId:nid,effectiveFrom:p.effectiveFrom,rate:+p.rate})}
   if(!id)p.newId=nid;
   var lastIso=(!p.active&&stLast({id:nid})&&stLast({id:nid})<todayISO())?stLast({id:nid}):'';if(p.active&&$('sLast').value.trim()){lastIso=parseDMY($('sLast').value);if(!lastIso){toast('Enter the last class date as DD/MM/YY, for example 20/12/26.',true);return}}
+  var sdIso=p.active?(fromIso||(!id?todayISO():'')):'';   // the start date is remembered for good; a new student left empty starts today
+  if(p.active){setSd(nid,sdIso);if(fromIso&&fromIso<=todayISO())fromIso=''}   // a start date already reached needs no Upcoming state
+  if(sdIso){var pre=S.lessons.filter(function(l){return l.studentId===nid&&!l.extra&&l.status==='Cancelled'&&String(l.date)<sdOf({id:nid})});   // no cancelled class before the student started
+    if(pre.length){S.lessons=S.lessons.filter(function(l){return pre.indexOf(l)<0});pre.forEach(function(l){op('deleteLesson',{id:l.id})})}}
   setStFrom(nid,fromIso);setLast(nid,lastIso);if(!p.active&&wasOn)setArch(nid,todayISO());else if(p.active)setArch(nid,'');setWeekly(nid,$('sPay').value==='w');
   if(phv!==null&&window.pf&&pf.setPhone)pf.setPhone(nid,phv);
   window._stId_new=null;stash();closeDrawer();toast('Student saved');render();
@@ -1501,6 +1517,7 @@ function dailyView(){
 /* Cancel lesson (or, with edit, the Note button on a cancelled lesson): a pop-up with an optional note first. Back changes nothing. */
 function noClass(sid,edit){
   var st=S.students.find(function(x){return x.id===sid}),l0=dayLesson(sid),day=ui.day;
+  if(!edit&&beforeStart(st,day)){toast(st.name+' starts on '+dmy(startOf(st))+'. A class before that cannot be cancelled.',true);return}
   var cur=l0&&l0.status==='Cancelled'&&l0.note&&l0.note!=='Cancelled'?l0.note:'';
   var no=$('mno');no.textContent='Back';
   var p=confirmBox((edit?'Note: ':'Cancel lesson: ')+st.name,'<div class="sub">'+FULLDAY[dowOf(day)]+', '+dmy(day)+'</div><label for="cxN" style="margin-top:10px">Note (optional)</label><textarea id="cxN" maxlength="300" style="min-height:90px" placeholder="For example: student is sick">'+esc(cur)+'</textarea>',edit?'Save note':'Cancel lesson');
@@ -1549,16 +1566,16 @@ function sitLabel(s){var y=String(s.sitYear||'').trim();if(s.syllabus==='Checkpo
 function bullets(s){var seen={};var b=subjects(s).filter(function(n){var k=n.toLowerCase();if(seen[k])return false;seen[k]=1;return true}).map(function(n){return '<i class="bul" title="'+esc(n)+'" style="--bc:'+subjColor(n)+'"></i>'}).join('');return b?'<span class="buls">'+b+'</span>':''}
 function namePill(s){return '<span class="pill" style="--pc:'+sylColor(s)+'">'+esc(s.name)+'</span>'}
 
-/* Cancelled lessons = lessons marked Cancelled (holidays, told in advance), plus scheduled days in the past (from the student's first rate date) with no lesson record. */
+/* Cancelled lessons = lessons marked Cancelled (holidays, told in advance), plus scheduled days in the past with no lesson record, counted from the day the student started (startOf). */
 function missedFor(s,month){
   var t=todayISO(),out=[],last=new Date(Date.UTC(+month.slice(0,4),+month.slice(5),0)).getUTCDate();
   var ds=schedDays(s),rs=ratesOf(s.id);
   if(ds.length&&rs.length)for(var d=1;d<=last;d++){
     var iso=month+'-'+('0'+d).slice(-2);
-    if(!isActiveOn(s,iso)||iso>=t||iso<rs[0].effectiveFrom||ds.indexOf(dowOf(iso))<0)continue;
+    if(!isActiveOn(s,iso)||iso>=t||beforeStart(s,iso)||ds.indexOf(dowOf(iso))<0)continue;
     if(!S.lessons.some(function(l){return l.studentId===s.id&&l.date===iso&&!l.extra}))out.push(iso);
   }
-  S.lessons.forEach(function(l){if(l.studentId===s.id&&String(l.date).indexOf(month)===0&&l.status==='Cancelled')out.push(l.date)});
+  S.lessons.forEach(function(l){if(l.studentId===s.id&&String(l.date).indexOf(month)===0&&l.status==='Cancelled'&&!beforeStart(s,l.date))out.push(l.date)});
   return out.sort();
 }
 function missedCount(month){return S.students.reduce(function(a,s){return a+missedFor(s,month).length},0)}
