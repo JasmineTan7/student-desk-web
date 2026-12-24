@@ -53,7 +53,7 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 | `manifest.webmanifest`, `icon-*.png` | PWA install metadata and icons. |
 | `alarms/` | Full-screen alarm themes (HTML/video) also bundled into the Android app's assets. |
 | `design-system/student-desk/MASTER.md` | Design tokens, button naming and placement rules. Follow it for UI changes. |
-| `studentdesk/` | Older packaged copy (web, Android, `apps-script/Code.gs`) plus setup README. `Code.gs` here is outdated; the live script differs. |
+| `studentdesk/` | Older packaged copy (Android source, `apps-script/Code.gs`) plus setup README. The old web copy was removed in Version 172. `Code.gs` here is outdated; the live script differs. |
 
 ## Conventions and gotchas
 - Pages are functions returning HTML strings; later files wrap earlier ones (`var prev = PAGES.x; PAGES.x = function(){...}`). Load order in `index.html` matters.
@@ -68,7 +68,8 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 At the end of every session, before the last reply, update **Current Status** below: what was done (with the version number), what is not yet verified, and the next task. Commit it with the work and push. A Stop hook in `.claude/settings.json` reminds you when code was committed after the last CLAUDE.md change.
 
 ## Current Status
-_Last updated: 2026-12-18_
+_Last updated: 2026-12-24_
+- Done in Version 172 (branch `claude/att-order-cleanup`, not merged yet): Attendance → Daily lists classes still going ahead (regular, additional, replacement) first, then the add-class row, then a "Cancelled classes" box with every lesson whose status is Cancelled (regular and extra; `cxRows` in `dailyView`). Past days left unticked stay in the top list. Removed unused files: `f9.png`, `g1.png` (old screenshots), `studentdesk/web/` (old copy of the app, not served), `studentdesk/_headers.txt`. Checked with Playwright (Pixel 7, mocked backend): order, cancel moves down, Undo moves back up, no overflow. Not verified on the phone.
 - Done in Version 171 (merged to `main` 2026-12-18, live on Netlify once deployed): invoice has a third summary line, Total Billable Hours (sum of the Billable Hours column), under Total Classes on screen, in Excel and in the PDF. Total Classes stays a class count. Not verified: phone, Microsoft Excel.
 - Done in Version 170 (merged to `main` 2026-12-18, live on Netlify once deployed):
   - Start date remembered for good as `_sd` in alarmDefaults (`sdMap`, `sdOf`, `startOf`, `beforeStart`, `setSd` in index.html). Before, it was kept only while in the future, and saving the student again wiped it. The form always shows it, and past dates are allowed for active students. A new student saved with it empty starts today. Before it, `isActiveOn` is false, so the student is not in Attendance, the Planner or alarms. Cancelling before it is refused in Attendance (`noClass`), Records (`saveLesson`) and the Planner (`clsCancel`). `missedFor` (dashboard, attendance report, Accounts reports) and the invoice count cancelled classes only from `startOf` (start date, else first Present lesson, else first rate date). Saving a start date deletes that student's Cancelled regular lessons dated before it.
