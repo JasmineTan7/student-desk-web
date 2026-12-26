@@ -302,16 +302,19 @@
     function card2(inner) { return '<div id="plBox">' + inner + '</div>'; }
   }
   /* ---- progress notes ---- */
-  function outlineFor2(P, st, subj) {   // topics from the syllabus read for THIS student (board, level, subject); the built-in outline only fits IGCSE
-    var e = P.sylBy && P.sylBy[sylKey(subj)], tp = e && e.topics;
-    if ((!tp || !tp.length) && P.trk.spec && P.trk.spec.topics && sylKey(P.trk.subj) === sylKey(subj)) tp = P.trk.spec.topics;
+  function isCie(b) { b = String(b || ''); return !b.trim() || /cie|cambridge/i.test(b); }
+  function sylKey3(st, subj) { return [st.board, window.resLevel ? resLevel(st.syllabus) : st.syllabus, subj].map(sylKey).join('|'); }   // board | level | subject
+  function outlineFor2(P, st, subj) {   // topics from the syllabus read for THIS student's board, level and subject; the built-in outline is the CIE IGCSE one
+    var e = P.sylBy && P.sylBy[sylKey3(st, subj)], tp = e && e.topics, sp = P.trk.spec;
+    if ((!tp || !tp.length) && isCie(st.board)) { e = P.sylBy && P.sylBy[sylKey(subj)]; tp = e && e.topics; }   // saved before Version 173 under the subject only; only a CIE read returned topics then
+    if ((!tp || !tp.length) && sp && sp.topics && sylKey(P.trk.subj) === sylKey(subj) && (sp.board != null ? sylKey(sp.board) === sylKey(st.board) : isCie(st.board))) tp = sp.topics;
     if (tp && tp.length) {
       var as = st.syllabus === 'AS', a2 = st.syllabus === 'A2';
       var f = tp.filter(function (x) { var lv = x.levels || []; if (!lv.length) return true; if (as) return lv.indexOf('as') >= 0; if (a2) return lv.indexOf('as') < 0; return true; });
       if (!f.length) f = tp;
       return { blocks: f.map(function (x) { return [(x.no + ' ' + x.title).trim()].concat(x.subs && x.subs.length ? x.subs : [x.title]); }) };
     }
-    if (st.syllabus === 'IGCSE' && outlineFor(subj)) return { blocks: outlineFor(subj) };
+    if (st.syllabus === 'IGCSE' && isCie(st.board) && outlineFor(subj)) return { blocks: outlineFor(subj) };
     return null;
   }
   function sylLabel(st, subj) { return [st.board, st.syllabus, subj].filter(Boolean).join(' '); }
@@ -960,12 +963,14 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   P_.selOk = function () { var ids = Array.prototype.slice.call(document.querySelectorAll('.pfEx')).filter(function (c) { return c.checked; }).map(function (c) { return c.value; }); mut(function (P) { P.examSel = ids; }); closeDrawer(); render(); };
 
   /* ---- marks and weights for each paper: read from the syllabus uploaded in Resources ---- */
+  function topicsFrom(j) { return (j.topics || []).map(function (x) { return { no: String(x.no == null ? '' : x.no), title: String(x.title || '').slice(0, 80), levels: x.levels || [], subs: (x.subtopics || []).map(function (u) { return String(u).slice(0, 90); }).slice(0, 40) }; }).filter(function (x) { return x.title; }); }
   function specFrom(j, src, asYear) {
     var sp = { papers: {}, routes: {}, src: src || '', warnings: [], topics: [] };
     var rec = Array.isArray(j.levels) || (j.papers || []).some(function (p) { return p.no != null; });
     if (!rec) {   // the older, simpler answer
       (j.papers || []).forEach(function (p) { var n = +p.n; if (n > 0 && +p.marks > 0) sp.papers[n] = { name: String(p.name || '').slice(0, 60), marks: +p.marks, weight: +p.weight || 0 }; });
       ['C', 'E', 'all'].forEach(function (k) { var r = j.routes && j.routes[k]; if (Array.isArray(r) && r.length) sp.routes[k] = r.map(function (sl) { return [].concat(sl).map(Number).filter(function (x) { return x > 0; }); }).filter(function (sl) { return sl.length; }); });
+      sp.topics = topicsFrom(j);   // other boards (Edexcel and others): topics come back here once the Apps Script asks for them
       return Object.keys(sp.papers).length ? sp : null;
     }
     var ids = (j.levels || []).map(function (l) { return l.id; });
@@ -987,7 +992,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
         if (slots.length) sp.routes[lv[1]] = slots;
       });
     }
-    sp.topics = (j.topics || []).map(function (x) { return { no: String(x.no), title: String(x.title || '').slice(0, 80), levels: x.levels || [], subs: (x.subtopics || []).map(function (u) { return String(u).slice(0, 90); }).slice(0, 40) }; });
+    sp.topics = topicsFrom(j);
     sp.warnings = (j.warnings || []).map(String).slice(0, 12);
     return Object.keys(sp.papers).length ? sp : null;
   }
@@ -1001,8 +1006,11 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
       var j = await post('readDoc', { id: f.id, kind: 'syllabus', subject: subj, board: st.board || '', level: st.syllabus || '' }, 240000), sp = specFrom(j.result || {}, f.name, st.syllabus === 'AS' ? examYears(st)[0] : 0);
       if (!sp) throw new Error('The syllabus did not list paper marks I could read. You can type them in under Review.');
       if (pid() !== sid) return null;
-      var own = !subjIn || sylKey(subj) === sylKey(t.subj);
-      mut(function (P) { P.sylBy = P.sylBy || {}; P.sylBy[sylKey(subj)] = { qual: sp.qual || '', topics: sp.topics || [], src: sp.src }; if (own) P.trk.spec = sp; });
+      var own = !subjIn || sylKey(subj) === sylKey(t.subj), noTp = !(sp.topics && sp.topics.length);
+      sp.board = st.board || '';
+      if (noTp) sp.warnings.push('No topics were read from this syllabus, so Progress Notes cannot list them. Update the Apps Script (readDoc) so it asks for topics, then read the syllabus again.');
+      mut(function (P) { P.sylBy = P.sylBy || {}; P.sylBy[sylKey3(st, subj)] = { qual: sp.qual || '', topics: sp.topics || [], src: sp.src, board: st.board || '' }; if (own) P.trk.spec = sp; });
+      if (noTp && !(own && !subjIn && !fromCalc)) { render(); if (fromCalc && ui.plOpen && $('plBox')) $('dbody').innerHTML = plHtml(sid, get(sid), stuOf(sid)); toast('Syllabus read: marks and weights are linked, but no topics came back, so Progress Notes cannot list them. Update the Apps Script (readDoc) and read it again.', true); return sp; }
       render(); if (fromCalc) { if (ui.plOpen && $('plBox')) $('dbody').innerHTML = plHtml(sid, get(sid), stuOf(sid)); toast('Syllabus read: the calculator and Progress Notes now use its marks, weights and topics.'); } else if (own && !subjIn) P_.specEdit(true); else toast('Syllabus read: marks, weights and topics are now linked to the calculator and Progress Notes.');
       return sp;
     } catch (x) { var m = String(x.message || x); if (/Unknown action/.test(m)) m = 'Your Google Apps Script is not the latest version. Paste in the newest Code.gs and redeploy it (Deploy > Manage deployments > Edit > New version), then try again.'; toast(auto && !subjIn ? 'Could not read the syllabus yet: ' + m : m, true); return null; }
@@ -1023,7 +1031,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     openDrawer('Paper marks and weights', h, '<button class="btn" onclick="pf.specClear()">Use defaults</button><span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.specSave()">Save</button>');
   };
   P_.specSave = function () {
-    var old = get(pid()).trk.spec || {}, sp = { papers: {}, routes: {}, src: old.src || 'entered by hand', qual: old.qual, asYear: old.asYear, topics: old.topics || [], warnings: [] }, al = old.qual === 'AS & A Level';
+    var old = get(pid()).trk.spec || {}, sp = { papers: {}, routes: {}, src: old.src || 'entered by hand', qual: old.qual, asYear: old.asYear, board: old.board, topics: old.topics || [], warnings: [] }, al = old.qual === 'AS & A Level';
     window._spNums.forEach(function (n) {
       var m = +$('spM' + n).value, w = {}, first = null; if (!(m > 0)) return;
       window._spWc.forEach(function (k) { var e = $('spW' + k + n), v = e && e.value !== '' ? +e.value : null; if (v != null && v >= 0) { if (k) w[k] = v; if (first == null) first = v; } });
