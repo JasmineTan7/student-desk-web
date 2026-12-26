@@ -440,7 +440,17 @@
       if (r.vendor && !$('aV').value) $('aV').value = r.vendor;
       if (+r.amount > 0 && !$('aA').value) $('aA').value = r2(+r.amount);
       if (draft.group === 'expense' && $('aC') && !$('aC').value && catById(r.category)) { $('aC').value = r.category; draft.reasonTouched = false; accCatChange(); if (r.reason && $('aR')) $('aR').value = r.reason; }
-      box.textContent = 'Details were read from the receipt. Please check the date, item, amount and category before saving.';
+      /* newer Apps Script (GeminiStructured.gs): document details go into Note, and sums or currency that look wrong are flagged */
+      var DT = { retail_receipt: 'Receipt', tax_invoice: 'SST invoice', invoice: 'Invoice', bank_transfer: 'Bank transfer', ewallet_transfer: 'e-wallet transfer' };
+      var money = function (v) { return 'RM' + r2(+v).toFixed(2); };
+      var nt = [DT[r.document_type] ? DT[r.document_type] + (r.reference ? ' ' + r.reference : '') : (r.reference || ''), r.payment_method || '', +r.tax_amount > 0 ? 'Tax ' + money(r.tax_amount) : '', +r.service_charge > 0 ? 'Service charge ' + money(r.service_charge) : '', +r.discount > 0 ? 'Discount ' + money(r.discount) : ''].filter(Boolean).join(' · ');
+      if (nt && $('aN') && !$('aN').value) $('aN').value = nt.slice(0, 200);
+      var warn = [];
+      if (r.math_verified === false) warn.push('The amounts on the receipt do not add up, so check the total.');
+      if (r.currency && r.currency !== 'MYR') warn.push('The receipt is in ' + r.currency + ', not RM. Enter the amount you paid in RM.');
+      if (r.notes) warn.push(r.notes);
+      box.textContent = 'Details were read from the receipt. Please check the date, item, amount and category before saving.' + (warn.length ? ' ' + warn.join(' ') : '');
+      if (warn.length) box.style.color = 'var(--red)'; else box.style.color = '';
     } catch (x) { box.textContent = 'Could not read the receipt automatically (' + (x.message || 'error') + '). Please fill in the details.'; }
   }
   window.accSave = function () {
