@@ -64,11 +64,18 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - Git: this clone only fetches the branches listed in `remote.origin.fetch`. A new branch pushed with `git push -u` gets no tracking branch, so the Stop hook wrongly says it is unpushed. Fix: `git config --add remote.origin.fetch '+refs/heads/<branch>:refs/remotes/origin/<branch>'`, then `git fetch origin`.
 - Do not commit tooling or skill folders into this repo. The one exception is `.claude/settings.json`, which holds the end-of-session hook below.
 
+## Connectors Rules
+- For this repository, ONLY use the Google Drive connector named "jastanstudentdesk" (`jastanstudentdesk@gmail.com`).
+- Completely ignore "jastanai27" and all other Google connectors.
+- Completely ignore Supabase connectors.
+- If a task seems to require any other connector or account, STOP and ask the user for explicit permission before calling any tool.
+
 ## Session handoff
 At the end of every session, before the last reply, update **Current Status** below: what was done (with the version number), what is not yet verified, and the next task. Commit it with the work and push. A Stop hook in `.claude/settings.json` reminds you when code was committed after the last CLAUDE.md change.
 
 ## Current Status
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-26_
+- In progress, not started in code (branch `claude/edexcel-topics` created, no commits): Edexcel IGCSE Physics progress notes load the CIE outline. Root cause, confirmed with Playwright and the user's 4PH1 PDF: (1) the live Apps Script `readDoc` asks non-CIE syllabuses only for papers and routes, never topics; (2) `specFrom`'s older-answer branch (`!rec`) drops `topics`; (3) `outlineFor2` falls back to the built-in CIE list (`OUT`) for any IGCSE board, and `sylBy` is keyed by subject only. The 4PH1 PDF has clean text: 2 papers (110 marks 61.1%, 70 marks 38.9%), no tiers, 8 numbered topics with lettered (a)–(d) sub-headings. Agreed fix (Version 173): give the user the lines to add topics to the non-CIE prompt in their Apps Script; read `topics` in the `!rec` branch; warn when no topics came back; built-in outline only for CIE (or no board); key saved topics by board, level and subject.
 - Done in Version 172 (merged to `main` 2026-12-24, live once GitHub Pages publishes): Attendance → Daily lists classes still going ahead (regular, additional, replacement) first, then the add-class row, then a "Cancelled classes" box with every lesson whose status is Cancelled (regular and extra; `cxRows` in `dailyView`). Past days left unticked stay in the top list. Removed unused files: `f9.png`, `g1.png` (old screenshots), `studentdesk/web/` (old copy of the app, not served), `studentdesk/_headers.txt`. The Netlify upload hint in Accounts → App version now just says to press Load latest version. The hidden-Netlify-badge script at the end of index.html is harmless and was left. Checked with Playwright (Pixel 7, mocked backend): order, cancel moves down, Undo moves back up, no overflow. Not verified on the phone.
 - Done in Version 171 (merged to `main` 2026-12-18, live once GitHub Pages publishes): invoice has a third summary line, Total Billable Hours (sum of the Billable Hours column), under Total Classes on screen, in Excel and in the PDF. Total Classes stays a class count. Not verified: phone, Microsoft Excel.
 - Done in Version 170 (merged to `main` 2026-12-18, live once GitHub Pages publishes):
