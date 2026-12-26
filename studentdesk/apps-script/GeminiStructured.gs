@@ -94,8 +94,10 @@ function sdPlannerSystem_(today) {
     '3. lesson_type: "replacement" when a class moves to another date (replace, reschedule, make up, swap, postpone): "date" is the NEW class date and "original_date" is the date of the class it replaces. ' +
     '"additional" for an extra class added on top of the normal ones. "holiday" when the student will be absent or the class is off (sick, travel, exam leave, holiday, cancel without a new date): "date" is the first day off and "end_date" the last day (null for one day).\n' +
     '4. Times: convert to 24-hour HH:MM. "10-1130am" is 10:00 to 11:30, "8-10pm" is 20:00 to 22:00, "10.30am" is 10:30, "2pm" is 14:00. A range without am/pm on its first part takes the am/pm of the second unless that would make the start later than the end. start_time and end_time are null when not stated.\n' +
-    '5. Ignore WhatsApp formatting (*bold*, _italic_), greetings, emojis, thanks and other filler. Copy the student name and subject as written, without asterisks.\n' +
-    '6. Never invent a date or time that the message does not give. If the message has no session at all, return an empty sessions list.';
+    '5. Messages come in any style or language (English, Malay, Chinese, short notes, lists, forwarded WhatsApp text with timestamps). A forwarded message\'s own timestamp is when it was sent, not a class date. ' +
+    'Messages often list the regular weekly slot and its dates, then mark ONE or MORE dates with a symbol such as ^ or * whose footnote gives a different time or date: only the marked dates are replacements. When only the time changes, date and original_date are the same day.\n' +
+    '6. Ignore WhatsApp formatting (*bold*, _italic_; a * or ^ right after a date is a marker, not formatting), greetings, emojis, thanks and other filler. Copy the student name and subject as written, without asterisks.\n' +
+    '7. Never invent a date or time that the message does not give. If the message has no session at all, return an empty sessions list.';
 }
 
 /* the AI answer -> the shape applyRead() in v38.js reads: {kind, names, classes:[{orig_date,date,start,end}], from, to, from_time, to_time, summary} */
@@ -105,12 +107,12 @@ function sdPlannerLegacy_(out, today) {
       date: sdDate_(x.date, today), original_date: sdDate_(x.original_date, today), end_date: sdDate_(x.end_date, today),
       start_time: sdTime_(x.start_time), end_time: sdTime_(x.end_time) };
   }).filter(function (x) { return x.date && /^(replacement|additional|holiday)$/.test(x.lesson_type); });
-  var r = { kind: '', names: [], classes: [], from: '', to: '', from_time: '', to_time: '', summary: sdClean_(out.summary), sessions: ss };
+  var r = { kind: 'none', names: [], classes: [], from: '', to: '', from_time: '', to_time: '', summary: sdClean_(out.summary), sessions: ss };
   if (!ss.length) return r;
   var lt = ss[0].lesson_type, same = ss.filter(function (x) { return x.lesson_type === lt; });   // one kind per message, as before: the first one wins
   same.forEach(function (x) { if (x.student_name && r.names.indexOf(x.student_name) < 0) r.names.push(x.student_name); });
   if (lt === 'holiday') {
-    r.kind = 'holiday';
+    r.kind = 'absence';   // the live readHoliday's word for it
     r.from = same.reduce(function (a, x) { return !a || x.date < a ? x.date : a; }, '');
     r.to = same.reduce(function (a, x) { var e = x.end_date && x.end_date >= x.date ? x.end_date : x.date; return e > a ? e : a; }, r.from);
     r.from_time = same[0].start_time; r.to_time = same[0].end_time;
@@ -124,7 +126,7 @@ function sdPlannerLegacy_(out, today) {
 /* p = {text, today, students}; returns the legacy shape plus .model. Throws when both models fail (the caller can then try Groq). */
 function sdPlannerRead_(key, p) {
   var today = sdIsIso_(p.today) ? p.today : sdToday_();
-  var text = String(p.text || '').slice(0, 2500).replace(/\*/g, '');
+  var text = String(p.text || '').slice(0, 2500);   // asterisks stay: a * after a date can mark a replacement
   var names = (p.students || []).map(String).filter(Boolean).slice(0, 300);
   var user = 'Message:\n"""\n' + text + '\n"""' + (names.length ? '\n\nThe tutor\'s students (use one of these names when the message clearly means them): ' + names.join(', ') : '');
   var last;
