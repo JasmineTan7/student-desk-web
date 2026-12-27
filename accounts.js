@@ -384,11 +384,11 @@
     if (draft.group === 'expense') {
       h = '<div><label>Tax category</label><select id="aC" onchange="accCatChange()"><option value="">Choose…</option><optgroup label="Tax-deductible">' + TAXCATS.filter(function (c) { return c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option value="' + c.id + '"' + (c.label === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('')
         + '</optgroup><optgroup label="Not deductible">' + TAXCATS.filter(function (c) { return !c.ded; }).sort(function (x, y) { return x.label.localeCompare(y.label); }).map(function (c) { return '<option value="' + c.id + '"' + (c.label === cur ? ' selected' : '') + '>' + esc(c.label) + '</option>'; }).join('') + '</optgroup></select><div id="aTreat" style="margin-top:6px"></div></div>'
-        + '<div><label>Why this category</label><input id="aR" value="' + esc(reason) + '" oninput="accReasonTouched()"></div>';
+        + '<div><label for="aR">Why this category</label><textarea id="aR" rows="2" style="min-height:44px;resize:none;overflow:hidden;white-space:pre-wrap;overflow-wrap:anywhere" oninput="accReasonTouched()">' + esc(reason) + '</textarea></div>';   // wraps and grows with the text (was a one-line box that scrolled sideways)
     } else if (g.taxCats) {
       h = '<div><label>Type</label><select id="aC">' + g.taxCats.map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('') + '</select></div>';
     } else h = '<div class="hint">Category: <b>' + esc(g.taxCat) + '</b></div>';
-    $('aCatBox').innerHTML = h; treat(); drawDed();
+    $('aCatBox').innerHTML = h; accFitR(); treat(); drawDed();
   }
   function curTaxCat() { var g = GROUPS[draft.group]; if (draft.group === 'expense') { var c = catById(($('aC') || {}).value); return c ? c.label : ''; } return g.taxCats ? (($('aC') || {}).value || '') : g.taxCat; }
   function drawDed() {
@@ -399,9 +399,11 @@
   }
   window.accDedRefresh = function () { drawDed(); };
   window.accDedTouch = function () { draft.dedManual = true; draft.dedVal = $('aDed').checked; drawDed(); };
-  window.accReasonTouched = function () { if (draft) draft.reasonTouched = true; };
+  window.accReasonTouched = function () { if (draft) draft.reasonTouched = true; accFitR(); };
+  /* "Why this category" box: as tall as its text, so nothing scrolls sideways */
+  window.accFitR = function () { var t = $('aR'); if (!t || t.tagName !== 'TEXTAREA') return; t.style.height = 'auto'; t.style.height = (t.scrollHeight + 2) + 'px'; };
   function treat() { drawDed(); var el = $('aTreat'), c = $('aC'); if (!el || !c) return; var cat = catById(c.value); el.innerHTML = cat ? '<span class="badge ' + (cat.ded ? 'b-g' : 'b-r') + '">' + (cat.ded ? 'Tax-deductible' : 'Not deductible') + '</span>' : '<span class="sub">Pick a category to see the tax treatment.</span>'; }
-  window.accCatChange = function () { var cat = catById($('aC').value); if (cat && !draft.reasonTouched && $('aR')) $('aR').value = cat.why; treat(); };
+  window.accCatChange = function () { var cat = catById($('aC').value); if (cat && !draft.reasonTouched && $('aR')) $('aR').value = cat.why; accFitR(); treat(); };
   window.accSuggest = function () { if (draft.group !== 'expense') return; var c = $('aC'); if (!c || c.value) return; var s = suggestCat($('aI').value + ' ' + $('aV').value); if (s) { c.value = s; accCatChange(); } };
 
   async function readFileBytes(file) {
@@ -439,7 +441,7 @@
       if (r.item && !$('aI').value) $('aI').value = r.item;
       if (r.vendor && !$('aV').value) $('aV').value = r.vendor;
       if (+r.amount > 0 && !$('aA').value) $('aA').value = r2(+r.amount);
-      if (draft.group === 'expense' && $('aC') && !$('aC').value && catById(r.category)) { $('aC').value = r.category; draft.reasonTouched = false; accCatChange(); if (r.reason && $('aR')) $('aR').value = r.reason; }
+      if (draft.group === 'expense' && $('aC') && !$('aC').value && catById(r.category)) { $('aC').value = r.category; draft.reasonTouched = false; accCatChange(); if (r.reason && $('aR')) { $('aR').value = r.reason; accFitR(); } }
       /* newer Apps Script (GeminiStructured.gs): document details go into Note, and sums or currency that look wrong are flagged */
       var DT = { retail_receipt: 'Receipt', tax_invoice: 'SST invoice', invoice: 'Invoice', bank_transfer: 'Bank transfer', ewallet_transfer: 'e-wallet transfer' };
       var money = function (v) { return 'RM' + r2(+v).toFixed(2); };
@@ -465,7 +467,7 @@
       files: Object.keys(draft.files).map(function (k) { return draft.files[k]; }) };
     if (draft.group === 'expense') {
       var cat = catById($('aC').value); if (!cat) { toast('Choose the tax category.', true); return; }
-      p.taxCat = cat.label; p.reason = $('aR').value;
+      p.taxCat = cat.label; p.reason = $('aR').value.replace(/\s*\n\s*/g, ' ').trim();
     } else { p.taxCat = g.taxCats ? $('aC').value : g.taxCat; p.reason = ''; }
     var dv = $('aDed').checked; p.deductible = dv ? 1 : 0; p.dedManual = dv !== defaultDed(p.group, p.date, p.taxCat) ? 1 : '';
     p.id = p.id || uid();   // shows at once; the sheet is updated in the background
