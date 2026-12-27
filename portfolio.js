@@ -830,8 +830,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   };
   P_.saveTest = function (id) {
     var o = { id: id || uid(), name: V('pfTn'), date: V('pfTd'), mark: V('pfTm'), total: V('pfTt') };
-    if (!o.name || !o.date) { toast('Add the test name and date.', true); return; }
-    if (o.mark !== '' && (!(+o.total > 0) || +o.mark < 0 || +o.mark > +o.total)) { toast('The mark must be between 0 and the total.', true); return; }
+    if (!formCheck([['pfTn', !o.name, 'Add the test name.'], ['pfTd', !o.date, 'Add the test date.'], ['pfTm', o.mark !== '' && (!(+o.total > 0) || +o.mark < 0 || +o.mark > +o.total), 'The mark must be between 0 and the total.']])) return;
     mut(function (P) { var i = P.tests.findIndex(function (x) { return x.id === o.id; }); if (i < 0) P.tests.push(o); else P.tests[i] = o; }); closeDrawer(); render();
   };
   P_.delTest = function (id) { confirmBox('Delete this test?', '<div class="sub">This cannot be undone.</div>', 'Delete').then(function (ok) { if (!ok) return; mut(function (P) { P.tests = P.tests.filter(function (x) { return x.id !== id; }); }); closeDrawer(); render(); }); };
@@ -855,7 +854,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   };
   P_.trkSave = function () {
     var ps = Array.prototype.slice.call(document.querySelectorAll('.pfPp')).filter(function (c) { return c.checked; }).map(function (c) { return +c.value; });
-    if (!ps.length) { toast('Tick at least one paper.', true); return; }
+    if (!ps.length) { var pp = document.querySelector('.pfPp'); formErr(pp ? (pp.closest('div') || pp) : 'pfSub', 'Tick at least one paper.'); return; }
     mut(function (P) { var t = P.trk; t.papers = ps; t.subj = $('pfSub').value.trim() || t.subj; if (!t.setup) { var cy = +todayISO().slice(0, 4); t.years = []; for (var y = cy - 5; y <= cy; y++) t.years.push(y); } t.setup = 1; });
     ui.pf.y = ''; ui.pf.sit = ''; closeDrawer(); render();
     if (!get(pid()).trk.spec) P_.readSpec(true);   // marks and weights from the uploaded syllabus, when there is one
@@ -902,7 +901,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
 
   /* documents (links to files kept in Google Drive) */
   P_.addDoc = function () { openDrawer('Add document link', field('pfDn', 'Name', '') + field('pfDu', 'Link (Google Drive or any web address)', '', 'url', 'placeholder="https://"'), '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.saveDoc()">+ Link</button>'); };
-  P_.saveDoc = function () { var u = V('pfDu'); if (!/^https?:\/\//i.test(u)) { toast('The link must start with http:// or https://', true); return; } mut(function (P) { P.docs.push({ id: uid(), name: V('pfDn') || u, url: u }); }); closeDrawer(); render(); };
+  P_.saveDoc = function () { var u = V('pfDu'); if (!/^https?:\/\//i.test(u)) { formErr('pfDu', u ? 'The link must start with http:// or https://' : 'Paste the link.'); return; } mut(function (P) { P.docs.push({ id: uid(), name: V('pfDn') || u, url: u }); }); closeDrawer(); render(); };
   P_.delDoc = function (id) { mut(function (P) { P.docs = P.docs.filter(function (d) { return d.id !== id; }); }); render(); };
 
   /* ---- shareable report (text for WhatsApp, or PDF). Billing and documents are off by default. ---- */

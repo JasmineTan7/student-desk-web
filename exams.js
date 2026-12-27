@@ -185,8 +185,7 @@
   };
   window.examSave = function (id) {
     var o = { id: id || uid(), studentId: $('xS').value, level: $('xL').value, subject: $('xJ').value.trim(), paper: $('xP').value.trim(), date: $('xD').value, time: $('xT').value, hours: +$('xH').value || '', venue: $('xV').value.trim(), note: $('xN').value.trim(), board: $('xB').value.trim() };
-    if (!o.subject) { toast('Enter the subject.', true); return; }
-    if (!o.date) { toast('Choose the date.', true); return; }
+    if (!formCheck([['xJ', !o.subject, 'Enter the subject.'], ['xD', !o.date, 'Choose the date.']])) return;
     S.exams = S.exams || [];
     var i = S.exams.findIndex(function (x) { return x.id === o.id; }); if (i < 0) S.exams.push(o); else S.exams[i] = o;
     op('saveExam', o); stash(); closeDrawer(); toast('Exam saved'); render();

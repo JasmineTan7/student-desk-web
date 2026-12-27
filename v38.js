@@ -697,9 +697,8 @@
   };
   window.cfSave = function () {
     var kind = $('cfK').value, sid = $('cfS').value, d = $('cfD').value, st = $('cfT').value, en = $('cfE').value, o = kind === 'replace' ? ($('cfO').value || d) : '';
-    if (!sid) { toast('Choose the student.', true); return; }
-    if (!d || !st || !en) { toast('Add the date, start time and end time.', true); return; }
-    if (t2m(en) <= t2m(st) && !(t2m(en) === 0 && t2m(st) > 0)) { toast('The end time must be after the start time.', true); return; }   // 00:00 after a later start is midnight
+    if (!formCheck([['cfS', !sid, 'Choose the student.'], ['cfD', !d, 'Choose the class date.'], ['cfT', !st, 'Add the start time.'], ['cfE', !en, 'Add the end time.'],
+      ['cfE', st && en && t2m(en) <= t2m(st) && !(t2m(en) === 0 && t2m(st) > 0), 'The end time must be after the start time.']])) return;   // 00:00 after a later start is midnight
     var note = ($('cfN').value || '').trim().slice(0, 200);
     closeDrawer();
     setTimeout(function () { askClasses(kind, [{ orig: o, date: d, start: st, end: en }], sid, note, false, cfNext); }, 60);
@@ -925,7 +924,7 @@
   window.wakeSave = function (iso) {
     var a = window.autoWake(iso); if (!a) { closeDrawer(); return; }
     var v = ($('wkT').value || '').trim(), m = /^(\d{1,2}):(\d{2})$/.exec(v);
-    if (!m || +m[1] > 23 || +m[2] > 59) { toast('Enter the time as HH:MM.', true); return; }
+    if (!m || +m[1] > 23 || +m[2] > 59) { formErr('wkT', 'Enter the time as HH:MM.'); return; }
     var tm = +m[1] * 60 + +m[2];
     if (tm >= a.anchor) { toast('Wake up must be before the ' + (a.kind === 'commute' ? 'commute' : 'class') + '.', true); return; }
     var off = a.anchor - tm, scope = (document.querySelector('input[name="wkS"]:checked') || {}).value || 'day', dw = dowOf(iso);

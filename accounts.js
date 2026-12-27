@@ -463,12 +463,14 @@
   }
   window.accSave = function () {
     var g = GROUPS[draft.group], date = $('aD').value, item = $('aI').value.trim(), amt = +$('aA').value, missing = $('aM').checked;
-    if (draft.busy) { toast('Wait for the upload to finish.', true); return; }
+    if (draft.busy) { formErr('aSlots', 'Wait for the upload to finish, then press Save again.'); return; }
     var lacking = g.docs.filter(function (d) { return !draft.files[d.k]; });
-    if (lacking.length && !missing) { toast('Please attach: ' + lacking.map(function (d) { return d.l; }).join(', ') + '. Or tick “Save without all evidence”.', true); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Enter the purchase date.', true); return; }
-    if (!item) { toast('Enter what was purchased.', true); return; }
-    if (!(amt > 0)) { toast('Enter the amount.', true); return; }
+    if (!formCheck([   // every missing field at once (form checks in index.html)
+      ['aSlots', lacking.length && !missing, 'Please attach: ' + lacking.map(function (d) { return d.l; }).join(', ') + '. Or tick “Save without all evidence”.'],
+      ['aD', !/^\d{4}-\d{2}-\d{2}$/.test(date), 'Enter the purchase date.'],
+      ['aI', !item, 'Enter what was purchased.'],
+      ['aA', !(amt > 0), 'Enter the amount.']
+    ])) return;
     var p = { id: draft.id || undefined, group: draft.group, date: date, item: item, vendor: $('aV').value, amount: amt, note: $('aN').value, missing: lacking.length > 0,
       files: Object.keys(draft.files).map(function (k) { return draft.files[k]; }) };
     if (draft.group === 'expense') {

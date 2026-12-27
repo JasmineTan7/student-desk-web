@@ -5,19 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=178" defer></script>
-<script src="accounts.js?v=178" defer></script>
-<script src="layout.js?v=178" defer></script>
-<script src="planner2.js?v=178" defer></script>
-<script src="v38.js?v=178" defer></script>
-<script src="pay.js?v=178" defer></script>
-<script src="exams.js?v=178" defer></script>
-<script src="portfolio.js?v=178" defer></script>
-<script src="resources.js?v=178" defer></script>
-<script src="reorg.js?v=178" defer></script>
-<script src="sendbills.js?v=178" defer></script>
-<script src="invoice.js?v=178" defer></script>
-<script src="todo.js?v=178" defer></script>
+<script src="lib.js?v=179" defer></script>
+<script src="accounts.js?v=179" defer></script>
+<script src="layout.js?v=179" defer></script>
+<script src="planner2.js?v=179" defer></script>
+<script src="v38.js?v=179" defer></script>
+<script src="pay.js?v=179" defer></script>
+<script src="exams.js?v=179" defer></script>
+<script src="portfolio.js?v=179" defer></script>
+<script src="resources.js?v=179" defer></script>
+<script src="reorg.js?v=179" defer></script>
+<script src="sendbills.js?v=179" defer></script>
+<script src="invoice.js?v=179" defer></script>
+<script src="todo.js?v=179" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -107,6 +107,11 @@ label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
 #ov2{z-index:30}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--bd);border-radius:8px;padding:10px 16px;z-index:40;display:none;max-width:90%}
 .toast.err{border-color:var(--red);color:var(--red)}
+.fld-bad{border-color:var(--red)!important;box-shadow:0 0 0 2px rgba(200,40,40,.15)}
+.fld-err{color:var(--red);font-size:13px;margin-top:3px;line-height:1.35}
+.form-banner{border:1px solid var(--red);background:#FDECEA;color:#8A1C1C;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:14px;line-height:1.4}
+.form-banner ul{margin:6px 0 0;padding-left:18px}
+.toast.sticky{cursor:pointer}
 .bill{margin-bottom:14px;overflow:hidden;padding:0}
 .bh{display:flex;align-items:center;gap:12px;padding:14px 16px;flex-wrap:wrap;border-bottom:1px solid var(--bd)}
 .bh strong{font-size:16px}
@@ -734,7 +739,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 178</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 179</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -1005,7 +1010,13 @@ function flush(){
   return post('batch',{ops:ops}).then(function(){sending=false;saveQ();if(pending.length)flush();else{busy(false);if(window.__needReload){window.__needReload=0;reload()}}})
    .catch(function(e){sending=false;
      if(e.net){pending=ops.concat(pending);saveQ();busy(false,true);retryLater();return}   // no signal: keep everything and try again
-     saveQ();busy(false,true);toast('Could not save ('+(e.message||'error')+'). Reloading saved data.',true);reload()});
+     saveQ();busy(false,true);toast('Not saved: '+saveWhat(ops)+'. The Google Sheet said: '+String(e.message||'unknown error').replace(/\.+$/,'')+'. The screen now shows what is saved, so please enter it again. (Tap to close.)',true,true);reload()});
+}
+function saveWhat(ops){   // "the student Ben", "2 lessons" ... for the message when the sheet refuses a save
+  var N={saveStudent:'student',saveLesson:'lesson',deleteLesson:'lesson deletion',savePlan:'planner item',deletePlan:'planner deletion',saveExpense:'Accounts entry',deleteExpense:'Accounts deletion',saveExam:'exam',deleteExam:'exam deletion',savePortfolio:'portfolio',saveSettings:'settings',savePayment:'payment',saveRate:'rate'};
+  var c={};ops.forEach(function(o){var k=N[o.action]||o.action;c[k]=(c[k]||0)+1});
+  var one=ops.length===1&&ops[0].p&&(ops[0].p.name||ops[0].p.title||ops[0].p.item||ops[0].p.subject);
+  return one?'the '+(N[ops[0].action]||ops[0].action)+' “'+String(one).slice(0,40)+'”':Object.keys(c).map(function(k){return c[k]>1?c[k]+' × '+k:'the '+k}).join(', ');
 }
 function reload(){
   if(sending||pending.length){window.__needReload=1;return Promise.resolve()}
@@ -1013,10 +1024,34 @@ function reload(){
     if(g!==wgen||sending||pending.length){window.__needReload=1;if(!sending&&!pending.length){window.__needReload=0;return reload()}return}   // a save happened while loading: this copy is older than the screen, so load again after the save
     S=j.data;S.plans=S.plans||[];S.expenses=S.expenses||[];window.__fresh=1;stash();busy(false);if(!$('drawer').classList.contains('show'))render();if(window.sdPullTodo)sdPullTodo()});
 }
-function toast(m,err){var t=$('toast');t.textContent=m;
+function toast(m,err,sticky){var t=$('toast');t.textContent=m;   // sticky: stays until tapped (for saves the Google Sheet refused)
   /* the visible toast comes and goes; screen readers hear it through a live region that is always there */
   var lr=$(err?'sralert':'srlive');if(lr){lr.textContent='';setTimeout(function(){lr.textContent=m},60)}
-  t.className='toast'+(err?' err':'');t.style.display='block';clearTimeout(t._h);t._h=setTimeout(function(){t.style.display='none'},err?6000:2500)}
+  t.className='toast'+(err?' err':'')+(sticky?' sticky':'');t.style.display='block';clearTimeout(t._h);t.onclick=sticky?function(){t.style.display='none'}:null;if(!sticky)t._h=setTimeout(function(){t.style.display='none'},err?6000:2500)}
+
+/* ===== form checks: used by every Save. Each missing or wrong field gets a red border and its reason under it, a banner at the top of the form
+   and a toast say why it was not saved, and the first such field is scrolled to and focused. rules: [[id or element, isBad, message]] ===== */
+function fldClear(el){if(!el||!el.classList)return;el.classList.remove('fld-bad');el.removeAttribute('aria-invalid');var e=el._fldErr;if(e&&e.parentNode)e.parentNode.removeChild(e);el._fldErr=null;
+  if(el._fldLi&&el._fldLi.parentNode)el._fldLi.parentNode.removeChild(el._fldLi);el._fldLi=null;   // the banner keeps only what is still wrong
+  var n=document.querySelectorAll('.fld-bad').length,b=$('formBanner');if(!b)return;if(!n){b.remove();return}var h=$('fbN');if(h)h.textContent=n===1?'please fix the field marked in red.':'please fix the '+n+' fields marked in red.'}
+function formCheck(rules){
+  document.querySelectorAll('.fld-bad').forEach(fldClear);var ob=$('formBanner');if(ob)ob.remove();
+  var bad=rules.filter(function(r){return r[1]});if(!bad.length)return true;
+  var first=null;
+  bad.forEach(function(r){var el=typeof r[0]==='string'?$(r[0]):r[0];if(!el)return;
+    el.classList.add('fld-bad');el.setAttribute('aria-invalid','true');
+    var m=document.createElement('div');m.className='fld-err';m.id='fe'+Math.random().toString(36).slice(2,8);m.textContent=r[2];el.insertAdjacentElement('afterend',m);el._fldErr=m;el.setAttribute('aria-describedby',m.id);
+    var fix=function(){fldClear(el);el.removeEventListener('input',fix);el.removeEventListener('change',fix)};el.addEventListener('input',fix);el.addEventListener('change',fix);
+    if(!first&&el.offsetParent!==null)first=el});
+  var msg=bad.length===1?bad[0][2]:'please fix the '+bad.length+' fields marked in red.';
+  var host=$('drawer').classList.contains('show')?$('dbody'):null;
+  if(host){var b=document.createElement('div');b.id='formBanner';b.className='form-banner';b.setAttribute('role','alert');b.innerHTML='<b>Cannot save:</b> <span id="fbN">'+esc(msg)+'</span>'+(bad.length>1?'<ul></ul>':'');host.insertBefore(b,host.firstChild);
+    if(bad.length>1)bad.forEach(function(r){var el=typeof r[0]==='string'?$(r[0]):r[0],li=document.createElement('li');li.textContent=r[2];b.querySelector('ul').appendChild(li);if(el)el._fldLi=li})}
+  toast('Cannot save: '+msg,true);
+  if(first){first.scrollIntoView({block:'center',behavior:'smooth'});try{first.focus({preventScroll:true})}catch(e){}}else if(host)host.scrollTop=0;
+  return false;
+}
+function formErr(el,msg){return formCheck([[el,true,msg]])}
 
 /* ===== drawer & confirm ===== */
 function openDrawer(title,html,foot){$('dt').textContent=title;$('dbody').innerHTML=html;$('dfoot').innerHTML=foot||'';$('ov').classList.add('show');$('drawer').classList.add('show')}
@@ -1221,10 +1256,9 @@ function lessonForm(id){
 function lessonStu(){var s=S.students.find(function(x){return x.id===$('lStu').value});if(s)$('lHrs').value=s.defaultHours}
 function saveLesson(id){
   var o={id:id||uid(),date:$('lDate').value,studentId:$('lStu').value,hours:+$('lHrs').value,status:$('lSta').value,note:$('lNote').value.trim(),extra:(S.lessons.find(function(x){return x.id===id})||{}).extra||'',time:(S.lessons.find(function(x){return x.id===id})||{}).time||''};
-  if(!/^\d{4}-\d{2}-\d{2}$/.test(o.date)){toast('Enter the lesson date.',true);return}
-  if(!(o.hours>0)){toast('Hours must be greater than 0.',true);return}
+  if(!formCheck([['lDate',!/^\d{4}-\d{2}-\d{2}$/.test(o.date),'Enter the lesson date.'],['lHrs',!(o.hours>0),'Hours must be greater than 0.'],['lStu',!o.studentId,'Choose the student.']]))return;
   var lst=S.students.find(function(x){return x.id===o.studentId});
-  if(o.status==='Cancelled'&&!o.extra&&beforeStart(lst,o.date)){toast(lst.name+' starts on '+dmy(startOf(lst))+'. A class before that cannot be cancelled.',true);return}
+  if(o.status==='Cancelled'&&!o.extra&&beforeStart(lst,o.date)){formErr('lSta',lst.name+' starts on '+dmy(startOf(lst))+'. A class before that cannot be cancelled.');return}
   var ix=S.lessons.findIndex(function(x){return x.id===o.id});
   if(ix>=0)S.lessons[ix]=Object.assign({},S.lessons[ix],o);else S.lessons.push(o);
   op('saveLesson',o);stash();closeDrawer();toast('Lesson saved');render();   // shows at once; the sheet updates in the background
@@ -1336,10 +1370,22 @@ function subCols(){
 }
 function sylChange(){var cp=$('sSyl').value==='Checkpoint';if($('sSyl2Box'))$('sSyl2Box').style.display=$('sSyl').value==='AS'?'':'none';$('sSit').style.display=cp?'none':'';$('sSitBox').querySelector('label').textContent=cp?'Year (YY)':'Exam sitting'}
 function saveStudent(id){
+  var fv=function(i){return $(i)?$(i).value.trim():''}, fFrom=fv('sFrom'), fFromIso=fFrom?parseDMY(fFrom):'';
+  if(!formCheck([   // every required or wrong field at once
+    ['sName',!fv('sName'),'Enter the student’s name.'],
+    ['sLoc',!fv('sLoc'),'Enter the class location.'],
+    ['sYr',fv('sYr')&&!/^\d{2}$/.test(fv('sYr')),'Enter the year as two digits, for example 26.'],
+    ['sYr2',fv('sYr2')&&!/^\d{2}$/.test(fv('sYr2')),'Enter the A2 year as two digits, for example 27.'],
+    [document.querySelector('.grpi')||'sGrp',$('sGrp').checked&&!grpVals().length,'Enter a name for the group class.'],
+    ['sFrom',fFrom&&(!fFromIso||(fFromIso<=todayISO()&&$('sAct').value!=='1')),!fFromIso?'Enter the date as DD/MM/YY, for example 04/01/27.':'Choose a date after today, or leave it empty.'],
+    ['sEff',!id&&!parseDMY(fv('sEff')),'Enter the rate start date as DD/MM/YY, for example 01/12/26.'],
+    ['sRate',!id&&!(+fv('sRate')>0),'Enter an hourly rate greater than 0.'],
+    ['sLast',$('sAct').value==='1'&&fv('sLast')&&!parseDMY(fv('sLast')),'Enter the last class date as DD/MM/YY, for example 20/12/26.']
+  ]))return;
   if($('sYr').value.trim()&&!/^\d{2}$/.test($('sYr').value.trim())){toast('Enter the year as two digits, for example 26.',true);return}
   if($('sGrp').checked&&!grpVals().length){toast('Enter a name for the group class.',true);return}
   var badSp=[].slice.call(document.querySelectorAll('.spl')).filter(function(w){var t=0;w.querySelectorAll('.segh').forEach(function(i){t+=+i.value||0});return Math.abs(t-(+$('sHrs').value||1))>0.001})[0];
-  if(badSp){toast('The parts of the '+badSp.dataset.d+' class must add up to the class hours ('+(+$('sHrs').value||1)+' h).',true);return}
+  if(badSp){formErr(badSp,'The parts of the '+badSp.dataset.d+' class must add up to the class hours ('+(+$('sHrs').value||1)+' h).');return}
   if($('sYr2').value.trim()&&!/^\d{2}$/.test($('sYr2').value.trim())){toast('Enter the A2 year as two digits, for example 27.',true);return}
   var p={id:id||undefined,name:$('sName').value,billTo:$('sBill').value,defaultHours:$('sHrs').value,active:$('sAct').value==='1',notes:$('sNotes').value,level:$('sLevel').value,board:$('sBoard').value.trim(),subject:$('sSub').value,syllabus:$('sSyl').value,sitting:$('sSyl').value==='Checkpoint'?'':$('sSit').value,sitYear:$('sYr').value.trim(),grp:$('sGrp').checked?JSON.stringify(grpVals()):'',slotFor:JSON.stringify(slotVals()),syl2:$('sSyl').value==='AS'?JSON.stringify({syllabus:'A2',sitting:$('sSit2').value,sitYear:$('sYr2').value.trim()}):'',days:[].slice.call(document.querySelectorAll('.dayc:checked')).map(function(x){return x.value}).join(',')};
   (function(){var t={};document.querySelectorAll('.dayt').forEach(function(i){if(i.value)t[i.dataset.d]=i.value});p.times=JSON.stringify(t);p.commute=+$('sCom').value||0;p.location=$('sLoc').value.trim();p.address=$('sAddr').value.trim();p.alarmCfg=window.stAlRead?stAlRead():''})();
