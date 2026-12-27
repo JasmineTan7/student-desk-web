@@ -434,7 +434,7 @@
   async function readReceipt(b64, mime) {
     var box = $('aRead'); box.style.display = 'block'; box.textContent = 'Reading the receipt…';
     try {
-      var j = await post('readReceipt', { b64: b64, mime: mime, cats: catListText() }), r = j.result || {};
+      var j = await post('readReceipt', { b64: b64, mime: mime, cats: catListText() }, 180000), r = j.result || {};   // the receipt models can take a minute (and a second model when the sums do not add up)
       if (/^\d{4}-\d{2}-\d{2}$/.test(r.date || '') && !$('aD').value) $('aD').value = r.date;
       if (r.item && !$('aI').value) $('aI').value = r.item;
       if (r.vendor && !$('aV').value) $('aV').value = r.vendor;
@@ -451,7 +451,7 @@
       if (r.notes) warn.push(r.notes);
       box.textContent = 'Details were read from the receipt. Please check the date, item, amount and category before saving.' + (warn.length ? ' ' + warn.join(' ') : '');
       if (warn.length) box.style.color = 'var(--red)'; else box.style.color = '';
-    } catch (x) { box.textContent = 'Could not read the receipt automatically (' + (x.message || 'error') + '). Please fill in the details.'; }
+    } catch (x) { box.textContent = 'Could not read the receipt automatically (' + (x.net && navigator.onLine !== false ? 'it took too long or the connection dropped' : (x.message || 'error')) + '). Please fill in the details.'; }
   }
   window.accSave = function () {
     var g = GROUPS[draft.group], date = $('aD').value, item = $('aI').value.trim(), amt = +$('aA').value, missing = $('aM').checked;

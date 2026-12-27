@@ -656,7 +656,8 @@
     window._msSid = '';
     var body = sel + (sid ? '<ul style="margin:0;padding-left:18px">' + describe(list, kind) + '</ul>' + (clash ? '<div class="hint">Nothing has been changed yet. Apply anyway, or cancel and change the class yourself.</div>' : '<div class="hint">Nothing has been changed yet. Press Apply to make these changes. Attendance is still marked on the day of the class.</div>')
         + (always && text ? '<div class="sub" style="margin-top:10px;border-left:3px solid var(--bd);padding-left:8px">Message: ' + esc(String(text).replace(/\s+/g, ' ').trim().slice(0, 200)) + '</div>' : '')
-      : '<div class="hint">After you choose, you will see exactly what changes before anything is saved.</div>');
+      : '<div class="hint">After you choose, you will see exactly what changes before anything is saved.</div>')
+      + (mqOpenId ? '<div style="margin-top:12px"><button class="btn dng sm" onclick="mqDropOpen()">Delete message</button> <span class="sub">Nothing more is added from it.</span></div>' : '');
     window.confirmBox(sid ? (clash ? 'Clash found' : (always ? 'Check these changes' : 'Apply these changes?')) : 'Student needed', body, sid ? (clash ? 'Apply anyway' : 'Apply') : 'Continue').then(function (ok) {
       if (!ok) { done(); return; }
       if (sid) { if (!bad) applyClasses(list, sid, text); else toast('Fix the time first.', true); done(); return; }
@@ -679,7 +680,7 @@
       + '<div class="row2"><div><label>Start time</label><input type="time" id="cfT" onchange="cfAuto(1)"></div><div><label>End time</label><input type="time" id="cfE"></div></div>'
       + '<div class="card" style="margin-top:10px;display:grid;gap:8px"><b>Note</b><textarea id="cfN" style="min-height:80px" maxlength="200" placeholder="Anything to remember for this class (for example the message)"></textarea></div>'
       + '<div class="hint" id="cfH">The class is added to the planner and Attendance. If it overlaps something, you are told before anything changes.</div>',
-      '<span style="flex:1"></span><button class="btn" onclick="cfCancel()">' + (q && q.items.length > 1 ? 'Skip' : 'Cancel') + '</button><button class="btn pri" onclick="cfSave()">+ Class</button>');
+      (q && mqOpenId ? '<button class="btn dng" onclick="mqDropOpen()">Delete message</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="cfCancel()">' + (q && q.items.length > 1 ? 'Skip' : 'Cancel') + '</button><button class="btn pri" onclick="cfSave()">+ Class</button>');
     if (preset.kind) { $('cfK').value = preset.kind; cfType(); }
     if (preset.sid) $('cfS').value = preset.sid;
     if (preset.orig) $('cfO').value = preset.orig;
@@ -885,7 +886,14 @@
     setTimeout(function () { var sch = parseSched(m.text); if (sch) { if (ui.page !== 'planner') go('planner'); openSched(sch); return; } applyRead(m.text, m.x || {}); if (ui.page === 'planner') render(); }, 80);
   };
   window.mqRetry = function (id) { var m = mqFind(id); if (!m) return; closeDrawer(); toast('Reading the message…'); mqRun(id, true); };
-  window.mqRemove = function (id) { if (mqOpenId === id) mqOpenId = null; mqDel(id); if ($('drawer').classList.contains('show')) msgHol(); if (ui.page === 'planner') render(); };
+  window.mqRemove = function (id) { if (mqOpenId === id) mqOpenId = null; mqDel(id); if ($('drawer').classList.contains('show')) msgHol(); if (ui.page === 'planner' || ui.page === 'dashboard') render(); };
+  /* "Delete message" in the class form or the clash box of a message being checked: drop the message and stop its remaining classes */
+  window.mqDropOpen = function () {
+    var id = mqOpenId, some = window._mqApplied; mqOpenId = null; window._cfQ = null; if (id) mqDel(id);
+    if ($('modal').classList.contains('show')) $('mno').click(); else closeDrawer();
+    toast(some ? 'Message deleted. Classes already added from it stay.' : 'Message deleted. Nothing was saved from it.');
+    if (ui.page === 'planner' || ui.page === 'dashboard') render();
+  };
   window.msgHolGo = function () { var t = $('mhT').value; if (!t.trim()) { toast('Paste the message first.', true); return; } closeDrawer(); setTimeout(function () { shareHoliday(t); }, 80); };
 
   /* ---- edit the automatic wake-up time: just that day, or every same weekday ---- */
@@ -932,7 +940,7 @@
       + '<div class="pends">From messages. Nothing is saved until you check it.</div>'
       + q.map(function (m) {
         var btn = m.st === 'ready' ? '<button class="btn sm pendb" onclick="mqCheck(\'' + m.id + '\')">Check</button>' : m.st === 'busy' ? '' : '<button class="btn sm" onclick="mqRetry(\'' + m.id + '\')">Try now</button>';
-        return '<div class="pendr"><div class="pendx"><div class="pendm">' + esc(String(m.text).replace(/\s+/g, ' ').slice(0, 90)) + '</div><div class="pendst">' + (lab[m.st] || '') + '</div></div>' + btn + '</div>';
+        return '<div class="pendr"><div class="pendx"><div class="pendm">' + esc(String(m.text).replace(/\s+/g, ' ').slice(0, 90)) + '</div><div class="pendst">' + (lab[m.st] || '') + '</div></div>' + btn + '<button class="btn sm" onclick="mqRemove(\'' + m.id + '\')" aria-label="Delete this message">Delete</button></div>';
       }).join('') + '</section>';
   };
   var _dashP = PAGES.dashboard;
