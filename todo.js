@@ -288,7 +288,7 @@
   }
   function readComposer(t) {
     var r = clean(ed().innerHTML), txt = plain(r);
-    if (!txt) { toast('Write what needs doing.', true); ed().focus(); return null; }
+    if (!txt) { formErr(ed(), 'Write what needs doing.'); return null; }
     var v = $('tdS').value || '';
     t.r = r; t.t = txt; t.d = $('tdD').value || ''; t.h = t.d ? ($('tdHm').value || '') : '';
     if (v.indexOf('g:') === 0) { t.g = v.slice(2); t.s = ''; t.ss = $('tdGA') && $('tdGA').checked ? [] : [].slice.call(document.querySelectorAll('.tdGs:checked')).map(function (x) { return x.value; }); if (!t.ss.length) delete t.ss; }

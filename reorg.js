@@ -207,8 +207,8 @@
   window.extraSave = function (lid) {
     var l = (S.lessons || []).filter(function (x) { return x.id === lid; })[0]; if (!l) return;
     var d = $('xeD').value, t = $('xeT').value, e = $('xeE').value;
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { toast('Enter the class date.', true); return; }
-    if (t || e) { if (!t || !e) { toast('Add both the start and end time.', true); return; } var eM = t2m(e) === 0 && t2m(t) > 0 ? 1440 : t2m(e); if (eM <= t2m(t)) { toast('The end time must be after the start time.', true); return; } l.hours = Math.round((eM - t2m(t)) / 60 * 100) / 100; }
+    if (!formCheck([['xeD', !/^\d{4}-\d{2}-\d{2}$/.test(d), 'Enter the class date.'], ['xeT', !t && !!e, 'Add the start time too.'], ['xeE', !!t && !e, 'Add the end time too.']])) return;
+    if (t || e) { var eM = t2m(e) === 0 && t2m(t) > 0 ? 1440 : t2m(e); if (eM <= t2m(t)) { formErr('xeE', 'The end time must be after the start time.'); return; } l.hours = Math.round((eM - t2m(t)) / 60 * 100) / 100; }
     l.date = d; l.time = t; l.note = ($('xeN').value || '').trim().slice(0, 200);
     op('saveLesson', l); stash(); closeDrawer(); toast('Class updated'); render();
   };

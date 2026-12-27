@@ -387,6 +387,7 @@
     } else {
       var key = y + '|' + sit, th = t.th && t.th[key];
       var thH = th ? '<span class="sub">Grade threshold: <a class="rslink" href="#" onclick="pf.thOpen();return false">' + eh(th.file && th.file.name || 'entered by hand') + '</a></span> ' + btn('Edit', 'pf.thEdit()') + btn('Replace', 'pf.thPick()') + btn('Remove', 'pf.thDel()') : btn('Upload grade threshold', 'pf.thPick()');
+      thH += sdTask.slot('th:' + pid() + '|' + key);   // "Reading the grade threshold…", retries, or failed with Try again
       function paperRow(c) {
         var n = paperNo(c), it = item(t, y, sit, c), mx = pm(t, n)[0], p = filled(it) ? Math.round(+it.m / mx * 1000) / 10 : null, k = key + '|' + c;
         return '<tr><td><b>' + c + '</b><div class="sub">' + eh(pname(t, n)) + '</div></td><td><input type="number" inputmode="decimal" min="0" max="' + mx + '" step="0.5" style="width:70px" value="' + eh(it.m == null ? '' : it.m) + '" placeholder="/' + mx + '" onchange="pf.setMark(\'' + k + '\',this)"></td><td><input type="date" style="width:140px" value="' + eh(it.d || '') + '" onchange="pf.setDone(\'' + k + '\',this.value)" title="Date the paper was done"></td><td class="num" id="pfp-' + c + '">' + (p == null ? '–' : p + '%') + '</td></tr>';
@@ -407,7 +408,7 @@
       var pts = trendPoints(t, n); if (!pts.length) return '';
       return '<div style="flex:1 1 300px"><div style="font-weight:600;margin-bottom:2px">Paper ' + n + ' <span class="sub">' + eh(pname(t, n)) + ' · in the order done</span></div>' + chart(pts, t.tier, ['', '#E8622C', '#4F46C8', '#C2377D', '#2E9D5B', '#0E7C86', '#8A6D00'][n]) + '</div>';
     }).join('');
-    var meta = '<div class="sub" style="margin-bottom:4px">' + eh(t.subj) + ' · ' + (t.tier === 'C' ? 'Core' : 'Extended') + ' · Papers ' + t.papers.slice().sort().join(', ') + ' ' + btn('Change', 'pf.trkSetup()') + '</div><div class="sub" style="margin-bottom:8px">' + (t.spec ? 'Total marks and weights come from the syllabus' + (t.spec.src ? ' (' + eh(t.spec.src) + ')' : '') + '. ' + btn('Review', 'pf.specEdit()') : 'Using the default IGCSE science marks. Upload the syllabus in Resources and the app reads the right ones. ') + btn('Read from syllabus', 'pf.readSpec()') + '</div>';
+    var meta = sdTask.slot(specTaskKey(pid(), t.subj)) + '<div class="sub" style="margin-bottom:4px">' + eh(t.subj) + ' · ' + (t.tier === 'C' ? 'Core' : 'Extended') + ' · Papers ' + t.papers.slice().sort().join(', ') + ' ' + btn('Change', 'pf.trkSetup()') + '</div><div class="sub" style="margin-bottom:8px">' + (t.spec ? 'Total marks and weights come from the syllabus' + (t.spec.src ? ' (' + eh(t.spec.src) + ')' : '') + '. ' + btn('Review', 'pf.specEdit()') : 'Using the default IGCSE science marks. Upload the syllabus in Resources and the app reads the right ones. ') + btn('Read from syllabus', 'pf.readSpec()') + '</div>';
     return { f: any, h: card('Past Year Paper Tracker', meta + nav + (charts ? '<div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--bd)"><b>Trend by paper</b><div style="display:flex;gap:16px;flex-wrap:wrap;margin-top:6px">' + charts + '</div></div>' : '')) };
   }
   function secProgress(sid, P, st) {
@@ -415,6 +416,7 @@
     Object.keys(P.prog).forEach(function (k) { P.prog[k].blocks.forEach(function (b) { b.s.forEach(function (s) { if (s.c || s.w) any = true; }); }); });
     var h = '';
     if (subs.length > 1) h += '<div style="margin-bottom:8px"><select onchange="ui.pf.sub=this.selectedIndex;render()" aria-label="Subject">' + subs.map(function (x, k) { return '<option' + (k === i ? ' selected' : '') + '>' + eh(x) + '</option>'; }).join('') + '</select></div>';
+    h += sdTask.slot(specTaskKey(sid, subj));   // "Extracting the … syllabus…", retries, or failed with Try again
     var rv = reviewDue(st, subj);
     if (rv) h += '<div class="card" style="margin-bottom:8px;border-color:#B45309"><b>Check for a newer specification</b><div class="sub">The ' + eh(sylLabel(st, subj)) + ' specification was first examined in ' + rv.from + ' and has no end year. Check the exam board\'s website for a newer one. If there is, upload it in Resources and read it again.</div><div style="margin-top:6px">' + btn('Checked for ' + todayISO().slice(0, 4), 'pf.reviewOk()') + '</div></div>';
     if (!pg.blocks.length) {
@@ -828,8 +830,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   };
   P_.saveTest = function (id) {
     var o = { id: id || uid(), name: V('pfTn'), date: V('pfTd'), mark: V('pfTm'), total: V('pfTt') };
-    if (!o.name || !o.date) { toast('Add the test name and date.', true); return; }
-    if (o.mark !== '' && (!(+o.total > 0) || +o.mark < 0 || +o.mark > +o.total)) { toast('The mark must be between 0 and the total.', true); return; }
+    if (!formCheck([['pfTn', !o.name, 'Add the test name.'], ['pfTd', !o.date, 'Add the test date.'], ['pfTm', o.mark !== '' && (!(+o.total > 0) || +o.mark < 0 || +o.mark > +o.total), 'The mark must be between 0 and the total.']])) return;
     mut(function (P) { var i = P.tests.findIndex(function (x) { return x.id === o.id; }); if (i < 0) P.tests.push(o); else P.tests[i] = o; }); closeDrawer(); render();
   };
   P_.delTest = function (id) { confirmBox('Delete this test?', '<div class="sub">This cannot be undone.</div>', 'Delete').then(function (ok) { if (!ok) return; mut(function (P) { P.tests = P.tests.filter(function (x) { return x.id !== id; }); }); closeDrawer(); render(); }); };
@@ -853,7 +854,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   };
   P_.trkSave = function () {
     var ps = Array.prototype.slice.call(document.querySelectorAll('.pfPp')).filter(function (c) { return c.checked; }).map(function (c) { return +c.value; });
-    if (!ps.length) { toast('Tick at least one paper.', true); return; }
+    if (!ps.length) { var pp = document.querySelector('.pfPp'); formErr(pp ? (pp.closest('div') || pp) : 'pfSub', 'Tick at least one paper.'); return; }
     mut(function (P) { var t = P.trk; t.papers = ps; t.subj = $('pfSub').value.trim() || t.subj; if (!t.setup) { var cy = +todayISO().slice(0, 4); t.years = []; for (var y = cy - 5; y <= cy; y++) t.years.push(y); } t.setup = 1; });
     ui.pf.y = ''; ui.pf.sit = ''; closeDrawer(); render();
     if (!get(pid()).trk.spec) P_.readSpec(true);   // marks and weights from the uploaded syllabus, when there is one
@@ -900,7 +901,7 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
 
   /* documents (links to files kept in Google Drive) */
   P_.addDoc = function () { openDrawer('Add document link', field('pfDn', 'Name', '') + field('pfDu', 'Link (Google Drive or any web address)', '', 'url', 'placeholder="https://"'), '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="pf.saveDoc()">+ Link</button>'); };
-  P_.saveDoc = function () { var u = V('pfDu'); if (!/^https?:\/\//i.test(u)) { toast('The link must start with http:// or https://', true); return; } mut(function (P) { P.docs.push({ id: uid(), name: V('pfDn') || u, url: u }); }); closeDrawer(); render(); };
+  P_.saveDoc = function () { var u = V('pfDu'); if (!/^https?:\/\//i.test(u)) { formErr('pfDu', u ? 'The link must start with http:// or https://' : 'Paste the link.'); return; } mut(function (P) { P.docs.push({ id: uid(), name: V('pfDn') || u, url: u }); }); closeDrawer(); render(); };
   P_.delDoc = function (id) { mut(function (P) { P.docs = P.docs.filter(function (d) { return d.id !== id; }); }); render(); };
 
   /* ---- shareable report (text for WhatsApp, or PDF). Billing and documents are off by default. ---- */
@@ -1032,22 +1033,27 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     var sid = pid(), st = stuOf(sid), t = get(sid).trk, subj = subjIn || t.subj, lvl = window.resLevel ? resLevel(st.syllabus) : st.syllabus;
     var f = window.rs && rs.find ? rs.find(st.board, lvl, subj, examYears(st)[0]) : null;
     if (!f) { if (!auto || subjIn) toast('Upload the ' + [st.board, lvl, subj].filter(Boolean).join(' ') + ' syllabus in Resources first.', true); return null; }
+    var tkey = specTaskKey(sid, subj), sp0 = null;
     try {
-      toast('Reading the syllabus…');
-      var j = await post('readDoc', { id: f.id, kind: 'syllabus', subject: subj, board: st.board || '', level: st.syllabus || '' }, 240000), sp = specFrom(j.result || {}, f.name, st.syllabus === 'AS' ? examYears(st)[0] : 0);
-      if (!sp) throw new Error('The syllabus did not list paper marks I could read. You can type them in under Review.');
-      if (pid() !== sid) return null;
+      var j = await sdTask.exec(tkey, { title: 'Extracting syllabus', where: 'Progress Notes · ' + (st.name || ''), action: 'Extracting the ' + sylLabel(st, subj) + ' syllabus…', open: function () { goPf(sid); } },
+        function () { return post('readDoc', { id: f.id, kind: 'syllabus', subject: subj, board: st.board || '', level: st.syllabus || '' }, 240000).then(function (j) { sp0 = specFrom(j.result || {}, f.name, st.syllabus === 'AS' ? examYears(st)[0] : 0); if (!sp0) throw new Error('The syllabus did not list paper marks I could read. You can type them in under Review.'); return j; }); },
+        function () { goPf(sid); P_.readSpec(auto, subjIn, fromCalc); });
+      var sp = sp0, here = pid() === sid;
+      var mut = function (fn) { var P = get(sid); fn(P); save(sid, P); };   // for this student, even if another one is open now
       var own = !subjIn || sylKey(subj) === sylKey(t.subj), noTp = !(sp.topics && sp.topics.length);
       sp.board = st.board || '';
       var pts = ptsFrom(j.result || {}, st, subj, f.name);
       if (pts) ptsPut(ptsKey(st, subj), pts); else if (pts === false) sp.warnings.push('The specification points are too long to keep; the topics and sub-topics are saved without them.');
       if (noTp) sp.warnings.push('No topics were read from this syllabus, so Progress Notes cannot list them. Update the Apps Script (readDoc) so it asks for topics, then read the syllabus again.');
       mut(function (P) { P.sylBy = P.sylBy || {}; P.sylBy[sylKey3(st, subj)] = { qual: sp.qual || '', topics: sp.topics || [], src: sp.src, board: st.board || '' }; if (own) P.trk.spec = sp; });
+      if (!here) { toast('The ' + sylLabel(st, subj) + ' syllabus for ' + (st.name || 'the student') + ' has been read.'); if (ui.page === 'students') render(); return sp; }
       if (noTp && !(own && !subjIn && !fromCalc)) { render(); if (fromCalc && ui.plOpen && $('plBox')) $('dbody').innerHTML = plHtml(sid, get(sid), stuOf(sid)); toast('Syllabus read: marks and weights are linked, but no topics came back, so Progress Notes cannot list them. Update the Apps Script (readDoc) and read it again.', true); return sp; }
       render(); if (fromCalc) { if (ui.plOpen && $('plBox')) $('dbody').innerHTML = plHtml(sid, get(sid), stuOf(sid)); toast('Syllabus read: the calculator and Progress Notes now use its marks, weights and topics.'); } else if (own && !subjIn) P_.specEdit(true); else toast('Syllabus read: marks, weights and topics are now linked to the calculator and Progress Notes.');
       return sp;
-    } catch (x) { var m = String(x.message || x); if (/Unknown action/.test(m)) m = 'Your Google Apps Script is not the latest version. Paste in the newest Code.gs and redeploy it (Deploy > Manage deployments > Edit > New version), then try again.'; toast(auto && !subjIn ? 'Could not read the syllabus yet: ' + m : m, true); return null; }
+    } catch (x) { if (x && x.message === 'cancelled') return null; var m = String(x.message || x); if (/Unknown action/.test(m)) m = 'Your Google Apps Script is not the latest version. Paste in the newest Code.gs and redeploy it (Deploy > Manage deployments > Edit > New version), then try again.'; if (!x.sdFailed) toast(auto && !subjIn ? 'Could not read the syllabus yet: ' + m : m, true); return null; }   // a failed read stays in Progress Notes and Pending events with Try again
   };
+  function specTaskKey(sid, subj) { return 'spec:' + sid + '|' + sylKey(subj); }
+  function goPf(sid) { if (pid() !== sid) { ui.pf.gd = null; ui.pf.sid = sid; } ui.stTab = 'pf'; if (ui.page !== 'students') go('students'); else render(); }
   function routeTxt(r) { return (r || []).map(function (sl) { return sl.join('|'); }).join(', '); }
   function routeParse(v) { return String(v || '').split(',').map(function (x) { return x.split('|').map(function (n) { return +n.trim(); }).filter(function (n) { return n > 0; }); }).filter(function (sl) { return sl.length; }); }
   P_.specEdit = function (justRead) {
@@ -1087,15 +1093,22 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     var sid = pid(), st = stuOf(sid), key = thKey(), t = get(sid).trk, old = t.th && t.th[key] && t.th[key].file;
     try {
       toast('Uploading the grade threshold…'); var rec = await rs.upload(file, 'grade threshold ' + key.replace('|', ' ')), opts = [];
-      try {
-        toast('Reading the grade threshold…');
-        var j = await post('readDoc', { id: rec.id, kind: 'threshold', subject: t.subj, board: st.board || '', level: st.syllabus || '' }, 240000);
-        opts = ((j.result || {}).options || []).map(function (o) { var g = {}; SCALE.forEach(function (k) { var v = o.grades && o.grades[k]; g[k] = v === '' || v == null || !isFinite(v) ? '' : +v; }); return { name: String(o.name || '').slice(0, 40), lvl: /^as$/i.test(o.level || '') ? 'as' : /^a$/i.test(o.level || '') ? 'a' : '', codes: [].concat(o.codes || []).map(function (c) { return String(c).replace(/^P/i, '').trim(); }).filter(function (c) { return /^\d\d$/.test(c); }), papers: [].concat(o.papers || []).map(Number).filter(function (n) { return n > 0; }), max: +o.max || 0, g: g }; });
-      } catch (x) { var m2 = String(x.message || x); if (/Unknown action/.test(m2)) m2 = 'your Google Apps Script is not the latest version: paste in the newest Code.gs and redeploy'; toast('Saved, but I could not read it automatically (' + m2 + '). Type the thresholds in.', true); }
-      mut(function (P) { P.trk.th = P.trk.th || {}; P.trk.th[key] = { file: rec, opts: opts }; });
+      mut(function (P) { P.trk.th = P.trk.th || {}; P.trk.th[key] = { file: rec, opts: [] }; });   // keep the file at once; the numbers follow when it has been read
       if (old) rs.discard(old);
-      render(); P_.thEdit(true);
+      render(); P_.thRead(sid, key, rec);
     } catch (x) { toast(x.message || String(x), true); }
+  };
+  P_.thRead = async function (sid, key, rec) {
+    var st = stuOf(sid), t = get(sid).trk, opts = [], tk = 'th:' + sid + '|' + key;
+    try {
+        var j = await sdTask.exec(tk, { title: 'Reading grade threshold', where: 'Past Year Paper Tracker · ' + (st.name || ''), action: 'Reading the grade threshold…', open: function () { goPf(sid); } },
+          function () { return post('readDoc', { id: rec.id, kind: 'threshold', subject: t.subj, board: st.board || '', level: st.syllabus || '' }, 240000); },
+          function () { P_.thRead(sid, key, rec); });
+        opts = ((j.result || {}).options || []).map(function (o) { var g = {}; SCALE.forEach(function (k) { var v = o.grades && o.grades[k]; g[k] = v === '' || v == null || !isFinite(v) ? '' : +v; }); return { name: String(o.name || '').slice(0, 40), lvl: /^as$/i.test(o.level || '') ? 'as' : /^a$/i.test(o.level || '') ? 'a' : '', codes: [].concat(o.codes || []).map(function (c) { return String(c).replace(/^P/i, '').trim(); }).filter(function (c) { return /^\d\d$/.test(c); }), papers: [].concat(o.papers || []).map(Number).filter(function (n) { return n > 0; }), max: +o.max || 0, g: g }; });
+    } catch (x) { if (x && x.message === 'cancelled') return; if (!x.sdFailed) { var m2 = String(x.message || x); if (/Unknown action/.test(m2)) m2 = 'your Google Apps Script is not the latest version: paste in the newest Code.gs and redeploy'; toast('Saved, but I could not read it automatically (' + m2 + '). Type the thresholds in.', true); } return; }   // a failed read stays in the tracker and Pending events with Try again; the file is already saved
+    var P = get(sid), th = P.trk.th && P.trk.th[key]; if (!th || !th.file || th.file.id !== rec.id) return;   // replaced or removed while it was read
+    th.opts = opts; save(sid, P);
+    if (pid() === sid && thKey() === key) { render(); P_.thEdit(true); } else { toast('The grade threshold for ' + (st.name || 'the student') + ' has been read.'); if (ui.page === 'students') render(); }
   };
   P_.thOpen = function () { var th = get(pid()).trk.th[thKey()]; if (th && th.file) rs.openFile(th.file); };
   P_.thDel = function () { confirmBox('Remove the grade threshold?', '<div class="sub">The uploaded file is deleted and this sitting goes back to the percentage boundaries.</div>', 'Remove').then(function (ok) { if (!ok) return; var th = get(ui.pf.sid).trk.th[thKey()]; if (th && th.file) rs.discard(th.file); mut(function (P) { delete P.trk.th[thKey()]; }); render(); }); };

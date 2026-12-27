@@ -561,11 +561,19 @@
       deviceId: !h && $('pAM').value === 'c' && $('pDev').checked ? ((old && old.deviceId) || DEVICE) : '' };
     if (!h && window.thRead) { var th = thRead(); o.theme = th.theme; o.themeData = th.data; }
     if (c === 'wake') { o.endTime = m2t(t2m(o.time) + 15); if (!o.title) o.title = 'Wake up'; }
-    if (per && $('pEd').value && $('pEd').value < o.date) { toast('The end date must be on or after the start date.', true); return; }
+    var pst = document.querySelector('.pst');
+    if (!formCheck([   // every missing field at once (form checks in index.html)
+      ['pD', !o.date, 'Choose the date.'],
+      ['pTm', !h && !ad && !o.time, 'Add the start time.'],
+      ['pEt', !h && !ad && !o.endTime, 'Add the end time.'],
+      ['pT', !h && !o.title, 'Add a title.'],
+      [pst ? (pst.closest('div') || pst) : 'pC', c === 'shol' && !o.studentIds, 'Tick at least one student.']
+    ])) return;
+    if (per && $('pEd').value && $('pEd').value < o.date) { formErr('pEd', 'The end date must be on or after the start date.'); return; }
     if (!o.date || (!h && !ad && (!o.time || !o.endTime))) { toast('Add a date' + (h ? '.' : ', start time and end time.'), true); return; }
-    if (!h && !ad && !multi && t2m(o.endTime) <= t2m(o.time) && !toMidnight(o.time, o.endTime)) { toast('The end time must be after the start time.', true); return; }
-    if (h && o.endDate < o.date) { toast('The last day must be on or after the first day.', true); return; }
-    if (h && o.endDate === o.date && o.endTime && t2m(o.endTime) <= t2m(o.time)) { toast('The until time must be after the from time.', true); return; }
+    if (!h && !ad && !multi && t2m(o.endTime) <= t2m(o.time) && !toMidnight(o.time, o.endTime)) { formErr('pEt', 'The end time must be after the start time.'); return; }
+    if (h && o.endDate < o.date) { formErr('pEd', 'The last day must be on or after the first day.'); return; }
+    if (h && o.endDate === o.date && o.endTime && t2m(o.endTime) <= t2m(o.time)) { formErr('pHe', 'The until time must be after the from time.'); return; }
     if (c === 'shol' && !o.studentIds) { toast('Tick at least one student.', true); return; }
     if (!o.title) { if (!h) { toast('Add a title.', true); return; } o.title = c === 'phol' ? 'Personal Holiday' : 'Student Holiday: ' + ids(o).map(gTitle).join(', '); }
     var clashes = c === 'shol' || ad || multi ? [] : findClashes(o);

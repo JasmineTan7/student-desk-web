@@ -434,9 +434,15 @@
   function dropFile(f) { var i = draft.uploaded.indexOf(f.id); if (i >= 0) { draft.uploaded.splice(i, 1); post('discardFile', { id: f.id }).catch(function () {}); } }
   window.accUnattach = function (k) { var f = draft.files[k]; if (f) { dropFile(f); delete draft.files[k]; drawSlots(); } };
   async function readReceipt(b64, mime) {
-    var box = $('aRead'); box.style.display = 'block'; box.textContent = 'Reading the receipt…';
+    var box = $('aRead'), d0 = draft, key = 'rcpt:' + (d0.tk = d0.tk || uid());
+    box.style.display = 'block'; box.style.color = ''; box.textContent = ''; box.setAttribute('data-sdtask', key);   // sdTask (v38.js) keeps "Reading the receipt…", retries and Try again here and in Pending events
+    var again = function () { if (draft !== d0 || !$('aRead')) { sdTask.dismiss(key); toast('The entry was closed, so the receipt cannot be read into it. Attach the receipt again.', true); return; } readReceipt(b64, mime); };
     try {
-      var j = await post('readReceipt', { b64: b64, mime: mime, cats: catListText() }, 180000), r = j.result || {};   // the receipt models can take a minute (and a second model when the sums do not add up)
+      var j = await sdTask.exec(key, { title: 'Reading receipt', where: 'Accounts · ' + (d0.id ? 'Edit entry' : 'Add entry'), action: 'Reading the receipt…',
+        open: function () { if (draft === d0 && $('aRead')) $('aRead').scrollIntoView({ block: 'center' }); else go('accounts'); } },
+        function () { return post('readReceipt', { b64: b64, mime: mime, cats: catListText() }, 180000); }, again), r = j.result || {};   // the receipt models can take a minute (and a second model when the sums do not add up)
+      if (draft !== d0 || !$('aRead')) return;   // the entry was closed while the receipt was read
+      box = $('aRead'); box.removeAttribute('data-sdtask');
       if (/^\d{4}-\d{2}-\d{2}$/.test(r.date || '') && !$('aD').value) $('aD').value = r.date;
       if (r.item && !$('aI').value) $('aI').value = r.item;
       if (r.vendor && !$('aV').value) $('aV').value = r.vendor;
@@ -453,16 +459,18 @@
       if (r.notes) warn.push(r.notes);
       box.textContent = 'Details were read from the receipt. Please check the date, item, amount and category before saving.' + (warn.length ? ' ' + warn.join(' ') : '');
       if (warn.length) box.style.color = 'var(--red)'; else box.style.color = '';
-    } catch (x) { box.textContent = 'Could not read the receipt automatically (' + (x.net && navigator.onLine !== false ? 'it took too long or the connection dropped' : (x.message || 'error')) + '). Please fill in the details.'; }
+    } catch (x) { /* the failed status, with the reason and Try again, stays in the box (sdTask) and in Pending events */ }
   }
   window.accSave = function () {
     var g = GROUPS[draft.group], date = $('aD').value, item = $('aI').value.trim(), amt = +$('aA').value, missing = $('aM').checked;
-    if (draft.busy) { toast('Wait for the upload to finish.', true); return; }
+    if (draft.busy) { formErr('aSlots', 'Wait for the upload to finish, then press Save again.'); return; }
     var lacking = g.docs.filter(function (d) { return !draft.files[d.k]; });
-    if (lacking.length && !missing) { toast('Please attach: ' + lacking.map(function (d) { return d.l; }).join(', ') + '. Or tick “Save without all evidence”.', true); return; }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) { toast('Enter the purchase date.', true); return; }
-    if (!item) { toast('Enter what was purchased.', true); return; }
-    if (!(amt > 0)) { toast('Enter the amount.', true); return; }
+    if (!formCheck([   // every missing field at once (form checks in index.html)
+      ['aSlots', lacking.length && !missing, 'Please attach: ' + lacking.map(function (d) { return d.l; }).join(', ') + '. Or tick “Save without all evidence”.'],
+      ['aD', !/^\d{4}-\d{2}-\d{2}$/.test(date), 'Enter the purchase date.'],
+      ['aI', !item, 'Enter what was purchased.'],
+      ['aA', !(amt > 0), 'Enter the amount.']
+    ])) return;
     var p = { id: draft.id || undefined, group: draft.group, date: date, item: item, vendor: $('aV').value, amount: amt, note: $('aN').value, missing: lacking.length > 0,
       files: Object.keys(draft.files).map(function (k) { return draft.files[k]; }) };
     if (draft.group === 'expense') {
@@ -483,6 +491,7 @@
   var _close = window.closeDrawer;
   window.closeDrawer = function () {
     if (draft && !draft.saved && draft.uploaded.length) { draft.uploaded.forEach(function (id) { post('discardFile', { id: id }).catch(function () {}); }); }
+    if (draft && draft.tk && window.sdTask) sdTask.dismiss('rcpt:' + draft.tk);   // the receipt can only be read into the open entry
     draft = null; _close();
   };
 
