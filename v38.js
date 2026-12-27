@@ -727,7 +727,7 @@
   /* a message stays in the queue (and on the dashboard's Pending events card) until its events are saved: mqOpenId is the one being checked now */
   var mqOpenId = null;
   function mqRefresh() { setTimeout(function () { if (window.ui && ui.page === 'dashboard' && typeof render === 'function' && !$('drawer').classList.contains('show')) render(); }, 0); }
-  function mqHold(id, x) { var m = mqFind(id); if (!m) return; m.st = 'ready'; m.x = x || {}; delete m.err; mqPut(m); mqOpenId = id; }
+  function mqHold(id, x) { var m = mqFind(id); if (!m) return; m.st = 'ready'; m.x = x || {}; delete m.err; delete m.tries; mqPut(m); mqOpenId = id; }
   function mqNew(text, st) { var id = 'm' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); mqPut({ id: id, text: String(text).slice(0, 2500), at: Date.now(), st: st || 'wait' }); return id; }
   window.mqDone = function () { if (!mqOpenId) return; var id = mqOpenId; mqOpenId = null; mqDel(id); };
   function mqFind(id) { return mqGet().filter(function (m) { return m.id === id; })[0]; }
@@ -763,7 +763,7 @@
     var slow = interactive ? setTimeout(function () { toast('Taking a while. Your message is saved on this device and will be read when the connection is good.'); }, 12000) : 0;
     return post('readHoliday', { text: String(m.text).slice(0, 2500), today: todayISO(), students: names }, 60000).then(function (j) {
       clearTimeout(slow);
-      var x = (j && j.result) || {}, cur = mqFind(id); if (!cur) return;
+      var x = (j && j.result) || {}, cur = mqFind(id); if (!cur) return; delete cur.tries;
       if (interactive) { mqHold(id, x); applyRead(cur.text, x); }
       else { cur.st = 'ready'; cur.x = x; mqPut(cur); toast('A saved message has been read. Open Planner → From message to check it.'); if (typeof render === 'function' && ui.page === 'planner' && !$('drawer').classList.contains('show')) render(); }
     }, function (e) {
@@ -772,6 +772,11 @@
       var local = parseHol(cur.text);
       if (interactive && local && !isWordy(cur.text)) { mqHold(id, {}); openHol(local); return; }   // a plain holiday can be read without the AI
       if (e && e.net) { cur.st = 'wait'; mqPut(cur); if (interactive) toast('No connection right now. The message is saved on this device and will be read later.'); }
+      else if ((cur.tries || 0) < 3 && !TPERM.test(String((e && e.message) || ''))) {   // try again by itself up to 3 times
+        cur.tries = (cur.tries || 0) + 1; cur.st = 'retry'; cur.err = String((e && e.message) || 'unknown error').slice(0, 500); mqPut(cur);
+        if (interactive) toast('Could not read the message yet. Retrying (' + cur.tries + ' of 3)…');
+        setTimeout(function () { var c = mqFind(id); if (c && c.st === 'retry') { c.st = 'wait'; mqPut(c); mqRun(id, interactive); } }, TWAIT[cur.tries - 1]);
+      }
       else { cur.st = 'err'; cur.err = String((e && e.message) || 'unknown error').slice(0, 500); mqPut(cur); if (interactive) toast('Could not read the message: ' + cur.err, true); }
     });
   }
@@ -870,7 +875,7 @@
     }, 500);
   };
   window.msgHol = function () {
-    var q = mqGet(), lab = { wait: 'Waiting for a connection', busy: 'Reading…', ready: 'Ready to check', err: 'Could not read' };
+    var q = mqGet(), lab = { wait: 'Waiting for a connection', busy: 'Reading…', ready: 'Ready to check', err: 'Could not read', retry: 'Retrying…' };
     var list = q.length ? '<div class="card" style="margin-top:10px"><b>Saved messages</b><div class="hint">Kept on this device. They are read automatically when you are online. Nothing is changed until you check it.</div>'
       + q.map(function (m) {
         return '<div style="border-top:1px solid var(--bd,#ddd);padding:8px 0"><div style="word-break:break-word">' + esc(String(m.text).replace(/\s+/g, ' ').slice(0, 110)) + '</div><div class="sub">' + (lab[m.st] || '') + (m.err ? ': ' + esc(m.err) : '') + '</div>'
@@ -885,7 +890,7 @@
     var m = mqFind(id); if (!m) return; mqOpenId = id; closeDrawer();
     setTimeout(function () { var sch = parseSched(m.text); if (sch) { if (ui.page !== 'planner') go('planner'); openSched(sch); return; } applyRead(m.text, m.x || {}); if (ui.page === 'planner') render(); }, 80);
   };
-  window.mqRetry = function (id) { var m = mqFind(id); if (!m) return; closeDrawer(); toast('Reading the message…'); mqRun(id, true); };
+  window.mqRetry = function (id) { var m = mqFind(id); if (!m) return; if (m.tries) { delete m.tries; mqPut(m); } closeDrawer(); toast('Reading the message…'); mqRun(id, true); };
   window.mqRemove = function (id) { if (mqOpenId === id) mqOpenId = null; mqDel(id); if ($('drawer').classList.contains('show')) msgHol(); if (ui.page === 'planner' || ui.page === 'dashboard') render(); };
   /* "Delete message" in the class form or the clash box of a message being checked: drop the message and stop its remaining classes */
   window.mqDropOpen = function () {
@@ -932,15 +937,71 @@
     closeDrawer(); toast('Wake-up is automatic again'); render();
   };
 
+  /* ---- background file reads (receipt, syllabus, grade threshold): one list shared by the section that started each read and the dashboard Pending events card.
+     sdTask.exec(key, meta, fn, again) runs fn (a promise), tries it again up to 3 times after a short wait, and keeps the task until it succeeds.
+     After the last try it stays as failed, with Try again (again()). Every element with data-sdtask="key" shows its status and is updated in place. ---- */
+  var TASKS = {}, TWAIT = [3000, 8000, 15000];
+  var TPERM = /Gemini only|Save a Gemini key|too large|Only PDF|File not found|Unknown action|Upload the|not the latest version|did not list paper marks/i;   // retrying cannot fix these
+  function tErr(e) { if (e && e.net) return navigator.onLine === false ? 'No internet connection' : 'It took too long or the connection dropped'; return String((e && e.message) || e || 'Unknown error').slice(0, 300); }
+  var tDash = 0;
+  function tChanged(key) {
+    document.querySelectorAll('[data-sdtask="' + key + '"]').forEach(function (el) { el.innerHTML = sdTask.inner(key); });
+    clearTimeout(tDash); tDash = setTimeout(function () { if (window.ui && ui.page === 'dashboard' && typeof render === 'function' && !$('drawer').classList.contains('show')) render(); }, 0);
+  }
+  function tStatus(t) {
+    if (t.st === 'retry') return 'Retrying in ' + Math.max(1, Math.round(t.wait / 1000)) + (Math.round(t.wait / 1000) > 1 ? ' seconds' : ' second') + ' (retry ' + (t.n - 1) + ' of 3). Last try: ' + t.err;
+    if (t.st === 'err') return 'Failed' + (t.n > 1 ? ' after ' + t.n + ' tries' : '') + ': ' + t.err;
+    return t.action + (t.n > 1 ? ' (retry ' + (t.n - 1) + ' of 3)' : '');
+  }
+  window.sdTask = {
+    get: function (k) { return TASKS[k]; },
+    list: function () { return Object.keys(TASKS).map(function (k) { return TASKS[k]; }).sort(function (a, b) { return a.at - b.at; }); },
+    status: tStatus, waits: TWAIT,
+    exec: function (key, meta, fn, again) {
+      var t = TASKS[key] = { key: key, title: meta.title, where: meta.where || '', action: meta.action || 'Reading the file…', open: meta.open, again: again, st: 'busy', n: 1, err: '', at: Date.now() };
+      tChanged(key);
+      return new Promise(function (res, rej) {
+        function go() {
+          if (TASKS[key] !== t) { rej(new Error('cancelled')); return; }
+          t.st = 'busy'; tChanged(key);
+          Promise.resolve().then(fn).then(function (v) { if (TASKS[key] === t) delete TASKS[key]; tChanged(key); res(v); }, function (e) {
+            if (TASKS[key] !== t) { rej(e); return; }
+            t.err = tErr(e);
+            if (t.n <= 3 && !TPERM.test(t.err)) { t.n++; t.st = 'retry'; t.wait = sdTask.waits[t.n - 2]; tChanged(key); setTimeout(go, t.wait); return; }   // t.n = the try that comes next
+            t.st = 'err'; tChanged(key); e.sdFailed = true; rej(e);
+          });
+        }
+        go();
+      });
+    },
+    retry: function (key) { var t = TASKS[key]; if (t && t.st === 'err' && t.again) t.again(); },
+    dismiss: function (key) { if (TASKS[key]) { delete TASKS[key]; tChanged(key); } },
+    open: function (key) { var t = TASKS[key]; if (t && t.open) t.open(); },
+    inner: function (key) {
+      var t = TASKS[key]; if (!t) return '';
+      var bad = t.st === 'err', k = String(key).replace(/'/g, '');
+      return '<div class="sdtask' + (bad ? ' bad' : '') + '" role="status" aria-live="polite">' + (bad ? '' : '<span class="sdspin" aria-hidden="true"></span>') + '<span class="sdtx">' + esc(tStatus(t)) + '</span>'
+        + (bad ? '<button class="btn sm pri" onclick="sdTask.retry(\'' + k + '\')">Try again</button>' : '') + '</div>';
+    },
+    slot: function (key) { return '<div data-sdtask="' + esc(key) + '">' + sdTask.inner(key) + '</div>'; }
+  };
+
   /* ---- Android app: dashboard "Pending events" card, above Outstanding, while any From-message event is still being read or not yet saved ---- */
   window.pendingCard = function () {
-    var q = mqGet(); if (!window.AndroidAlarm || !q.length) return '';
-    var lab = { wait: 'Waiting for a connection', busy: 'Reading…', ready: 'Ready to check', err: 'Could not read' };
-    return '<section class="card pendc" aria-labelledby="pendT"><div class="pendh"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3 id="pendT">Pending events</h3><span class="pendn">' + q.length + '</span></div>'
-      + '<div class="pends">From messages. Nothing is saved until you check it.</div>'
+    var q = window.AndroidAlarm ? mqGet() : [], tk = sdTask.list(); if (!q.length && !tk.length) return '';
+    var lab = { wait: 'Waiting for a connection', busy: 'Reading…', ready: 'Ready to check', err: 'Could not read', retry: 'Retrying…' };
+    return '<section class="card pendc" aria-labelledby="pendT"><div class="pendh"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><h3 id="pendT">Pending events</h3><span class="pendn">' + (q.length + tk.length) + '</span></div>'
+      + '<div class="pends">' + (q.length ? 'From messages and files being read. Nothing from a message is saved until you check it.' : 'Files being read. They stay here until they are read.') + '</div>'
+      + tk.map(function (t) {
+        var k = String(t.key).replace(/'/g, ''), bad = t.st === 'err';
+        var btns = (bad ? '<button class="btn sm pendb" onclick="sdTask.retry(\'' + k + '\')">Try again</button><button class="btn sm" onclick="sdTask.dismiss(\'' + k + '\')" aria-label="Remove this task">Dismiss</button>' : '') + (t.open ? '<button class="btn sm" onclick="sdTask.open(\'' + k + '\')">Open</button>' : '');
+        var rn = t.n - 1;   // which automatic retry this is (0 = first try)
+        var line = bad ? t.title + ' failed: ' + t.err : t.title + (rn > 0 ? ' (' + rn + ' of 3)' : '');   // e.g. "Extracting syllabus (1 of 3)"
+        return '<div class="pendr"><div class="pendx"><div class="pendm" style="white-space:normal;overflow-wrap:anywhere">' + esc(t.where || t.title) + '</div><div class="pendst' + (bad ? ' bad' : '') + '">' + (bad ? '' : '<span class="sdspin" aria-hidden="true"></span>') + esc(line) + '</div></div>' + btns + '</div>';
+      }).join('')
       + q.map(function (m) {
-        var btn = m.st === 'ready' ? '<button class="btn sm pendb" onclick="mqCheck(\'' + m.id + '\')">Check</button>' : m.st === 'busy' ? '' : '<button class="btn sm" onclick="mqRetry(\'' + m.id + '\')">Try now</button>';
-        return '<div class="pendr"><div class="pendx"><div class="pendm">' + esc(String(m.text).replace(/\s+/g, ' ').slice(0, 90)) + '</div><div class="pendst">' + (lab[m.st] || '') + '</div></div>' + btn + '<button class="btn sm" onclick="mqRemove(\'' + m.id + '\')" aria-label="Delete this message">Delete</button></div>';
+        var btn = m.st === 'ready' ? '<button class="btn sm pendb" onclick="mqCheck(\'' + m.id + '\')">Check</button>' : m.st === 'busy' || m.st === 'retry' ? '' : '<button class="btn sm' + (m.st === 'err' ? ' pendb' : '') + '" onclick="mqRetry(\'' + m.id + '\')">' + (m.st === 'err' ? 'Try again' : 'Try now') + '</button>';
+        return '<div class="pendr"><div class="pendx"><div class="pendm">' + esc(String(m.text).replace(/\s+/g, ' ').slice(0, 90)) + '</div><div class="pendst">' + (lab[m.st] || '') + (m.st === 'retry' && m.tries ? ' (retry ' + m.tries + ' of 3)' : '') + (m.st === 'err' && m.err ? ': ' + esc(m.err) : '') + '</div></div>' + btn + '<button class="btn sm" onclick="mqRemove(\'' + m.id + '\')" aria-label="Delete this message">Delete</button></div>';
       }).join('') + '</section>';
   };
   var _dashP = PAGES.dashboard;
