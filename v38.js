@@ -737,11 +737,16 @@
 
   /* what to do with the AI's reading of a message (everything is checked by you before it is saved) */
   function applyRead(text, x) {
+    if (localRead(text)) return;   // a class list or a one-off cancellation: read in the app, whatever the AI said
     var local = parseHol(text), wordy = isWordy(text);
     var kind = String(x.kind || '').toLowerCase(), isD = function (d) { return /^\d{4}-\d\d-\d\d$/.test(d || ''); };
     var low = String((x.names || []).join(' | ')).toLowerCase(), sids = [];
     (S.students || []).forEach(function (s) { var n = String(s.name || '').toLowerCase().trim(); if (n && low.indexOf(n) >= 0) sids.push(s.id); });
     if (!sids.length) sids = nameHits(text);
+    if (kind === 'cancel') {   // the AI read a one-off cancellation (newer Apps Script): only that class, never a Student Holiday
+      var cd = isD(x.from) ? [x.from] : [];
+      openCancel({ text: slTxt(text).replace(/\s+/g, ' ').trim(), sids: sids, dates: cd }); return;
+    }
     if ((kind === 'replace' || kind === 'add') && (x.classes || []).length) {
       var cls = x.classes.map(function (c) { return { orig: isD(c.orig_date) ? c.orig_date : '', date: isD(c.date) ? c.date : (isD(c.orig_date) ? c.orig_date : ''), start: hm(c.start), end: hm(c.end) }; }).filter(function (c) { return c.date; });
       if (cls.length) { if (typeof go === 'function' && ui.page !== 'planner') go('planner'); classFlow(kind, cls, sids.length === 1 ? sids[0] : '', text); return; }
@@ -854,8 +859,279 @@
     stash(); closeDrawer(); render(); toast(made ? made + ' holiday' + (made === 1 ? '' : 's') + ' saved for the group class.' : 'Nothing to save.');
   };
 
+
+  /* ==== Month class lists and one-off cancellations, read here without the AI ====
+     A class list:  "Jan 2027 Ali 1️⃣A2 - Chemistry (Thu) 230pm-430pm ~7/1~ no class 14/1 21/1 28/1"
+       Every date is a class, except a date that is struck through (~7/1~) or carries a "no class / holiday / off / PH …" word.
+       That word belongs to ONE date: the date right before it ("7/1 no class", "7/1 (PH)"), or, when it opens the list, the date right after it ("no class on 7/1").
+       It never reaches the other dates of the message.
+     A one-off cancellation:  "Abu not feeling well again Can resume tuition next wk."
+       Sick / can't make it / cancel today / resume next week (and no holiday word): only this week's class is cancelled, next week's stays. */
+  var SL_MOD = /\b(?:no\s+(?:class(?:es)?|lessons?|tuition)|cancel(?:l?ed)?|holidays?|hols?|off|ph|public\s+holiday|away|break|skip(?:ped)?|tiada\s+kelas|cuti)\b/gi;
+  var SL_DOW = /\b(mon(?:day)?s?|tue(?:s|sday)?s?|wed(?:nesday)?s?|thu(?:r|rs|rsday)?s?|fri(?:day)?s?|sat(?:urday)?s?|sun(?:day)?s?)\b/gi;
+  function slTxt(t) { return String(t || '').replace(/[\u2018\u2019\u02bc]/g, "'").replace(/[\u2013\u2014]/g, '-'); }
+  /* a time range in any common style -> {start:'14:30', end:'16:30', hours:2}. Dates are blanked first, so "14/1-21/1" is never a time */
+  function slRange(text) {
+    var t = slTxt(text).replace(/\d{1,2}\/\d{1,2}(?:\/\d{2,4})?/g, ' # ');
+    var re = /(\d{1,2})(?:[:.]?(\d{2}))?(?!\d)\s*(am|pm)?\s*(?:-|to|until|till)\s*(\d{1,2})(?:[:.]?(\d{2}))?(?!\d)\s*(am|pm)?/gi, m;
+    while ((m = re.exec(t))) {
+      var a = m[3] && m[3].toLowerCase(), b = m[6] && m[6].toLowerCase(), sep = /[:.]\d{2}/.test(m[0]);
+      if (!a && !b && !sep) continue;   // "7-9" alone is not a time
+      var h1 = +m[1], m1 = +(m[2] || 0), h2 = +m[4], m2 = +(m[5] || 0);
+      if (h1 > 24 || h2 > 24 || m1 > 59 || m2 > 59) continue;
+      var to24 = function (h, ap) { return !ap ? h : ap === 'pm' ? (h % 12) + 12 : h % 12; };
+      var e = to24(h2, b), s;
+      if (a) s = to24(h1, a);
+      else if (b) { s = to24(h1, b); if (s * 60 + m1 > e * 60 + m2) s = to24(h1, b === 'pm' ? 'am' : 'pm'); }   // "11-1pm" starts at 11am
+      else s = h1;
+      if (!a && !b && s < 8 && e < 12) { s += 12; e += 12; }   // "2.30-4.30": tuition runs in the afternoon
+      var sm = s * 60 + m1, em = e * 60 + m2; if (em === 0 && sm > 0) em = 1440; if (em <= sm) continue;
+      return { start: p2(s) + ':' + p2(m1), end: em >= 1440 ? '00:00' : p2(Math.floor(em / 60)) + ':' + p2(em % 60), hours: Math.round((em - sm) / 60 * 100) / 100 };
+    }
+    return null;
+  }
+  function slDowTags(text) {
+    var out = [], m; SL_DOW.lastIndex = 0;
+    while ((m = SL_DOW.exec(text))) { var k = WDK[m[1].slice(0, 3).toLowerCase()]; if (k && out.indexOf(k) < 0) out.push(k); }
+    return out;
+  }
+  function slHeader(text) {
+    var m = /(?:^|[^\d\/])\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*'?(\d{4}|\d{2})\b(?!\s*\/)/i.exec(text);
+    if (!m) return null; var y = +m[2] < 100 ? 2000 + +m[2] : +m[2];
+    return { m: MON[m[1].toLowerCase()], y: y, iso: y + '-' + p2(MON[m[1].toLowerCase()]) + '-15' };
+  }
+  function parseList(text) {
+    var t = slTxt(text); if (isWordy(t)) return null;
+    var hd = slHeader(t), ref = hd ? hd.iso : todayISO(), toks = [], m;
+    /* struck-through parts: ~7/1~ or ~~7/1~~ */
+    var struck = []; t.replace(/~+([^~\n]+)~+/g, function (all, inner, at) { struck.push([at, at + all.length]); return all; });
+    var isStruck = function (at) { return struck.some(function (r) { return at >= r[0] && at < r[1]; }); };
+    var dre = /(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)(?:\s*-\s*(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?))?/g;
+    while ((m = dre.exec(t))) {
+      var a = pDate(m[1], ref); if (!a) continue;
+      var b = m[2] ? pDate(m[2], a) : a; if (!b || b < a) b = a;
+      toks.push({ k: 'd', s: m.index, e: m.index + m[0].length, from: a, to: b, off: isStruck(m.index), why: isStruck(m.index) ? 'struck through' : '' });
+    }
+    if (!toks.length) return null;
+    SL_MOD.lastIndex = 0;
+    while ((m = SL_MOD.exec(t))) toks.push({ k: 'm', s: m.index, e: m.index + m[0].length, w: m[0] });
+    toks.sort(function (x, y) { return x.s - y.s; });
+    var quiet = function (s) { return !/[a-z0-9]/i.test(s); }, linky = function (s) { return /^[\s~*_(),:;.\-]*(?:(?:on|for|the|class|classes|lesson|this|date|dates)[\s~*_(),:;.\-]+)*$/i.test(s + ' '); };
+    toks.forEach(function (x, i) {
+      if (x.k !== 'm') return;
+      var pv = null, nx = null, j;
+      for (j = i - 1; j >= 0; j--) if (toks[j].k === 'd') { pv = toks[j]; break; } else break;
+      for (j = i + 1; j < toks.length; j++) if (toks[j].k === 'd') { nx = toks[j]; break; } else break;
+      if (pv && quiet(t.slice(pv.e, x.s))) { pv.off = true; pv.why = x.w.toLowerCase(); }        // "7/1 no class", "~7/1~ no class", "21/1 (PH)"
+      else if (nx && linky(t.slice(x.e, nx.s))) { nx.off = true; nx.why = x.w.toLowerCase(); }   // "no class on 7/1"
+    });
+    var ds = toks.filter(function (x) { return x.k === 'd'; });
+    var cls = [], off = [];
+    ds.forEach(function (x) {
+      if (x.off) off.push({ from: x.from, to: x.to, why: x.why });
+      else for (var d = x.from; d <= x.to; d = isoAdd(d, 1)) if (cls.indexOf(d) < 0) cls.push(d);
+    });
+    var tags = slDowTags(t.replace(/~+[^~\n]+~+/g, ' ')), rg = slRange(t);
+    /* a class list names its weekday or month (or strikes dates out) and holds at least one class date */
+    if (!cls.length || !(tags.length || hd || struck.length) || !(ds.length >= 2 || rg)) return null;
+    cls.sort(); off.sort(function (x, y) { return x.from < y.from ? -1 : 1; });
+    /* the weekday: the tag in the message, checked against the calendar */
+    var cnt = {}; cls.concat(off.map(function (o) { return o.from; })).forEach(function (d) { var w = dowIso(d); cnt[w] = (cnt[w] || 0) + 1; });
+    var calDays = Object.keys(cnt).sort(function (x, y) { return cnt[y] - cnt[x]; }), days = tags.filter(function (w) { return cnt[w]; }), warn = '';
+    if (!days.length) {
+      days = calDays.filter(function (w) { return cnt[w] >= 2; }); if (!days.length) days = calDays.slice(0, 1);
+      if (tags.length) warn = 'The message says ' + tags.join('/') + ', but its dates fall on ' + calDays.join('/') + '. The calendar days are ticked.';
+    }
+    var sids = nameHits(t), month = hd ? hd.y + '-' + p2(hd.m) : '';
+    return { text: t.replace(/\s+/g, ' ').trim(), sids: sids, month: month, days: days, warn: warn, start: rg ? rg.start : '', end: rg ? rg.end : '', hours: rg ? rg.hours : 0, classes: cls, off: off };
+  }
+
+  /* ---- reactivated students: the first weekly class message after they come back asks to update their weekly schedule ----
+     alarmDefaults._ra {id: day the student was made active again}, alarmDefaults._wk {id: the comeback already asked about} */
+  function adGet() { try { return JSON.parse((S.settings || {}).alarmDefaults || '{}') || {}; } catch (e) { return {}; } }
+  function adPut(key, id, val) {
+    var o = adGet(); o[key] = o[key] || {}; if (val) o[key][id] = val; else delete o[key][id]; if (!Object.keys(o[key]).length) delete o[key];
+    var js = JSON.stringify(o); if (js === ((S.settings || {}).alarmDefaults || '')) return;
+    S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js });
+  }
+  window.markReactivated = function (id) { adPut('_ra', id, todayISO()); };
+  function comebackKey(st) {
+    if (!st || (typeof stState === 'function' && stState(st) === 'removed')) return '';
+    var f = typeof stFrom === 'function' ? stFrom(st) : '', on = typeof stFlag === 'function' ? stFlag(st) : true;
+    if (!on && f) return 'r:' + f;                         // archived, resumes on a date
+    var ra = (adGet()._ra || {})[st.id]; return ra ? 'a:' + ra : '';   // archived, then made active again
+  }
+  window.needsWeekly = function (st) { var k = comebackKey(st); return !!k && (adGet()._wk || {})[st.id] !== k; };
+  function weeklyDone(st) { var k = comebackKey(st); if (k) adPut('_wk', st.id, k); }
+  function schedTxt(st) {
+    var t = studentTimes(st), d = schedDays(st); if (!d.length) return 'none';
+    return DOW7.filter(function (x) { return d.indexOf(x) >= 0; }).map(function (x) { return x + (t[x] ? ' ' + t[x] : ''); }).join(', ') + ' (' + (+st.defaultHours || 1) + ' h)';
+  }
+  /* the "Update weekly class schedule" pop-up, filled in from the message. Resolves true when saved */
+  window.weeklyPrompt = function (sid, slot) {
+    var st = stuOf(sid); if (!st) return Promise.resolve(false);
+    var f = typeof stFrom === 'function' ? stFrom(st) : '', why = f ? esc(st.name) + ' resumes on ' + dmy(f) + '.' : esc(st.name) + ' is active again.';
+    var body = '<div class="sub" style="margin-bottom:8px">' + why + ' This is the first class message since, so check the weekly class schedule. It applies from today; earlier classes keep their old timing.</div>'
+      + '<div class="sub" style="margin-bottom:8px">Now: ' + esc(schedTxt(st)) + '</div>'
+      + (slot.warn ? '<div class="sub" style="color:var(--red);margin-bottom:8px">' + esc(slot.warn) + '</div>' : '')
+      + '<label>Day of week</label><div id="wkD" style="display:flex;flex-wrap:wrap;gap:4px 12px;margin-bottom:10px">' + DOW7.map(function (d) { return '<label class="chk"><input type="checkbox" class="wkd" value="' + d + '"' + (slot.days.indexOf(d) >= 0 ? ' checked' : '') + '> ' + d + '</label>'; }).join('') + '</div>'
+      + '<div class="row2"><div><label for="wkT">Start time</label><input type="time" id="wkT" value="' + esc(slot.start || '') + '"></div><div><label for="wkH">Duration (hours)</label><input type="number" id="wkH" min="0.25" max="12" step="0.25" value="' + (slot.hours || +st.defaultHours || 1) + '"></div></div>';
+    var pr = window.confirmBox('Update weekly class schedule', body, 'Update schedule'); $('mno').textContent = 'Not now';
+    return pr.then(function (ok) {
+      $('mno').textContent = 'Cancel';
+      if (!ok) { weeklyDone(st); return false; }
+      var days = [].slice.call(document.querySelectorAll('.wkd:checked')).map(function (x) { return x.value; }), tm = hm(($('wkT') || {}).value), hrs = +(($('wkH') || {}).value);
+      if (!days.length || !tm || !(hrs > 0 && hrs <= 12)) { toast(!days.length ? 'Tick at least one day.' : !tm ? 'Add the start time.' : 'Enter the duration in hours, for example 2.', true); return new Promise(function (r) { setTimeout(function () { r(window.weeklyPrompt(sid, { days: days.length ? days : slot.days, start: tm || slot.start, hours: hrs > 0 ? hrs : slot.hours, warn: slot.warn })); }, 150); }); }
+      var oldT = studentTimes(st), oldH = +st.defaultHours || 1, t = {}; days.forEach(function (d) { t[d] = tm; });
+      if (typeof pushTmHist === 'function') pushTmHist(st.id, oldT, oldH, t, hrs);
+      st.days = DOW7.filter(function (d) { return days.indexOf(d) >= 0; }).join(','); st.times = JSON.stringify(t); st.defaultHours = hrs;
+      op('saveStudent', Object.assign({}, st, { active: typeof stFlag === 'function' ? stFlag(st) : true }));
+      weeklyDone(st); stash(); toast('Weekly class schedule updated: ' + st.days + ' ' + tm + ' for ' + hrs + ' h.');
+      return true;
+    });
+  };
+  function weeklyGate(sid, slot) {
+    var st = stuOf(sid); if (!st || !slot || !slot.days.length || !window.needsWeekly(st)) return Promise.resolve(false);
+    return window.weeklyPrompt(sid, slot);
+  }
+
+  /* ---- the class list check form ---- */
+  function slRegular(st, d, r) {   // is this listed date already one of the student's weekly classes?
+    if (!isActiveOn(st, d) || schedDays(st).indexOf(dowIso(d)) < 0) return false;
+    var sa = schedAt(st, d), tm = sa.t[dowIso(d)]; return !!tm && (!r.start || tm === r.start);
+  }
+  function slHasExtra(sid, d, start) { return (S.lessons || []).some(function (l) { return l.extra && l.studentId === sid && l.date === d && l.status !== 'Cancelled' && (!start || !l.time || l.time === start); }); }
+  function slHasHol(sid, d) { return (S.plans || []).some(function (p) { return p.category === 'shol' && p.date <= d && (p.endDate || p.date) >= d && String(p.studentIds || '').split(',').indexOf(sid) >= 0; }); }
+  function slUnlisted(st, r) {   // weekly class days of the month that the message leaves out
+    if (!r.month) return [];
+    var out = [], d = r.month + '-01', listed = r.classes.concat([]); r.off.forEach(function (o) { for (var x = o.from; x <= o.to; x = isoAdd(x, 1)) listed.push(x); });
+    for (; d.slice(0, 7) === r.month; d = isoAdd(d, 1)) if (r.days.indexOf(dowIso(d)) >= 0 && listed.indexOf(d) < 0 && isActiveOn(st, d)) out.push(d);
+    return out;
+  }
+  function openList(r) {
+    if (typeof go === 'function' && ui.page !== 'planner') go('planner');
+    window._sl = r;
+    var sid = r.sids.length === 1 ? r.sids[0] : '';
+    if (!sid) { slDraw(r, ''); return; }
+    weeklyGate(sid, r).then(function () { slDraw(r, sid); });
+  }
+  window.slPick = function (sid) { var r = window._sl; if (!r) return; if (!sid) { slDraw(r, ''); return; } closeDrawer(); weeklyGate(sid, r).then(function () { slDraw(r, sid); }); };
+  window.slWeekly = function (sid) { var r = window._sl; closeDrawer(); window.weeklyPrompt(sid, r).then(function () { slDraw(r, sid); }); };
+  function slDraw(r, sid) {
+    var st = stuOf(sid), act = (S.students || []).filter(function (s) { return typeof stState !== 'function' || stState(s) !== 'removed'; }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var tm = r.start ? ' · ' + r.start + '–' + r.end : '', h = '';
+    h += '<div><label for="slS">Student</label><select id="slS" onchange="slPick(this.value)"><option value="">Choose…</option>' + act.map(function (s) { return '<option value="' + s.id + '"' + (s.id === sid ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>';
+    if (!st) h += '<div class="hint">Choose the student this message is about.</div>';
+    else {
+      h += '<div class="sub" style="margin:6px 0">Weekly class now: ' + esc(schedTxt(st)) + ' · <a href="#" onclick="slWeekly(\'' + sid + '\');return false">Update weekly schedule</a></div>';
+      h += '<div class="card" style="margin-top:8px"><b>Classes (' + r.classes.length + ')</b>' + r.classes.map(function (d) {
+        var reg = slRegular(st, d, r), dup = !reg && slHasExtra(sid, d, r.start), pre = !isActiveOn(st, d);
+        var lab = reg ? 'weekly class, already in the planner' : dup ? 'already added' : (pre ? 'before ' + esc(st.name) + ' starts; ' : '') + 'added as an extra class';
+        return '<label class="chk" style="display:block;margin-top:6px"><input type="checkbox" class="slC" value="' + d + '"' + (reg || dup ? ' disabled' : ' checked') + '> ' + dowL(d) + tm + ' <span class="sub">(' + lab + ')</span></label>';
+      }).join('') + '</div>';
+      var un = slUnlisted(st, r);
+      h += '<div class="card" style="margin-top:8px"><b>No class (Student Holiday)</b>' + (r.off.length ? r.off.map(function (o) {
+        var lab = o.from === o.to ? dowL(o.from) : dowL(o.from) + ' to ' + dowL(o.to), dup = slHasHol(sid, o.from);
+        return '<label class="chk" style="display:block;margin-top:6px"><input type="checkbox" class="slH" value="' + o.from + '|' + o.to + '"' + (dup ? ' disabled' : ' checked') + '> ' + lab + ' <span class="sub">(' + esc(dup ? 'already saved' : o.why) + ')</span></label>';
+      }).join('') : '<div class="sub">None in the message.</div>')
+        + un.map(function (d) { return '<label class="chk" style="display:block;margin-top:6px"><input type="checkbox" class="slH" value="' + d + '|' + d + '"> ' + dowL(d) + ' <span class="sub">(not in the message: tick it if there is no class)</span></label>'; }).join('') + '</div>';
+      h += '<div class="hint">Each “no class” mark covers only its own date. Nothing is saved until you press Save.</div>';
+    }
+    h += '<div class="sub" style="margin-top:10px;border-left:3px solid var(--bd);padding-left:8px">Message: ' + esc(r.text.slice(0, 220)) + '</div>';
+    openDrawer('Classes from message', h, (mqOpenId ? '<button class="btn dng" onclick="mqDropOpen()">Delete message</button>' : '') + '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button>' + (st ? '<button class="btn pri" onclick="slSave(\'' + sid + '\')">Save</button>' : ''));
+  }
+  window.slSave = function (sid) {
+    var r = window._sl, st = stuOf(sid); if (!r || !st) return;
+    var cls = [].slice.call(document.querySelectorAll('.slC:checked')).map(function (x) { return x.value; }), hol = [].slice.call(document.querySelectorAll('.slH:checked')).map(function (x) { return x.value.split('|'); });
+    var msg = r.text.slice(0, 200), all = adGet(), ov = all._ov = all._ov || {}, hrs = r.hours || schedAt(st, cls[0] || todayISO()).h || +st.defaultHours || 1;
+    cls.forEach(function (d) {
+      var l = { id: uid(), date: d, studentId: sid, hours: hrs, status: 'Scheduled', note: 'Additional class', extra: 1, time: r.start || (schedAt(st, d).t[dowIso(d)] || '') };
+      S.lessons.push(l); op('saveLesson', l); ov['x:' + l.id] = { n: msg };
+    });
+    if (cls.length) { if (!Object.keys(ov).length) delete all._ov; var js = JSON.stringify(all); S.settings = S.settings || {}; S.settings.alarmDefaults = js; op('saveSettings', { alarmDefaults: js }); }
+    hol.forEach(function (q) {
+      var o = { id: uid(), title: 'Student Holiday: ' + st.name, date: q[0], category: 'shol', note: ('Message: ' + msg).slice(0, 120), time: '00:00', endTime: '', endDate: q[1], studentIds: sid, alarm: '', alarmName: '', repeat: '', deviceId: '' };
+      S.plans = (S.plans || []).concat([o]); op('savePlan', o); if (window.applyHoliday) applyHoliday(o);
+    });
+    mqDone(); stash(); closeDrawer(); render();
+    var bits = []; if (cls.length) bits.push(cls.length + ' extra class' + (cls.length === 1 ? '' : 'es')); if (hol.length) bits.push(hol.length + ' Student Holiday' + (hol.length === 1 ? '' : 's'));
+    toast(bits.length ? 'Saved: ' + bits.join(' and ') + '. Weekly classes on the listed dates stay as they are.' : 'Nothing new to save. The listed dates are already weekly classes.');
+  };
+
+  /* ---- one-off cancellation (sick, can't make it, resume next week) -> only this week's class is Cancelled ---- */
+  var SC_ADHOC = /\b(?:sick|unwell|not\s+(?:feeling|feel)\s+(?:well|good|great|ok)|not\s+well|fever|flu|cough|headache|migraine|vomit\w*|diarrh\w*|mc|medical|clinic|doctor|hospital\w*|demam|sakit|tak\s+sihat|(?:can'?t|cannot|can\s+not|unable\s+to|not\s+able\s+to)\s+(?:make\s+it|come|attend|join|go)|won'?t\s+be\s+(?:able|coming|joining|attending)|not\s+(?:coming|attending|joining)|(?:cancel|skip)\s+(?:today|tonight|tomorrow|tmr|this\s+week|(?:the\s+|this\s+week'?s?\s+|today'?s?\s+|tomorrow'?s?\s+)?(?:class|lesson|tuition))|resume\s+(?:the\s+)?(?:tuition\s+|class(?:es)?\s+|lessons?\s+)?(?:next|nxt)\s+(?:wk|week)|see\s+you\s+(?:next|nxt)\s+(?:wk|week)|absent|rest\s+(?:today|this\s+week))/i;
+  var SC_HOL = /\b(?:holidays?|hols|vacation|vacay|away|trip|travel\w*|overseas|outstation|balik\s+kampung|cuti|ph|public\s+holiday|festive|cny|chinese\s+new\s+year|hari\s+raya|raya|deepavali|christmas|school\s+break|semester\s+break|break)\b/i;
+  function isAdhocCancel(text) { var t = slTxt(text); return SC_ADHOC.test(t) && !SC_HOL.test(t) && !isWordy(t); }
+  function scClassOn(sid, d) {   // the student's class on that date: a weekly class, or an extra class
+    var c = window.classesOn(d, true).filter(function (x) { return x.sid === sid && !x.hidden; })[0];
+    if (c) return { date: d, time: c.time, endTime: c.endTime, reg: true, done: c.cancelled };
+    var l = (S.lessons || []).filter(function (x) { return x.extra && x.studentId === sid && x.date === d && x.status !== 'Cancelled'; })[0];
+    return l ? { date: d, time: l.time || '', lid: l.id, reg: false } : null;
+  }
+  /* which class the message means. No date given: this week's class (Monday to Sunday of the reference date), next week is left alone */
+  function scResolve(sid, text, ref) {
+    var t = slTxt(text).toLowerCase(), ds = [], m, re = /(\d{1,2}\/\d{1,2}(?:\/\d{2,4})?)/g;
+    while ((m = re.exec(t))) { var d = pDate(m[1], ref); if (d) ds.push(d); }
+    if (!ds.length && /\b(?:today|tonight|hari\s+ini|this\s+(?:morning|afternoon|evening))\b/.test(t)) ds.push(ref);
+    if (!ds.length && /\b(?:tomorrow|tmr|tmrw|esok)\b/.test(t)) ds.push(isoAdd(ref, 1));
+    if (!ds.length) { var tg = slDowTags(t.replace(/\bnext\s+\w+/g, ' ')); if (tg.length) for (var i = 0; i < 7; i++) { var x = isoAdd(ref, i); if (dowIso(x) === tg[0]) { ds.push(x); break; } } }
+    if (ds.length) return { dates: ds, how: 'from the message' };
+    var w = (new Date(ref + 'T12:00:00Z').getUTCDay() + 6) % 7, mon = isoAdd(ref, -w), wk = [];
+    for (var k = 0; k < 7; k++) { var dd = isoAdd(mon, k), c = sid ? scClassOn(sid, dd) : null; if (c && !c.done) wk.push(dd); }
+    var next = wk.filter(function (d) { return d >= ref; })[0];
+    if (next) return { dates: [next], how: "this week's class" };
+    var past = wk.filter(function (d) { return d < ref && !(S.lessons || []).some(function (l) { return l.studentId === sid && l.date === d && billable(l); }); }).pop();
+    if (past) return { dates: [past], how: "this week's class (already passed and not marked attended)" };
+    return { dates: [], how: 'no class left this week' };
+  }
+  function parseCancel(text) {
+    if (!isAdhocCancel(text)) return null;
+    return { text: slTxt(text).replace(/\s+/g, ' ').trim(), sids: nameHits(slTxt(text)) };
+  }
+  function openCancel(r, sid) {
+    if (typeof go === 'function' && ui.page !== 'planner') go('planner');
+    sid = sid || (r.sids.length === 1 ? r.sids[0] : '');
+    var ref = todayISO(), rs = r.dates && r.dates.length ? { dates: r.dates, how: 'from the message' } : scResolve(sid, r.text, ref), st = stuOf(sid);
+    var act = (S.students || []).filter(function (s) { return typeof isActive !== 'function' || isActive(s); }).sort(function (a, b) { return a.name.localeCompare(b.name); });
+    var d0 = rs.dates[0] || '', c0 = sid && d0 ? scClassOn(sid, d0) : null;
+    window._sc = r;
+    var body = '<div><label for="scS">Student</label><select id="scS" onchange="scPick(this.value)"><option value="">Choose…</option>' + act.map(function (s) { return '<option value="' + s.id + '"' + (s.id === sid ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') + '</select></div>'
+      + '<div style="margin-top:8px"><label for="scD">Class date</label><input type="date" id="scD" value="' + d0 + '"></div>'
+      + (st ? '<div class="sub" style="margin-top:4px">' + (c0 ? dowL(d0) + (c0.time ? ' · ' + c0.time + (c0.endTime ? '–' + c0.endTime : '') : '') + ' (' + esc(rs.how) + ')' : (d0 ? 'No class for ' + esc(st.name) + ' on ' + dowL(d0) + '. Pick the class date.' : 'No class left this week for ' + esc(st.name) + '. Pick the class date.')) + '</div>' : '<div class="sub" style="margin-top:4px">Choose the student first.</div>')
+      + '<div style="margin-top:8px"><label for="evNoteSc">Note</label><textarea id="evNoteSc" maxlength="300" style="min-height:60px">' + esc(r.text.slice(0, 300)) + '</textarea></div>'
+      + '<div class="hint">Only this one class is cancelled (it shows as Cancelled in Attendance). Next week’s class stays. This is not a Student Holiday.</div>'
+      + (mqOpenId ? '<div style="margin-top:10px"><button class="btn dng sm" onclick="mqDropOpen()">Delete message</button></div>' : '');
+    var pr = window.confirmBox("Cancel this week's class", body, 'Cancel class'); $('mno').textContent = 'Back';
+    pr.then(function (ok) {
+      $('mno').textContent = 'Cancel';
+      if (!ok) return;
+      var s2 = ($('scS') || {}).value || '', d = ($('scD') || {}).value || '', note = (($('evNoteSc') || {}).value || '').trim().slice(0, 300);
+      var again = function (m) { toast(m, true); setTimeout(function () { openCancel(r, s2); }, 150); };
+      if (!s2) return again('Choose the student.');
+      if (!d) return again('Choose the class date.');
+      var s0 = stuOf(s2), c = scClassOn(s2, d);
+      if (!c) return again('No class for ' + s0.name + ' on ' + dmy(d) + '.');
+      if (window.beforeStart && beforeStart(s0, d)) return again(s0.name + ' starts on ' + dmy(startOf(s0)) + '. A class before that cannot be cancelled.');
+      var l = c.reg ? (S.lessons || []).filter(function (x) { return x.date === d && x.studentId === s2 && !x.extra; })[0] : (S.lessons || []).filter(function (x) { return x.id === c.lid; })[0];
+      if (l && billable(l)) return again('This class is already marked as attended. Untick it in Attendance first.');
+      if (l) { l.status = 'Cancelled'; l.note = note || 'Cancelled'; }
+      else { l = { id: uid(), date: d, studentId: s2, hours: schedAt(s0, d).h || +s0.defaultHours || 1, status: 'Cancelled', note: note || 'Cancelled', extra: '' }; S.lessons.push(l); }
+      op('saveLesson', l); mqDone(); stash(); render();
+      toast('Cancelled ' + s0.name + "'s class on " + dmy(d) + '. Next week’s class stays.');
+    });
+  }
+  window.scPick = function (sid) { var r = window._sc; if (!r) return; $('mno').click(); setTimeout(function () { openCancel(r, sid); }, 120); };
+  /* the message is read here when it is a class list or a one-off cancellation: these need no AI */
+  function localRead(text) {
+    var l = parseList(text); if (l) { openList(l); return true; }
+    var c = parseCancel(text); if (c) { openCancel(c); return true; }
+    return false;
+  }
+  window.sdMsgTest = { parseList: parseList, parseCancel: parseCancel, slRange: slRange, scResolve: scResolve, isAdhocCancel: isAdhocCancel };
+
   window.shareHoliday = function (text) {
     var sch = parseSched(text); if (sch) { mqHold(mqNew(text), {}); if (typeof go === 'function' && ui.page !== 'planner') go('planner'); openSched(sch); return; }
+    if (parseList(text) || parseCancel(text)) { mqHold(mqNew(text), {}); localRead(text); return; }   // class lists and one-off cancellations need no AI
     var local = parseHol(text), wordy = isWordy(text);
     if (!window.S || !S.claudeReady || !window.post) {
       if (wordy) { toast('Replacement and extra-class messages need the free AI service saved in Settings.', true); return; }
