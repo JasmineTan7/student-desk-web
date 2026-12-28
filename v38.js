@@ -1249,6 +1249,7 @@
         go();
       });
     },
+    note: function (key, action) { var t = TASKS[key]; if (t) { t.action = action; tChanged(key); } },   // the step a long read is on
     retry: function (key) { var t = TASKS[key]; if (t && t.st === 'err' && t.again) t.again(); },
     dismiss: function (key) { if (TASKS[key]) { delete TASKS[key]; tChanged(key); } },
     open: function (key) { var t = TASKS[key]; if (t && t.open) t.open(); },

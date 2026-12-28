@@ -5,19 +5,20 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=180" defer></script>
-<script src="accounts.js?v=180" defer></script>
-<script src="layout.js?v=180" defer></script>
-<script src="planner2.js?v=180" defer></script>
-<script src="v38.js?v=180" defer></script>
-<script src="pay.js?v=180" defer></script>
-<script src="exams.js?v=180" defer></script>
-<script src="portfolio.js?v=180" defer></script>
-<script src="resources.js?v=180" defer></script>
-<script src="reorg.js?v=180" defer></script>
-<script src="sendbills.js?v=180" defer></script>
-<script src="invoice.js?v=180" defer></script>
-<script src="todo.js?v=180" defer></script>
+<script src="lib.js?v=181" defer></script>
+<script src="accounts.js?v=181" defer></script>
+<script src="layout.js?v=181" defer></script>
+<script src="planner2.js?v=181" defer></script>
+<script src="v38.js?v=181" defer></script>
+<script src="pay.js?v=181" defer></script>
+<script src="exams.js?v=181" defer></script>
+<script src="edx.js?v=181" defer></script>
+<script src="portfolio.js?v=181" defer></script>
+<script src="resources.js?v=181" defer></script>
+<script src="reorg.js?v=181" defer></script>
+<script src="sendbills.js?v=181" defer></script>
+<script src="invoice.js?v=181" defer></script>
+<script src="todo.js?v=181" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -348,6 +349,7 @@ input,select,textarea{background:#fff;border-radius:10px}
 .dash .repbar{margin:8px 0 0}
 .ad{flex:1;min-height:0;overflow:auto;margin-top:6px}
 .subcols{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+#sSubCols.sbrows{margin-top:8px;display:grid;gap:6px}#sSubCols .sbrow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:center}#sSubCols .sbrow.sbhd{margin-bottom:-2px}#sSubCols .sbrow .chk{min-height:44px;min-width:0;overflow-wrap:break-word;word-break:normal}#sSubCols .sbrow input[type=color]{flex:0 0 auto}#sSubCols .sbrow .sbB{width:100%;min-width:0}.sbtag{margin-left:6px;font-size:12px}
 .lnk{cursor:pointer;border-radius:999px}.lnk:hover{filter:brightness(.92)}.lnk:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
 .adr{display:flex;align-items:center;gap:12px;padding:7px 2px;border-bottom:1px solid #EFEBDC;font-size:16px;color:var(--tx)}.adr:last-child{border:0}.adr b{min-width:56px}.adn{display:flex;flex-wrap:wrap;gap:6px}
 .note{flex:1;min-height:60px;margin-top:8px;white-space:pre-wrap;outline:none;overflow:auto;font-size:14px;color:var(--tx)}
@@ -739,7 +741,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 180</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 181</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -1318,8 +1320,8 @@ function studentForm(id){
    +'<div class="sec"><h4>Syllabus and subject</h4><div class="row2"><div><label>Syllabus</label><select id="sSyl" onchange="sylChange()"><option value="">Not set</option>'+SYL.map(function(y){return '<option value="'+y.k+'"'+(s.syllabus===y.k?' selected':'')+'>'+y.k+'</option>'}).join('')+'</select></div>'
    +'<div id="sSitBox"><label>Exam sitting</label><div class="row2"><select id="sSit"><option value="MJ"'+(s.sitting==='MJ'?' selected':'')+'>MJ (May/Jun)</option><option value="ON"'+(s.sitting==='ON'?' selected':'')+'>ON (Oct/Nov)</option></select><input id="sYr" maxlength="2" inputmode="numeric" maxlength="8" placeholder="YY" value="'+esc(s.sitYear||'')+'"></div></div></div>'
    +'<div id="sSyl2Box" style="display:none;margin-top:10px"><div class="row2"><div><label>Syllabus (added automatically with AS)</label><input value="A2" disabled></div><div><label>Exam sitting</label><div class="row2"><select id="sSit2"><option value="">Select</option><option value="MJ"'+(s2.sitting==='MJ'?' selected':'')+'>MJ (May/Jun)</option><option value="ON"'+(s2.sitting==='ON'?' selected':'')+'>ON (Oct/Nov)</option></select><input id="sYr2" maxlength="2" inputmode="numeric" placeholder="YY" value="'+esc(s2.sitYear||'')+'"></div></div></div></div>'
-   +'<div style="margin-top:10px"><label>Subject(s)</label><input id="sSub" oninput="subCols();timesRefresh()" list="subList" value="'+esc(s.subject||'')+'" placeholder="e.g. Maths, Physics"><datalist id="subList">'+allSubjects().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div id="sSubCols" class="subcols"></div><div class="hint">Separate several subjects with commas. Each subject has its own colour, set with the colour boxes above (also in Settings). For Checkpoint, enter only the year.</div></div></div>'
-   +'<div><label>Exam board (optional)</label><input id="sBoard" list="boardList" value="'+esc(s.board||'')+'" placeholder="e.g. CIE, Edexcel"><datalist id="boardList">'+['AQA','CIE','Edexcel','IB','OCR','Oxford AQA','School'].map(function(b){return '<option value="'+b+'">'}).join('')+'</datalist></div>'
+   +'<div style="margin-top:10px"><label for="sBoard">Default exam board (optional)</label><input id="sBoard" list="boardList" value="'+esc(s.board||'')+'" placeholder="e.g. CIE, Edexcel" oninput="sbSync()"><datalist id="boardList">'+['AQA','CIE','Edexcel','IB','OCR','Oxford AQA','School'].map(function(b){return '<option value="'+b+'">'}).join('')+'</datalist><div class="hint">Every subject uses this board unless you change the board on its row below.</div></div>'
+   +'<div style="margin-top:10px"><label>Subject(s)</label><input id="sSub" oninput="subCols();timesRefresh()" list="subList" value="'+esc(s.subject||'')+'" placeholder="e.g. Maths, Physics"><datalist id="subList">'+allSubjects().map(function(n){return '<option value="'+esc(n)+'">'}).join('')+'</datalist><div id="sSubCols" class="sbrows" data-sid="'+esc(s.id||'')+'"></div><div class="hint">Separate several subjects with commas. Each subject gets a row: its exam board on the left (filled in from the default board; type over it for a different board), its colour and name on the right. Colours are also in Settings. For Checkpoint, enter only the year.</div></div></div>'
    +'<div><label>Level / form (optional)</label><input id="sLevel" value="'+esc(s.level||'')+'" placeholder="e.g. Form 2, Y6"></div>'
    +'<div><label>Notes</label><input id="sNotes" value="'+esc(s.notes)+'"></div>';
   if(!id){
@@ -1363,11 +1365,26 @@ function timesRefresh(){
     return '<div><label class="chk" style="color:var(--tx)">'+d+' <input type="time" class="dayt" data-d="'+d+'" value="'+esc(cur[d]||base[d]||'')+'">'+sel+'</label>'+tog+spl+'</div>'}).join(''):'<span class="sub">Tick the class days above first.</span>';
   el.querySelectorAll('.spl').forEach(function(w){segTot(w.querySelector('.segh'))});
 }
+/* ===== exam board per subject =====
+   alarmDefaults._sb {studentId: {subject (lower case): board}} keeps only the subjects whose board was changed on their row.
+   Every other subject follows the student's default board, also after that board is changed. */
+function sbMap(){try{return (JSON.parse((S.settings||{}).alarmDefaults||'{}')||{})._sb||{}}catch(e){return {}}}
+function boardOf(st,subj){if(!st)return '';var o=sbMap()[String(st.id||'').split('::')[0]]||{},k=String(subj||'').trim().toLowerCase();return (k&&o[k])||st.board||''}
+function setSb(id,map){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._sb=o._sb||{};if(map&&Object.keys(map).length)o._sb[id]=map;else delete o._sb[id];if(!Object.keys(o._sb).length)delete o._sb;var js=JSON.stringify(o);if(js===((S.settings||{}).alarmDefaults||''))return;S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
 function subCols(){
   var el=$('sSubCols');if(!el)return;
-  var names=String($('sSub').value||'').split(',').map(function(x){return x.trim()}).filter(Boolean);
-  el.innerHTML=names.map(function(n){return '<label class="chk" style="color:var(--tx)"><input type="color" value="'+subjColor(n)+'" onchange="setSubjColor(\''+esc(n).replace(/'/g,"\\'")+'\',this.value)"> '+esc(n)+'</label>'}).join('');
+  var names=String($('sSub').value||'').split(',').map(function(x){return x.trim()}).filter(Boolean),def=($('sBoard')&&$('sBoard').value.trim())||'',cur={};
+  el.querySelectorAll('.sbB').forEach(function(i){cur[i.dataset.k]={v:i.value,m:i.dataset.man}});   // rows already on screen keep what was typed
+  var saved=sbMap()[el.dataset.sid||'']||{},seen={};
+  el.innerHTML=names.length?'<div class="sbrow sbhd"><span class="sub">Exam board</span><span class="sub">Subject</span></div>'+names.map(function(n){var k=n.toLowerCase();if(seen[k])return '';seen[k]=1;
+    var c=cur[k],man=c?c.m==='1':!!saved[k],v=c?c.v:(saved[k]||def),q=esc(n).replace(/'/g,"\\'");
+    return '<div class="sbrow"><input class="sbB" list="boardList" data-k="'+esc(k)+'" data-man="'+(man?1:0)+'" value="'+esc(man?v:def)+'" placeholder="'+esc(def||'Exam board')+'" aria-label="Exam board for '+esc(n)+'" oninput="sbEdit(this)" onchange="sbBlank(this)">'
+      +'<label class="chk" style="color:var(--tx)"><input type="color" value="'+subjColor(n)+'" onchange="setSubjColor(\''+q+'\',this.value)" aria-label="Colour for '+esc(n)+'"> '+esc(n)+'<span class="sub sbtag">'+(man?'changed':'default')+'</span></label></div>'}).join(''):'';
 }
+function sbEdit(i){i.dataset.man='1';var t=i.parentNode.querySelector('.sbtag');if(t)t.textContent='changed'}
+function sbBlank(i){if(i.value.trim())return;i.dataset.man='0';i.value=($('sBoard')&&$('sBoard').value.trim())||'';var t=i.parentNode.querySelector('.sbtag');if(t)t.textContent='default'}   // a cleared row goes back to the default board
+function sbSync(){var d=$('sBoard').value.trim();document.querySelectorAll('#sSubCols .sbB').forEach(function(i){if(i.dataset.man!=='1'){i.value=d;i.placeholder=d||'Exam board'}})}   // only rows still on the default follow it
+function sbRead(){var d=($('sBoard')&&$('sBoard').value.trim())||'',o={};document.querySelectorAll('#sSubCols .sbB').forEach(function(i){var v=i.value.trim();if(i.dataset.man==='1'&&v&&v.toLowerCase()!==d.toLowerCase())o[i.dataset.k]=v});return o}
 function sylChange(){var cp=$('sSyl').value==='Checkpoint';if($('sSyl2Box'))$('sSyl2Box').style.display=$('sSyl').value==='AS'?'':'none';$('sSit').style.display=cp?'none':'';$('sSitBox').querySelector('label').textContent=cp?'Year (YY)':'Exam sitting'}
 function saveStudent(id){
   var fv=function(i){return $(i)?$(i).value.trim():''}, fFrom=fv('sFrom'), fFromIso=fFrom?parseDMY(fFrom):'';
@@ -1399,7 +1416,7 @@ function saveStudent(id){
   }
   // show the change straight away; the Google Sheet is updated in the background
   var phv=$('sPhone')?$('sPhone').value.trim():null;
-  var nid=id||window._stId||uid(), loc={id:nid,alarmCfg:p.alarmCfg,name:p.name.trim(),billTo:(p.billTo||'').trim()||p.name.trim(),defaultHours:+p.defaultHours||1,active:p.active,notes:p.notes,days:p.days,times:p.times,commute:p.commute,location:p.location,address:p.address,level:p.level,subject:p.subject,syllabus:p.syllabus,sitting:p.sitting,sitYear:p.sitYear,syl2:p.syl2,grp:p.grp,slotFor:p.slotFor};
+  var nid=id||window._stId||uid(), loc={id:nid,alarmCfg:p.alarmCfg,name:p.name.trim(),billTo:(p.billTo||'').trim()||p.name.trim(),defaultHours:+p.defaultHours||1,active:p.active,notes:p.notes,days:p.days,times:p.times,commute:p.commute,location:p.location,address:p.address,level:p.level,board:p.board,subject:p.subject,syllabus:p.syllabus,sitting:p.sitting,sitYear:p.sitYear,syl2:p.syl2,grp:p.grp,slotFor:p.slotFor};
   if(!loc.name){toast('Student name is required.',true);return}
   var ix=S.students.findIndex(function(x){return x.id===nid});
   var wasOn=ix>=0?stFlag(S.students[ix]):true;
@@ -1411,7 +1428,7 @@ function saveStudent(id){
   if(p.active){setSd(nid,sdIso);if(fromIso&&fromIso<=todayISO())fromIso=''}   // a start date already reached needs no Upcoming state
   if(sdIso){var pre=S.lessons.filter(function(l){return l.studentId===nid&&!l.extra&&l.status==='Cancelled'&&String(l.date)<sdOf({id:nid})});   // no cancelled class before the student started
     if(pre.length){S.lessons=S.lessons.filter(function(l){return pre.indexOf(l)<0});pre.forEach(function(l){op('deleteLesson',{id:l.id})})}}
-  setStFrom(nid,fromIso);setLast(nid,lastIso);if(!p.active&&wasOn)setArch(nid,todayISO());else if(p.active)setArch(nid,'');if(p.active&&!wasOn&&ix>=0&&window.markReactivated)markReactivated(nid);setWeekly(nid,$('sPay').value==='w');
+  setSb(nid,sbRead());setStFrom(nid,fromIso);setLast(nid,lastIso);if(!p.active&&wasOn)setArch(nid,todayISO());else if(p.active)setArch(nid,'');if(p.active&&!wasOn&&ix>=0&&window.markReactivated)markReactivated(nid);setWeekly(nid,$('sPay').value==='w');
   if(phv!==null&&window.pf&&pf.setPhone)pf.setPhone(nid,phv);
   window._stId_new=null;stash();closeDrawer();toast('Student saved');render();
   op('saveStudent',p);   // sent in the background with the other changes
