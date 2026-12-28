@@ -240,11 +240,11 @@
     datesOf(ev).forEach(function (d) {
       holStudents(ev, d).forEach(function (s) {
         if (schedDays(s).indexOf(dowOf(d)) < 0) return;
-        if (holTimed(ev)) { var tm = studentTimes(s)[dowOf(d)]; if (!tm) return; var c0 = t2m(tm); if (!hitWin(holWin(ev, d), c0, c0 + Math.round((+s.defaultHours || 1) * 60))) return; }
+        if (holTimed(ev)) { var tm = studentTimes(s)[dowOf(d)]; if (!tm) return; var c0 = t2m(tm); if (!hitWin(holWin(ev, d), c0, c0 + Math.round((window.hrsOn ? hrsOn(s, d) : +s.defaultHours || 1) * 60))) return; }
         var l = S.lessons.find(function (x) { return x.date === d && x.studentId === s.id && !x.extra; });
         if (l && billable(l)) return;   // never overwrite a class that was attended
         if (l) { l.status = hs[0]; l.note = hs[1]; }
-        else { l = { id: uid(), date: d, studentId: s.id, hours: +s.defaultHours || 1, status: hs[0], note: hs[1], extra: '' }; S.lessons.push(l); }
+        else { l = { id: uid(), date: d, studentId: s.id, hours: window.hrsOn ? hrsOn(s, d) : +s.defaultHours || 1, status: hs[0], note: hs[1], extra: '' }; S.lessons.push(l); }
         op('saveLesson', l);
       });
     });
@@ -302,11 +302,13 @@
         out.push({ id: 'st-' + c.id, theme: stTh(sc, D.start.theme), toneId: ovS.song ? 'ov:' + c.id + ':s' : (sc.song ? 'st:' + c.sid + ':s' : ''), title: fmtName(sc.name || D.start.name, { title: gk ? grpTitle(gk) : c.title, time: c.time, classtime: c.time, student: gk ? grpTitle(gk) : (stu(c.sid) || {}).name }), date: d, time: c.time, category: 'work', alarm: 1, deviceId: '', note: 'Class starts', virtual: 1 });
       });
       if (i >= 0 && D.commute.on) cms.forEach(function (c) {   // rings when it is time to leave
+        if (stCfg(c.sid, 'c').on === false) return;   // switched off on the student page
         var s = stu(c.sid) || {}, sc = Object.assign({}, stCfg(c.sid, 'c'), evOv(c.id, 'c')), ovC = evOv(c.id, 'c');
         out.push({ id: 'cm-' + c.id, theme: stTh(sc, thRes({ category: 'commute' })), toneId: ovC.song ? 'ov:' + c.id + ':c' : (sc.song ? 'st:' + c.sid + ':c' : ''), title: fmtName(sc.name || D.commute.name, { student: c.names || s.name, classtime: c.endTime, time: c.time, title: c.title }), date: d, time: c.time, category: 'commute', alarm: 1, deviceId: '', note: 'Time to leave', virtual: 1 });
       });
       var enSeen = {};
       if (on && D.end.on) cls.filter(function (c) { return !c.holiday; }).concat(extrasOn(d).filter(function (c) { return c.sm >= 0 && (i >= 0 || c.em >= 1440); })).forEach(function (c) {   // first ring + 3 snoozes of 5 min
+        if (stCfg(c.sid, 'e').on === false) return;   // switched off on the student page
         var gk = grpKey(c, d); if (gk) { var gkk = gk.toLowerCase() + '|' + c.sm + '|' + c.em; if (enSeen[gkk]) return; enSeen[gkk] = 1; }   // a group class rings once, not once per student
         var eDay = c.em >= 1440 ? addD(d, Math.floor(c.em / 1440)) : d, eTime = m2t(((c.em % 1440) + 1440) % 1440);   // 22:00 to 00:00 on Wednesday ends at 00:00 on Thursday
         var ovE = evOv(c.id, 'e'), sc = Object.assign({}, stCfg(c.sid, 'e'), ovE); out.push({ id: 'end-' + c.id, theme: stTh(sc, D.end.theme), toneId: ovE.song ? 'ov:' + c.id + ':e' : (sc.song ? 'st:' + c.sid + ':e' : ''), title: fmtName(sc.name || D.end.name, { title: gk ? grpTitle(gk) : c.title, time: eTime, student: gk ? grpTitle(gk) : (stu(c.sid) || {}).name }), date: eDay, time: eTime, category: 'work', alarm: 1, deviceId: '', note: c.title, virtual: 1, maxRing: END_RINGS, snoozeMs: END_SNOOZE });
@@ -615,7 +617,7 @@
       if (l && billable(l)) { toast('This class is already marked as attended. Untick it in Attendance first.', true); return; }
       var nt = ((document.getElementById('evNote') || {}).value || '').trim().slice(0, 300);   // the note typed on this screen goes with the cancelled lesson
       if (l) { l.status = 'Cancelled'; l.note = nt || (HOLN.indexOf(l.note) < 0 && l.note) || 'Cancelled'; }
-      else { l = { id: uid(), date: iso, studentId: sid, hours: +s0.defaultHours || 1, status: 'Cancelled', note: nt || 'Cancelled', extra: '' }; S.lessons.push(l); }
+      else { l = { id: uid(), date: iso, studentId: sid, hours: window.hrsOn ? hrsOn(s0, iso) : +s0.defaultHours || 1, status: 'Cancelled', note: nt || 'Cancelled', extra: '' }; S.lessons.push(l); }
       op('saveLesson', l); toast('Class cancelled. It is now a cancelled lesson in Attendance.');
     } else if (l && l.status === 'Cancelled' && HOLN.indexOf(l.note) < 0) {
       S.lessons = S.lessons.filter(function (x) { return x.id !== l.id; }); op('deleteLesson', { id: l.id }); toast('Class restored');
@@ -628,7 +630,7 @@
     var l = (S.lessons || []).filter(function (x) { return x.date === iso && x.studentId === sid && !x.extra; })[0];
     if (l && billable(l)) return;
     if (l) { l.status = 'Cancelled'; l.note = 'Replaced'; }
-    else { l = { id: uid(), date: iso, studentId: sid, hours: +s0.defaultHours || 1, status: 'Cancelled', note: 'Replaced', extra: '' }; S.lessons.push(l); }
+    else { l = { id: uid(), date: iso, studentId: sid, hours: window.hrsOn ? hrsOn(s0, iso) : +s0.defaultHours || 1, status: 'Cancelled', note: 'Replaced', extra: '' }; S.lessons.push(l); }
     op('saveLesson', l);
   };
   /* ---- a replacement class that is cancelled or deleted: its original class date becomes "Cancelled" again, not "Replaced" ---- */

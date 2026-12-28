@@ -5,20 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=181" defer></script>
-<script src="accounts.js?v=181" defer></script>
-<script src="layout.js?v=181" defer></script>
-<script src="planner2.js?v=181" defer></script>
-<script src="v38.js?v=181" defer></script>
-<script src="pay.js?v=181" defer></script>
-<script src="exams.js?v=181" defer></script>
-<script src="edx.js?v=181" defer></script>
-<script src="portfolio.js?v=181" defer></script>
-<script src="resources.js?v=181" defer></script>
-<script src="reorg.js?v=181" defer></script>
-<script src="sendbills.js?v=181" defer></script>
-<script src="invoice.js?v=181" defer></script>
-<script src="todo.js?v=181" defer></script>
+<script src="lib.js?v=182" defer></script>
+<script src="accounts.js?v=182" defer></script>
+<script src="layout.js?v=182" defer></script>
+<script src="planner2.js?v=182" defer></script>
+<script src="v38.js?v=182" defer></script>
+<script src="pay.js?v=182" defer></script>
+<script src="exams.js?v=182" defer></script>
+<script src="edx.js?v=182" defer></script>
+<script src="portfolio.js?v=182" defer></script>
+<script src="resources.js?v=182" defer></script>
+<script src="reorg.js?v=182" defer></script>
+<script src="sendbills.js?v=182" defer></script>
+<script src="invoice.js?v=182" defer></script>
+<script src="todo.js?v=182" defer></script>
+<script src="stform.js?v=182" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -741,7 +742,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 181</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 182</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -1522,11 +1523,12 @@ function billable(l){return BILLABLE.indexOf(l.status)>=0}
 /* ===== class timing history: a change of class times or hours only applies from the day it is made ===== */
 function parseTm(s){try{return JSON.parse(s.times||'{}')||{}}catch(e){return {}}}
 function tmAll(){var v=(S.settings||{}).timeHist;if(v){try{return {_tm:JSON.parse(v)||{}}}catch(e){}}try{return JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){return {}}}
-function schedAt(s,iso){
-  var h=((tmAll()._tm||{})[s.id]||[]),i;
-  for(i=0;i<h.length;i++)if(iso<=h[i].to)return {t:h[i].t||{},h:+h[i].h||+s.defaultHours||1};
-  return {t:parseTm(s),h:+s.defaultHours||1};
+function schedAt(s,iso){   // h = the class hours on that date: the slot's own duration (_dh) when it has one, else Default hours
+  var h=((tmAll()._tm||{})[s.id]||[]),i,dw=iso?dowOf(iso):'';
+  for(i=0;i<h.length;i++)if(iso<=h[i].to)return {t:h[i].t||{},h:+((h[i].dh||{})[dw])||+h[i].h||+s.defaultHours||1};
+  return {t:parseTm(s),h:+((window.dhMap?dhMap()[s.id]||{}:{})[dw])||+s.defaultHours||1};
 }
+function hrsOn(s,iso){return schedAt(s,iso).h}
 function rangeOf(start,hrs){return start?start+'–'+endHM(start,hrs):''}
 function lessonRange(l){
   if(l.time)return rangeOf(l.time,l.hours);
@@ -1534,13 +1536,13 @@ function lessonRange(l){
   var s=S.students.find(function(x){return x.id===l.studentId});if(!s)return '';
   var t=schedAt(s,l.date).t[dowOf(l.date)];return rangeOf(t,l.hours);
 }
-function pushTmHist(sid,oldT,oldH,newT,newH){
+function pushTmHist(sid,oldT,oldH,newT,newH,force){   // force: only the slot durations changed
   function norm(o){var r={};Object.keys(o||{}).sort().forEach(function(k){if(o[k])r[k]=o[k]});return JSON.stringify(r)}
-  if(norm(oldT)===norm(newT)&&(+oldH||0)===(+newH||0))return;
+  if(!force&&norm(oldT)===norm(newT)&&(+oldH||0)===(+newH||0))return;
   var o=tmAll(),d=new Date(todayISO()+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);var y=d.toISOString().slice(0,10);
   o._tm=o._tm||{};var h=o._tm[sid]=o._tm[sid]||[];
   if(h.some(function(e){return e.to>=y}))return;   // already changed today: the earlier timing is kept
-  h.push({to:y,t:oldT,h:+oldH||1});
+  var dh0=window.dhMap?dhMap()[sid]:null;h.push(dh0&&Object.keys(dh0).length?{to:y,t:oldT,h:+oldH||1,dh:dh0}:{to:y,t:oldT,h:+oldH||1});
   var js=JSON.stringify(o._tm);S.settings=S.settings||{};S.settings.timeHist=js;op('saveSettings',{timeHist:js});
 }
 PAGES.attendance=function(){
@@ -1627,7 +1629,7 @@ function fixStudents(){
     s.syllabus=normSyl(s.syllabus);
     var sit=String(s.sitting==null?'':s.sitting).trim(), yr=String(s.sitYear==null?'':s.sitYear).trim().replace(/\.0+$/,'');
     var t=(sit+' '+yr).toLowerCase();
-    var season=/may|jun|mj|m\/j/.test(t)?'MJ':/oct|nov|\bon\b|^on|o\/n/.test(t)?'ON':'';
+    var season=/\bfm\b|^fm|feb|mar\b|march/.test(t)?'FM':/may|jun|mj|m\/j/.test(t)?'MJ':/oct|nov|\bon\b|^on|o\/n/.test(t)?'ON':'';   // FM kept (it was dropped before Version 182)
     var d=t.match(/(\d{2,4})\D*$/); var y2=d?d[1].slice(-2):'';
     s.sitting=s.syllabus==='Checkpoint'?'':season; s.sitYear=y2;
   });
