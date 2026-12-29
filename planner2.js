@@ -83,7 +83,7 @@
   window.classesOn = function (iso, raw) {
     var dw = dowOf(iso), out = [], ls = null;
     (S.students || []).forEach(function (s) {
-      if (!isActiveOn(s, iso) || schedDays(s).indexOf(dw) < 0) return;
+      if (!isActiveOn(s, iso) || schedDays(s, iso).indexOf(dw) < 0) return;
       var sa = window.schedAt ? schedAt(s, iso) : { t: studentTimes(s), h: +s.defaultHours || 1 }, tm = sa.t[dw]; if (!tm) return;
       var st = t2m(tm), en = st + Math.round(sa.h * 60);
       if (!ls) ls = (S.lessons || []).filter(function (l) { return l.date === iso && !l.extra; });
@@ -239,8 +239,8 @@
     var hs = holStatus(ev);
     datesOf(ev).forEach(function (d) {
       holStudents(ev, d).forEach(function (s) {
-        if (schedDays(s).indexOf(dowOf(d)) < 0) return;
-        if (holTimed(ev)) { var tm = studentTimes(s)[dowOf(d)]; if (!tm) return; var c0 = t2m(tm); if (!hitWin(holWin(ev, d), c0, c0 + Math.round((window.hrsOn ? hrsOn(s, d) : +s.defaultHours || 1) * 60))) return; }
+        if (schedDays(s, d).indexOf(dowOf(d)) < 0) return;
+        if (holTimed(ev)) { var tm = schedAt(s, d).t[dowOf(d)]; if (!tm) return; var c0 = t2m(tm); if (!hitWin(holWin(ev, d), c0, c0 + Math.round((window.hrsOn ? hrsOn(s, d) : +s.defaultHours || 1) * 60))) return; }
         var l = S.lessons.find(function (x) { return x.date === d && x.studentId === s.id && !x.extra; });
         if (l && billable(l)) return;   // never overwrite a class that was attended
         if (l) { l.status = hs[0]; l.note = hs[1]; }

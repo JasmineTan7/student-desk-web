@@ -65,6 +65,7 @@
     return v + '\u0002' + (cfg && cfg.state ? cfg.state() : '');
   }
   function dirty() { return !!SP.cur && !!snap && state() !== snap; }
+  SP.isDirty = dirty;
   function askDiscard(discard) {
     confirmBox('Discard changes?', '<div>Your changes to <b>' + esc(($('sName') && $('sName').value.trim()) || 'this student') + '</b> are not saved.</div>', 'Discard changes').then(function (ok) { if (ok) discard(); });
   }

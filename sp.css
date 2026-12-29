@@ -196,3 +196,25 @@
   .sp-acts .btn{flex:1;justify-content:center}
 }
 @media (prefers-reduced-motion:reduce){.sftr{transition:none}}
+
+/* Change class timing (timing.js, Version 184) */
+.tc-note{margin-top:10px;padding:10px 12px;border:1px solid #E9D48A;background:#FFF6DB;color:#3D2E00;border-radius:12px;font-size:14px;overflow-wrap:anywhere}
+.tc-note .sub{color:#5C4300}
+.tc-acts{display:flex;gap:4px;flex-wrap:wrap;margin:6px 0 0 -8px}
+.tc-acts .dng{color:var(--red)}
+.tc-pill{display:inline-block;font-size:12px;padding:1px 8px;border-radius:999px;background:#FFF6DB;border:1px solid #E9D48A;color:#5C4300;white-space:nowrap;vertical-align:middle}
+#tcBox .f{margin-bottom:14px}
+#tcBox label{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+#tcBox label.chk{display:flex;align-items:center;gap:8px;min-height:36px;margin:0;color:var(--tx);font-size:14px}
+#tcBox input[type=checkbox]{width:20px;height:20px;accent-color:var(--teal)}
+.tc-row{display:grid;grid-template-columns:76px minmax(0,1fr);gap:6px 8px;align-items:center;padding:6px 0;border-top:1px solid var(--bd)}
+.tc-row:first-child{border-top:0}
+.tc-f{display:none;grid-template-columns:minmax(84px,1fr) 64px auto minmax(0,1.6fr);gap:6px;align-items:center;min-width:0}
+.tc-row.on .tc-f{display:grid}
+.tc-f input,.tc-f select{min-height:36px;min-width:0;width:100%!important}
+@media (max-width:480px){.tc-f{grid-template-columns:minmax(0,1fr) 64px auto}.tc-f select{grid-column:1/-1}}
+@media (pointer:coarse){#tcBox label.chk,.tc-f input,.tc-f select{min-height:44px}}
+/* sheets opened from the student page: the app's drawer rules use #view/.drawer selectors, so these need the id to win */
+#drawer.sp-sheet .btn{min-height:36px!important}
+#drawer.sp-sheet .dh .btn.sm{min-width:36px!important}
+@media (pointer:coarse){#drawer.sp-sheet .btn,#drawer.sp-sheet .btn.sm{min-height:44px!important}#drawer.sp-sheet .dh .btn.sm{min-width:44px!important}}

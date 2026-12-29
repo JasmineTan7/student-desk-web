@@ -217,7 +217,8 @@
     var b1 = '<div class="sp-card" id="spGrpCard" style="order:1"><div class="sp-head"><h3>Group classes</h3></div>'
       + '<label for="sfGq" class="sr-only">Link to a group class</label><input id="sfGq" autocomplete="off" placeholder="Search or type a new group name" oninput="sf.gq()" onkeydown="if(event.key===\'Enter\'){event.preventDefault();sf.gpick()}"><div id="sfGm" class="sfgm"></div><div id="sfChips" class="sfchips"></div>'
       + '<div class="hint">A student can be in several group classes; choose the class for each weekly slot.</div></div>';
-    var b2 = '<div class="sp-card" style="order:2"><div class="sp-head"><h3 id="spSlotT">Weekly classes</h3><button type="button" class="sp-add" onclick="sf.slotOpen(-1)">+ Add</button></div><div id="spSlots" class="sp-list" tabindex="-1"></div><div class="hint">One class per day, 24-hour time.</div></div>';
+    var b2 = '<div class="sp-card" style="order:2"><div class="sp-head"><h3 id="spSlotT">Weekly classes</h3><button type="button" class="sp-add" onclick="sf.slotOpen(-1)">+ Add</button></div><div id="spSlots" class="sp-list" tabindex="-1"></div><div class="hint">One class per day, 24-hour time.' + (isNew ? '' : ' Edits here apply from today.') + '</div>'
+      + (isNew ? '' : '<div id="spTf"></div><button type="button" class="sp-row sp-go" onclick="tchg.open(\'' + q(id) + '\')"><span class="t">Change timing from a date</span><span class="chev" aria-hidden="true"></span></button>') + '</div>';
     var b3 = '<div class="sp-card" id="spGbCard" style="order:3"><div class="sp-head"><h3>Group billing</h3></div><div id="spGb"></div><div class="hint">Edit saves at once, for every student in that class.</div></div>';
     var b4 = '<div class="sp-card" style="order:4"><div class="sp-head"><h3>Billing</h3></div><div class="sp-grid">'
       + '<div class="f"><label>Payment cycle</label><div id="spCycSeg">' + segBtns('Payment cycle', [['Weekly', 'Weekly'], ['Monthly', 'Monthly']], v.cycle, 'sf.cyc') + '</div><div id="spCycRo" class="sfro" hidden>Monthly (group class)</div><input type="hidden" id="sPay" value="' + (v.cycle === 'Weekly' ? 'w' : 'm') + '"></div>'
@@ -327,7 +328,8 @@
   }
   function paint() {
     if (!F || !$('spSlots')) return;
-    subBtn(); slotRows(); glinks(); fromLabel(); $('spGb').innerHTML = gbHtml(); modeUi(); sylUi();
+    subBtn(); slotRows(); glinks(); fromLabel();
+    if ($('spTf') && window.tchg) $('spTf').innerHTML = tchg.note(F.id); $('spGb').innerHTML = gbHtml(); modeUi(); sylUi();
     var rt = $('sCurRate') || $('sRate'), n = F.v.history.length + F.v.scheduled.length, owe = F.id && window.pf && pf.owedOf ? pf.owedOf(F.id) : null;
     $('spRhBtn').textContent = F.id ? 'Rate history (' + F.v.history.length + ')' + (F.v.scheduled.length ? ' \u00b7 ' + F.v.scheduled.length + ' upcoming' : '') : '';
     $('spRhBtn').hidden = !F.id; if (!n && F.id) $('spRhBtn').textContent = 'Rate history';
@@ -519,7 +521,7 @@
       var nid = window._stSaved;
       if (!nid) { F.slots = orig; F.drawn = false; sf.draw(); paint(); return; }   // the existing checks stopped the save
       var dh = {}; F.slots.forEach(function (w) { if (w.f !== '__split' && w.dur && w.dur !== def) dh[w.day] = w.dur; });
-      if (st0 && JSON.stringify(dh) !== dhOld) pushTmHist(nid, oldT, oldH, oldT, oldH, true);   // keeps the old durations for past classes
+      if (st0 && JSON.stringify(dh) !== dhOld) pushTmHist(nid, oldT, oldH, oldT, oldH, true, st0.days);   // keeps the old durations for past classes
       keyMap('_dh', nid, dh);
       var lt = $('sLocT').value; keyMap('_lt', nid, lt === guessLt($('sLoc').value) ? '' : lt);
       if (rChanged && +rv > 0 && eIso) { S.rates = S.rates.filter(function (r) { return !(r.studentId === nid && r.effectiveFrom === eIso); }); S.rates.push({ studentId: nid, effectiveFrom: eIso, rate: +rv }); op('addRate', { studentId: nid, effectiveFrom: eIso, rate: +rv }); }

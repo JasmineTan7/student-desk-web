@@ -5,23 +5,24 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=183" defer></script>
-<script src="accounts.js?v=183" defer></script>
-<script src="layout.js?v=183" defer></script>
-<script src="planner2.js?v=183" defer></script>
-<script src="v38.js?v=183" defer></script>
-<script src="pay.js?v=183" defer></script>
-<script src="exams.js?v=183" defer></script>
-<script src="edx.js?v=183" defer></script>
-<script src="portfolio.js?v=183" defer></script>
-<script src="resources.js?v=183" defer></script>
-<script src="reorg.js?v=183" defer></script>
-<script src="sendbills.js?v=183" defer></script>
-<script src="invoice.js?v=183" defer></script>
-<script src="todo.js?v=183" defer></script>
-<script src="stform.js?v=183" defer></script>
-<script src="sp.js?v=183" defer></script>
-<script src="sdnav.js?v=183" defer></script>
+<script src="lib.js?v=184" defer></script>
+<script src="accounts.js?v=184" defer></script>
+<script src="layout.js?v=184" defer></script>
+<script src="planner2.js?v=184" defer></script>
+<script src="v38.js?v=184" defer></script>
+<script src="pay.js?v=184" defer></script>
+<script src="exams.js?v=184" defer></script>
+<script src="edx.js?v=184" defer></script>
+<script src="portfolio.js?v=184" defer></script>
+<script src="resources.js?v=184" defer></script>
+<script src="reorg.js?v=184" defer></script>
+<script src="sendbills.js?v=184" defer></script>
+<script src="invoice.js?v=184" defer></script>
+<script src="todo.js?v=184" defer></script>
+<script src="stform.js?v=184" defer></script>
+<script src="sp.js?v=184" defer></script>
+<script src="sdnav.js?v=184" defer></script>
+<script src="timing.js?v=184" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -729,7 +730,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
  .plnav{flex-wrap:wrap!important}.plnav .pld{flex:1 0 100%!important;order:-1;margin:0 0 2px!important}
 }
 </style>
-<link rel="stylesheet" href="sp.css?v=183">
+<link rel="stylesheet" href="sp.css?v=184">
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
@@ -745,7 +746,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 183</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 184</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -763,6 +764,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
 <div class="sr-only" id="sralert" role="alert" aria-atomic="true"></div>
 <div id="ringov"><div class="t" id="rgT"></div><div class="n" id="rgN"></div><div id="rgS" style="opacity:.9"></div><div class="btns"><button id="rgStop">Stop</button><button class="ghost" id="rgSnz">Snooze 2 min</button></div></div>
 
+<script src="tmcore.js?v=184"></script>
 <script>
 /* ===== constants & helpers ===== */
 /* line icons used in place of emoji (stroke follows the text colour) */
@@ -925,7 +927,7 @@ function lines(month,from,to){
       bk.ls.forEach(function(l){(byD[l.date]=byD[l.date]||[]).push(l)});
       var dbl=[],dblN={},stT=window.studentTimes?studentTimes(st):{};
       Object.keys(byD).sort().forEach(function(iso){var a=byD[iso];if(a.length<2)return;dblN[dm(iso)]=a.length;
-        dbl.push({iso:iso,d:dm(iso),n:a.length,items:a.map(function(l){var t=l.extra?(l.time||''):(stT[dowOf(iso)]||'');return {t:t?t+'–'+endHM(t,l.hours):'time not set',kind:l.extra?(l.note||'Extra'):'Class'}}).sort(function(x,y){return x.t<y.t?-1:1})})});
+        dbl.push({iso:iso,d:dm(iso),n:a.length,items:a.map(function(l){var t=l.extra?(l.time||''):((window.schedAt?schedAt(st,iso).t:stT)[dowOf(iso)]||'');return {t:t?t+'–'+endHM(t,l.hours):'time not set',kind:l.extra?(l.note||'Extra'):'Class'}}).sort(function(x,y){return x.t<y.t?-1:1})})});
       bk.ls.forEach(function(l){
         var r=rateFor(st.id,l.date); if(r==null){miss=true;r=0}
         h+=+l.hours; amt+=r2(+l.hours*r); byRate[r]=(byRate[r]||0)+ +l.hours;
@@ -1285,7 +1287,7 @@ PAGES.students=function(){
     var rs=ratesOf(s.id),cur=rateFor(s.id,t),since='';
     rs.forEach(function(r){if(r.effectiveFrom<=t)since=r.effectiveFrom});
     var fut=rs.filter(function(r){return r.effectiveFrom>t})[0];
-    return '<tr style="cursor:pointer" onclick="studentForm(\''+s.id+'\')"><td>'+bullets(s)+' '+namePill(s)+(s.syllabus?' <span class="sub">'+esc(sitLabel(s))+'</span>':'')+'</td><td>'+esc(s.billTo)+'</td><td class="mono">'+esc(schedDays(s).join(' · ')||'–')+'</td>'
+    return '<tr style="cursor:pointer" onclick="studentForm(\''+s.id+'\')"><td>'+bullets(s)+' '+namePill(s)+(window.tfPill?tfPill(s):'')+(s.syllabus?' <span class="sub">'+esc(sitLabel(s))+'</span>':'')+'</td><td>'+esc(s.billTo)+'</td><td class="mono">'+esc(schedDays(s).join(' · ')||'–')+'</td>'
       +'<td class="num mono">'+(cur==null?'<span class="badge b-a">no rate</span>':rm(cur))+'</td><td class="mono">'+(since?dmy(since):'–')+'</td>'
       +'<td>'+(fut?'<span class="badge b-a">'+rm(fut.rate)+' from '+dmy(fut.effectiveFrom)+'</span>':'')+'</td>'
       +'<td class="num mono">'+r2(s.defaultHours)+'</td><td>'+stBadge(s)+'</td></tr>';
@@ -1518,7 +1520,7 @@ function saveSettings(){
 var DOW=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],DOW7=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
 var FULLDAY={Mon:'Monday',Tue:'Tuesday',Wed:'Wednesday',Thu:'Thursday',Fri:'Friday',Sat:'Saturday',Sun:'Sunday'};
 function dowOf(iso){return DOW[new Date(iso+'T12:00:00').getDay()]}
-function schedDays(s){return String(s.days||'').split(',').filter(Boolean)}
+function schedDays(s,iso){return iso?schedAt(s,iso).days:String(s.days||'').split(',').filter(Boolean)}   // with a date: the days in force then
 function shiftDay(n){var d=new Date(ui.day+'T12:00:00');d.setDate(d.getDate()+n);ui.day=new Intl.DateTimeFormat('en-CA').format(d);render()}
 function setTab(t){ui.tab=t;render()}
 function billable(l){return BILLABLE.indexOf(l.status)>=0}
@@ -1526,11 +1528,26 @@ function billable(l){return BILLABLE.indexOf(l.status)>=0}
 /* ===== class timing history: a change of class times or hours only applies from the day it is made ===== */
 function parseTm(s){try{return JSON.parse(s.times||'{}')||{}}catch(e){return {}}}
 function tmAll(){var v=(S.settings||{}).timeHist;if(v){try{return {_tm:JSON.parse(v)||{}}}catch(e){}}try{return JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){return {}}}
-function schedAt(s,iso){   // h = the class hours on that date: the slot's own duration (_dh) when it has one, else Default hours
-  var h=((tmAll()._tm||{})[s.id]||[]),i,dw=iso?dowOf(iso):'';
-  for(i=0;i<h.length;i++)if(iso<=h[i].to)return {t:h[i].t||{},h:+((h[i].dh||{})[dw])||+h[i].h||+s.defaultHours||1};
-  return {t:parseTm(s),h:+((window.dhMap?dhMap()[s.id]||{}:{})[dw])||+s.defaultHours||1};
+function schedAt(s,iso){   // the timing in force on a date (tmcore.js): a past period (timeHist), a scheduled change once its day has come (_tf), else the student row. h = that day's class hours.
+  var dw=iso?dowOf(iso):'',a=TMC.at(tmRow(s),(tmAll()._tm||{})[s.id]||[],tfMap()[s.id],iso);
+  return {t:a.t,h:+((a.dh||{})[dw])||+a.h||+s.defaultHours||1,days:a.days,src:a.src};
 }
+function tmRow(s){var sf={};try{sf=JSON.parse(s.slotFor||'{}')||{}}catch(e){}return {days:String(s.days||''),t:parseTm(s),h:+s.defaultHours||1,dh:(window.dhMap?dhMap()[s.id]:null)||{},sf:sf}}
+/* Change class timing (Version 184): one scheduled change per student, alarmDefaults._tf {sid: {from, days, t, h, dh, sf, at}}; no Apps Script change */
+var _tfC={k:null,v:{}};
+function tfMap(){var k=(S.settings||{}).alarmDefaults||'';if(k!==_tfC.k){var v={};try{v=(JSON.parse(k||'{}')||{})._tf||{}}catch(e){}_tfC={k:k,v:v}}return _tfC.v}
+function tfSet(sid,v,more){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._tf=o._tf||{};if(v)o._tf[sid]=v;else delete o._tf[sid];if(!Object.keys(o._tf).length)delete o._tf;if(more)more(o);var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
+function tfApply(sid){   // the change's day has come: the student row takes the new timing, the old one is kept in timeHist up to the day before
+  var p=tfMap()[sid],s=(S.students||[]).find(function(x){return x.id===sid});if(!s||!p||!TMC.isISO(p.from))return false;
+  var row=tmRow(s),o=tmAll(),r=TMC.apply(row,(o._tm||{})[sid]||[],p);o._tm=o._tm||{};
+  if(JSON.stringify(r.hist)!==JSON.stringify(o._tm[sid]||[])){o._tm[sid]=r.hist;var js=JSON.stringify(o._tm);S.settings=S.settings||{};S.settings.timeHist=js;op('saveSettings',{timeHist:js})}
+  var sf={};r.cur.days.forEach(function(d){var v=r.cur.sf[d]!=null?r.cur.sf[d]:row.sf[d];if(v)sf[d]=v});
+  tfSet(sid,null,function(a){a._dh=a._dh||{};if(Object.keys(r.cur.dh).length)a._dh[sid]=r.cur.dh;else delete a._dh[sid];if(!Object.keys(a._dh).length)delete a._dh});
+  s.days=r.cur.days.join(',');s.times=JSON.stringify(r.cur.t);s.defaultHours=r.cur.h;s.slotFor=JSON.stringify(sf);
+  op('saveStudent',Object.assign({},s,{active:stFlag(s)}));stash();return true;
+}
+var _tfBusy=false;
+function tfApplyDue(){if(_tfBusy||!window.TMC||!S.settings)return;_tfBusy=true;try{var m=tfMap(),t=todayISO();Object.keys(m).forEach(function(sid){if(TMC.due(m[sid],t))tfApply(sid)})}finally{_tfBusy=false}}
 function hrsOn(s,iso){return schedAt(s,iso).h}
 function rangeOf(start,hrs){return start?start+'–'+endHM(start,hrs):''}
 function lessonRange(l){
@@ -1539,13 +1556,13 @@ function lessonRange(l){
   var s=S.students.find(function(x){return x.id===l.studentId});if(!s)return '';
   var t=schedAt(s,l.date).t[dowOf(l.date)];return rangeOf(t,l.hours);
 }
-function pushTmHist(sid,oldT,oldH,newT,newH,force){   // force: only the slot durations changed
+function pushTmHist(sid,oldT,oldH,newT,newH,force,oldD){   // force: only the slot durations changed; oldD: the class days before the change (default: the row's days)
   function norm(o){var r={};Object.keys(o||{}).sort().forEach(function(k){if(o[k])r[k]=o[k]});return JSON.stringify(r)}
   if(!force&&norm(oldT)===norm(newT)&&(+oldH||0)===(+newH||0))return;
   var o=tmAll(),d=new Date(todayISO()+'T00:00:00Z');d.setUTCDate(d.getUTCDate()-1);var y=d.toISOString().slice(0,10);
   o._tm=o._tm||{};var h=o._tm[sid]=o._tm[sid]||[];
   if(h.some(function(e){return e.to>=y}))return;   // already changed today: the earlier timing is kept
-  var dh0=window.dhMap?dhMap()[sid]:null;h.push(dh0&&Object.keys(dh0).length?{to:y,t:oldT,h:+oldH||1,dh:dh0}:{to:y,t:oldT,h:+oldH||1});
+  var dh0=window.dhMap?dhMap()[sid]:null,s0=(S.students||[]).find(function(x){return x.id===sid}),e={to:y,t:oldT,h:+oldH||1,d:oldD!=null?String(oldD):String((s0&&s0.days)||'')};if(dh0&&Object.keys(dh0).length)e.dh=dh0;h.push(e);   // d: past days keep their own class days
   var js=JSON.stringify(o._tm);S.settings=S.settings||{};S.settings.timeHist=js;op('saveSettings',{timeHist:js});
 }
 PAGES.attendance=function(){
@@ -1557,7 +1574,7 @@ PAGES.attendance=function(){
 function attMonth(v){if(!v)return;ui.month=v;if(ui.tab==='daily'&&String(ui.day).slice(0,7)!==v)ui.day=v+'-01';render()}
 function dailyView(){
   var day=ui.day,dw=dowOf(day),dl=S.lessons.filter(function(l){return l.date===day&&!(day>todayISO()&&(l.status==='Cancelled'||l.status==='Scheduled'))});
-  var sched=S.students.filter(function(s){return isActiveOn(s,day)&&schedDays(s).indexOf(dw)>=0}).sort(function(a,b){return a.name.localeCompare(b.name)});
+  var sched=S.students.filter(function(s){return isActiveOn(s,day)&&schedDays(s,day).indexOf(dw)>=0}).sort(function(a,b){return a.name.localeCompare(b.name)});
   var tickIds={},cxRows='';
   var rows=sched.map(function(s){
     var l=dl.find(function(x){return x.studentId===s.id&&!x.extra});
@@ -1628,11 +1645,12 @@ function normSyl(v){
   return raw;
 }
 function fixStudents(){
+  tfApplyDue();   // scheduled timing changes whose day has come
   (S.students||[]).forEach(function(s){
     s.syllabus=normSyl(s.syllabus);
     var sit=String(s.sitting==null?'':s.sitting).trim(), yr=String(s.sitYear==null?'':s.sitYear).trim().replace(/\.0+$/,'');
     var t=(sit+' '+yr).toLowerCase();
-    var season=/\bfm\b|^fm|feb|mar\b|march/.test(t)?'FM':/may|jun|mj|m\/j/.test(t)?'MJ':/oct|nov|\bon\b|^on|o\/n/.test(t)?'ON':'';   // FM kept (it was dropped before Version 183)
+    var season=/\bfm\b|^fm|feb|mar\b|march/.test(t)?'FM':/may|jun|mj|m\/j/.test(t)?'MJ':/oct|nov|\bon\b|^on|o\/n/.test(t)?'ON':'';   // FM kept (it was dropped before Version 184)
     var d=t.match(/(\d{2,4})\D*$/); var y2=d?d[1].slice(-2):'';
     s.sitting=s.syllabus==='Checkpoint'?'':season; s.sitYear=y2;
   });

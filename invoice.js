@@ -106,7 +106,7 @@
     /* regular (weekly) classes, day by day */
     var reg = {}; inP.forEach(function (l) { if (!l.extra) reg[l.date] = l; });
     var schedDates = datesIn(f, t).filter(function (iso) {
-      if (!isActiveOn(st, iso) || beforeStart(st, iso) || schedDays(st).indexOf(dowOf(iso)) < 0 || !regTime(st, iso).t) return false;
+      if (!isActiveOn(st, iso) || beforeStart(st, iso) || schedDays(st, iso).indexOf(dowOf(iso)) < 0 || !regTime(st, iso).t) return false;
       return !isGroupDay(st, iso);
     });
     var regDates = {}; schedDates.forEach(function (d) { regDates[d] = 1; }); Object.keys(reg).forEach(function (d) { if (!isGroupDay(st, d)) regDates[d] = 1; });
@@ -168,7 +168,7 @@
     var due = {};
     datesIn(f, t).forEach(function (iso) {
       mem.forEach(function (st) {
-        if (!isActiveOn(st, iso) || beforeStart(st, iso) || schedDays(st).indexOf(dowOf(iso)) < 0 || !regTime(st, iso).t) return;
+        if (!isActiveOn(st, iso) || beforeStart(st, iso) || schedDays(st, iso).indexOf(dowOf(iso)) < 0 || !regTime(st, iso).t) return;
         if (grpFrac(st, { date: iso, extra: '' }, gk) > 0) due[iso] = 1;
       });
     });

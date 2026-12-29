@@ -72,9 +72,9 @@
   function weeklyBlocks(dw, iso) {
     var cls = [];
     (S.students || []).forEach(function (s) {
-      if (!isActiveOn(s, iso) || schedDays(s).indexOf(dw) < 0) return;
-      var tm = studentTimes(s)[dw]; if (!tm) return;
-      var st = t2m(tm), en = st + Math.round((+s.defaultHours || 1) * 60);
+      if (!isActiveOn(s, iso) || schedDays(s, iso).indexOf(dw) < 0) return;
+      var sa = schedAt(s, iso), tm = sa.t[dw]; if (!tm) return;
+      var st = t2m(tm), en = st + Math.round(sa.h * 60);
       cls.push({ sid: s.id, sm: st, em: en, commute: +s.commute || 0 });
     });
     var evs = [];
@@ -612,7 +612,7 @@
     cls.forEach(function (c) {
       var orig = kind === 'replace' ? (c.orig || c.date) : '', reg = null, rows = [];
       if (orig) reg = window.classesOn(orig, true).filter(function (x) { return x.sid === sid; })[0] || null;
-      var tm = (window.studentTimes ? studentTimes(s0) : {})[dowOf(c.date)] || '';
+      var tm = (window.schedAt ? schedAt(s0, c.date).t : studentTimes(s0))[dowOf(c.date)] || '';
       var st = c.start || tm, hrs = +s0.defaultHours || 1, en = c.end || '';
       if (!st) { out.push({ err: 'No time for ' + dowL(c.date) + ' and the student has no regular time that day.' }); return; }
       if (!en) { var m0 = t2m(st) + Math.round(hrs * 60); en = m2t(m0); }
@@ -692,7 +692,7 @@
   window.cfType = function () { var r = $('cfK').value === 'replace'; $('cfOBox').style.display = r ? '' : 'none'; $('cfH').textContent = r ? 'The regular class on the “Replaces” date is removed from the planner, and this class is added. If only the time changes, use the same date for both.' : 'The class is added to the planner and Attendance. If it overlaps something, you are told before anything changes.'; };
   window.cfAuto = function (fromTime) {
     var s0 = stuOf($('cfS').value); if (!s0) return;
-    if (!fromTime && !$('cfT').value) { var tm = (window.studentTimes ? studentTimes(s0) : {})[dowOf($('cfD').value || todayISO())]; if (tm) $('cfT').value = tm; }
+    if (!fromTime && !$('cfT').value) { var cd = $('cfD').value || todayISO(), tm = (window.schedAt ? schedAt(s0, cd).t : studentTimes(s0))[dowOf(cd)]; if (tm) $('cfT').value = tm; }
     var st = $('cfT').value; if (st) { var m = t2m(st) + Math.round((+s0.defaultHours || 1) * 60); $('cfE').value = m >= 1440 ? '00:00' : m2t(m); }
   };
   window.cfSave = function () {
@@ -997,7 +997,7 @@
 
   /* ---- the class list check form ---- */
   function slRegular(st, d, r) {   // is this listed date already one of the student's weekly classes?
-    if (!isActiveOn(st, d) || schedDays(st).indexOf(dowIso(d)) < 0) return false;
+    if (!isActiveOn(st, d) || schedDays(st, d).indexOf(dowIso(d)) < 0) return false;
     var sa = schedAt(st, d), tm = sa.t[dowIso(d)]; return !!tm && (!r.start || tm === r.start);
   }
   function slHasExtra(sid, d, start) { return (S.lessons || []).some(function (l) { return l.extra && l.studentId === sid && l.date === d && l.status !== 'Cancelled' && (!start || !l.time || l.time === start); }); }

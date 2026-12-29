@@ -20,7 +20,10 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - `todo.js`: month picker, To-do page, pin-to-desktop note.
 - `stform.js`: the student page's fields (Details, Classes & Billing) and Save; wraps `studentForm`/`saveStudent`.
 - `sp.js` + `sp.css`: the student page shell (Version 183): tabs, status, Portfolio tab, ⋮ menu, desktop side panel.
-- `sdnav.js`: one back stack for on-screen Back, Android Back and browser Back (loaded last).
+- `sdnav.js`: one back stack for on-screen Back, Android Back and browser Back.
+- `tmcore.js`: class timing by date (pure functions, `window.TMC`; also loaded by the Node tests). Loaded without defer before index.html's script.
+- `timing.js`: Change class timing from a date (sheet, page notice, Students list tag).
+- `tests/`: Node unit tests and a Playwright browser test (made-up students).
 - `sw.js`: service worker cache (bump version on release).
 
 ## Tech stack
@@ -32,7 +35,8 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 
 ## Run / build
 - No build step. To serve locally: `python3 -m http.server 8765 --directory .` and open http://127.0.0.1:8765/
-- Syntax check: `node --check <file>.js` (inline `<script>` blocks in index.html must be extracted to check them).
+- Syntax check: `node --check <file>.js` (inline `<script>` blocks in index.html must be extracted to check them). There is no typechecker (plain ES5 JavaScript).
+- Tests: `node --test tests/*.test.js` (Node 18+, built-in runner, no npm install). `tmcore.test.js` is pure Node; `timing.e2e.test.js` serves the app itself and drives it with Playwright + Chromium against a mocked Apps Script (skipped when Playwright is not installed). Use made-up students only (`tests/fixtures.js`). `node --test tests/` (a folder) does not work on Node 22; give the file glob.
 - **Releasing a version:** bump `?v=NNN` on every `<script>` tag in `index.html`, the "Version NNN" text in the side menu, and `C = 'student-desk-vNNN'` in `sw.js`. Add any new .js file to `FILES` in `sw.js`.
 
 ## Folder & key-file map
@@ -54,6 +58,8 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 | `todo.js` | Custom month picker (collapsible years) for every `input[type=month]`, the To-do page, and the pin-to-desktop sticky note. |
 | `stform.js` | Student page fields (Version 183; was the Version 182 drawer form). Keeps the old field ids (`sName`, `sLoc`, `sRate`, `sEff`, `.grpi`, `sAlBox`, `sTrial`…) so the old `saveStudent` (wrapped by invoice.js) still checks and saves; the weekly slot inputs (`.dayc/.dayt/.dayf/.spl`) and subject rows (`#sSubCols`) live in a hidden copy `#spShadow` drawn from `F.slots` and the Subjects sheet (always with every option). Adds `_dh`, `_lt`, `alarmCfg.c/e.on=false`, rate change on Save, class type 1-to-1/Group/Both (worked out from the data; Save asks before dropping slots), status Paused (archived + required resume date `_st`), school and tier to the portfolio row, `stV2()`/`sdMigrationCheck()`. |
 | `sp.js` / `sp.css` | Student page shell: `#sp` is placed inside `main.main` (absolute, z 15), so the phone icon rail stays. `SP.open/ready/tab/scope/away/done/leave`. Wraps `go` (rail tap = Back), `render` (refreshes the Portfolio tab and summaries), `formCheck` (maps hidden-copy errors to the visible row, switches tab, opens the accordion, banner at the top of the pane), `op` (closes the page after Delete), `openDrawer` (`.sp-sheet`: bottom sheet on phones). Portfolio tab = `pf.scopes(sid)` + `pf.pane(sid, scope)`; inside the page `pf.gTab/sTab/sOv/gOverview/pickEntry` switch the scope or open the other student's page. Save success is `window._stSaved` (set by index `saveStudent`). |
+| `tmcore.js` | `TMC.at(cur, hist, pend, iso)` (timing in force on a date: past period, else the scheduled change once its day has come, else the row), `validate` (effective date required, valid, not in the past; days, 24-hour times, 0.25–12 h, ends by midnight, not the same as the timing in force, no overlap with another student's class), `build`, `apply` (old timing becomes a past period ending the day before; safe to run twice), `due`. |
+| `timing.js` | `tchg.open/save/cancel/note`, `tfPill`. Student page → Classes & Billing → Weekly classes → "Change timing from a date". One scheduled change per student; saving again replaces it ("Replace the scheduled change?"); a change dated today is applied at once. Group classmates in the same group are not a clash. |
 | `sdnav.js` | `SDNav` back stack (layers with close/guard/ask; history mirrors depth). Wraps `openDrawer/closeDrawer`, `confirmBox` (Back = No) and `dock` (phone menu). |
 | `sw.js` | Service worker: caches app files, never intercepts Google data requests. |
 | `manifest.webmanifest`, `icon-*.png` | PWA install metadata and icons. |
@@ -67,6 +73,7 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - Extra settings that need no Apps Script change are stored as JSON inside `S.settings.alarmDefaults` under underscore keys (`_lc`, `_ar`, `_st`, `_pw`, `_td`), then saved with `op('saveSettings', {alarmDefaults})`.
 - Forms open in the side drawer (`openDrawer(title, html, footer)`); confirmations use `confirmBox()`.
 - Keep touch targets at least 44px and text contrast at WCAG AA; respect `prefers-reduced-motion`. The student page uses 44 px visible controls on touch screens (`pointer:coarse`) and 36 px on desktop, text 12 px or more, the app's tokens and system font.
+- Timing by date: use `schedAt(s, iso)` (times `t`, hours `h`, `days`) and `schedDays(s, iso)` whenever a date is known; `studentTimes(s)`/`schedDays(s)` without a date are the row (what is in force now). A scheduled change lives in `alarmDefaults._tf` {sid: {from, days, t, h, dh, sf, at}} and is applied by `tfApplyDue()` (called from `fixStudents`, so on every render) when its day comes. timeHist entries now carry `d` (the class days of that period); older entries without it use the row's days.
 - A new full-screen view that should close with Back registers a layer: `SDNav.open({close, guard, ask})`, closed from code with `SDNav.close(layer)`.
 - Git: this clone only fetches the branches listed in `remote.origin.fetch`. A new branch pushed with `git push -u` gets no tracking branch, so the Stop hook wrongly says it is unpushed. Fix: `git config --add remote.origin.fetch '+refs/heads/<branch>:refs/remotes/origin/<branch>'`, then `git fetch origin`.
 - Do not commit tooling or skill folders into this repo. The one exception is `.claude/settings.json`, which holds the end-of-session hook below.
@@ -82,6 +89,14 @@ At the end of every session, before the last reply, update **Current Status** be
 
 ## Current Status
 _Last updated: 2026-12-29_
+- Built Version 184 on branch `claude/class-timing-v184` (pushed, NOT merged to `main`; ask the user before merging, since that publishes): Change class timing from an effective date.
+  - Student page → Classes & Billing → Weekly classes → "Change timing from a date": effective date (DD/MM/YY, required, today or later, Malaysia dates like the rest of the app) and the new weekly classes (days, 24-hour start, hours, what each class is). Confirm box shows the new timing and what stays until then.
+  - Before the date every lookup (attendance, planner, alarms, available timings, invoices, billing double-class times, From message class checks) keeps the old timing; from the date the new one. On the day, `tfApplyDue()` writes the new timing to the student row (`op('saveStudent')`, as v38.js weeklyPrompt does) and keeps the old one in timeHist up to the day before, with its class days (`d`). A change dated today is applied at once.
+  - One pending change per student: the page shows a yellow notice (Edit / Cancel change) and the Students list a "New timing dd/mm" tag; saving again asks "Replace the scheduled change?"; Cancel change removes it. Overlaps with another student's class (first date of each weekday from the change) are refused; the same group class is not a clash.
+  - Storage: `alarmDefaults._tf` (no Apps Script or sheet column change). Also fixed: sheets opened from the student page had 36 px buttons on touch screens (an app drawer rule with an id outranked sp.css); now 44 px.
+  - Checked: `node --test tests/*.test.js` 17/17 (10 unit tests on tmcore.js: immediate, future-dated before/on/after, override, history kept, apply twice, date and timing validation, overlap; browser test: validation errors, immediate change, future change incl. planner, override, cancel, applied when due). Regression (scratchpad scripts): saving 4 existing students gives the same payload, settings and rates as Version 183 (timeHist only gains `d`), the 23 page checks pass, no sideways scroll at 8 widths; the new sheet has no overflow and 44/36 px controls at 360 to 1440 px. Not checked: the phone, the live sheet, a change actually applied on a later day (tested by scheduling for today).
+  - Known limits: what a slot teaches (`slotFor`) for a future date follows the row until the change is applied; the Version 183 page's own slot edits still apply from today.
+- Next task: user OK to merge Version 184; then on the phone schedule a timing change for next week and check the planner on both sides of the date.
 - Done in Version 183 (merged to `main` 2026-12-29 after the user saw the screenshots, live once GitHub Pages publishes): the user's student UI redesign spec, with the audit fixes the user approved ("Build with the fixes").
   - One student page with three tabs (Details, Classes & Billing, Portfolio) replaces the Version 182 drawer form, the Students/Portfolio switch and the old portfolio layout. Students list rows and "+ New student" open it; `openPortfolio(id)` opens it on the Portfolio tab.
   - Kept: the phone icon rail (54 px), current iPad rail behaviour, the app's font and colours. Everything from the old form and portfolio is on the page: subject colours and per-subject boards (Subjects sheet), several groups, split slots and per-slot hours (slot sheet), A2 sitting, tier, alarms with titles/scenes/songs, trial, start/last class dates, "Check before saving", rate history with upcoming Remove, group billing (Edit = `gbForm`), estimate, Outstanding, link to Billing (Back returns to the page with edits). Portfolio tab: all portfolio sections as plain cards (no folder tabs, ruled sheet or numbers), "Showing" menu for subjects and group classes; Arrange sections, Hidden sections, Share report and Delete student are in the ⋮ menu.
