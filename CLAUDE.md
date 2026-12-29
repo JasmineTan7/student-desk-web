@@ -18,7 +18,9 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - `sendbills.js`: Send bills flow.
 - `invoice.js`: Issue invoice (Billing), Excel/PDF, trial class date.
 - `todo.js`: month picker, To-do page, pin-to-desktop note.
-- `stform.js`: Add / Edit Student page (Version 182), loaded last; wraps `studentForm`/`saveStudent`.
+- `stform.js`: the student page's fields (Details, Classes & Billing) and Save; wraps `studentForm`/`saveStudent`.
+- `sp.js` + `sp.css`: the student page shell (Version 183): tabs, status, Portfolio tab, ⋮ menu, desktop side panel.
+- `sdnav.js`: one back stack for on-screen Back, Android Back and browser Back (loaded last).
 - `sw.js`: service worker cache (bump version on release).
 
 ## Tech stack
@@ -50,7 +52,9 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 | `sendbills.js` | "Send bills" flow on Billing. |
 | `invoice.js` | "Issue invoice" on Billing: period + Bill to, preview cards, `.xlsx` (hand-written workbook zipped with `SDLib.zip`) and PDF (`SDLib.Report`). Also the student form's "Trial class" date (`_tr`). |
 | `todo.js` | Custom month picker (collapsible years) for every `input[type=month]`, the To-do page, and the pin-to-desktop sticky note. |
-| `stform.js` | Add / Edit Student page (cards: Student and academics, Class/schedule/location, Commute and alarms, Billing and rates, Notes; phone one column with folding cards, iPad two columns, desktop section list). It renders the ids the old `saveStudent` reads, so the old save (and invoice.js's trial wrapper) still does the checks and the sheet writes; this file adds `_dh` (slot durations), `_lt` (location type), `alarmCfg.c/e.on=false`, the rate change on Save, and `stV2()`/`sdMigrationCheck()` (read-only view of an existing student). |
+| `stform.js` | Student page fields (Version 183; was the Version 182 drawer form). Keeps the old field ids (`sName`, `sLoc`, `sRate`, `sEff`, `.grpi`, `sAlBox`, `sTrial`…) so the old `saveStudent` (wrapped by invoice.js) still checks and saves; the weekly slot inputs (`.dayc/.dayt/.dayf/.spl`) and subject rows (`#sSubCols`) live in a hidden copy `#spShadow` drawn from `F.slots` and the Subjects sheet (always with every option). Adds `_dh`, `_lt`, `alarmCfg.c/e.on=false`, rate change on Save, class type 1-to-1/Group/Both (worked out from the data; Save asks before dropping slots), status Paused (archived + required resume date `_st`), school and tier to the portfolio row, `stV2()`/`sdMigrationCheck()`. |
+| `sp.js` / `sp.css` | Student page shell: `#sp` is placed inside `main.main` (absolute, z 15), so the phone icon rail stays. `SP.open/ready/tab/scope/away/done/leave`. Wraps `go` (rail tap = Back), `render` (refreshes the Portfolio tab and summaries), `formCheck` (maps hidden-copy errors to the visible row, switches tab, opens the accordion, banner at the top of the pane), `op` (closes the page after Delete), `openDrawer` (`.sp-sheet`: bottom sheet on phones). Portfolio tab = `pf.scopes(sid)` + `pf.pane(sid, scope)`; inside the page `pf.gTab/sTab/sOv/gOverview/pickEntry` switch the scope or open the other student's page. Save success is `window._stSaved` (set by index `saveStudent`). |
+| `sdnav.js` | `SDNav` back stack (layers with close/guard/ask; history mirrors depth). Wraps `openDrawer/closeDrawer`, `confirmBox` (Back = No) and `dock` (phone menu). |
 | `sw.js` | Service worker: caches app files, never intercepts Google data requests. |
 | `manifest.webmanifest`, `icon-*.png` | PWA install metadata and icons. |
 | `alarms/` | Full-screen alarm themes (HTML/video) also bundled into the Android app's assets. |
@@ -62,7 +66,8 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - Escape user text with `esc()`. Dates are ISO strings (`todayISO()`, `addD(iso, n)`).
 - Extra settings that need no Apps Script change are stored as JSON inside `S.settings.alarmDefaults` under underscore keys (`_lc`, `_ar`, `_st`, `_pw`, `_td`), then saved with `op('saveSettings', {alarmDefaults})`.
 - Forms open in the side drawer (`openDrawer(title, html, footer)`); confirmations use `confirmBox()`.
-- Keep touch targets at least 44px and text contrast at WCAG AA; respect `prefers-reduced-motion`.
+- Keep touch targets at least 44px and text contrast at WCAG AA; respect `prefers-reduced-motion`. The student page uses 44 px visible controls on touch screens (`pointer:coarse`) and 36 px on desktop, text 12 px or more, the app's tokens and system font.
+- A new full-screen view that should close with Back registers a layer: `SDNav.open({close, guard, ask})`, closed from code with `SDNav.close(layer)`.
 - Git: this clone only fetches the branches listed in `remote.origin.fetch`. A new branch pushed with `git push -u` gets no tracking branch, so the Stop hook wrongly says it is unpushed. Fix: `git config --add remote.origin.fetch '+refs/heads/<branch>:refs/remotes/origin/<branch>'`, then `git fetch origin`.
 - Do not commit tooling or skill folders into this repo. The one exception is `.claude/settings.json`, which holds the end-of-session hook below.
 
@@ -76,7 +81,15 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 At the end of every session, before the last reply, update **Current Status** below: what was done (with the version number), what is not yet verified, and the next task. Commit it with the work and push. A Stop hook in `.claude/settings.json` reminds you when code was committed after the last CLAUDE.md change.
 
 ## Current Status
-_Last updated: 2026-12-28_
+_Last updated: 2026-12-29_
+- Built Version 183 on branch `claude/student-page-v183` (pushed, NOT merged to `main`; waiting for the user's OK after screenshots): the user's student UI redesign spec, with the audit fixes the user approved ("Build with the fixes").
+  - One student page with three tabs (Details, Classes & Billing, Portfolio) replaces the Version 182 drawer form, the Students/Portfolio switch and the old portfolio layout. Students list rows and "+ New student" open it; `openPortfolio(id)` opens it on the Portfolio tab.
+  - Kept: the phone icon rail (54 px), current iPad rail behaviour, the app's font and colours. Everything from the old form and portfolio is on the page: subject colours and per-subject boards (Subjects sheet), several groups, split slots and per-slot hours (slot sheet), A2 sitting, tier, alarms with titles/scenes/songs, trial, start/last class dates, "Check before saving", rate history with upcoming Remove, group billing (Edit = `gbForm`), estimate, Outstanding, link to Billing (Back returns to the page with edits). Portfolio tab: all portfolio sections as plain cards (no folder tabs, ruled sheet or numbers), "Showing" menu for subjects and group classes; Arrange sections, Hidden sections, Share report and Delete student are in the ⋮ menu.
+  - Back (on-screen, Android, browser) closes sheets first, then the page; unsaved edits ask "Discard changes?" (Back on the question keeps editing). A rail tap does the same check.
+  - Paused fix: `isActiveOn` keeps a paused student active up to the archive date, so past attendance and invoices stay; the resume date is required for Paused.
+  - Not built: the spec's free-text progress notes and renaming the checklist "Syllabus progress" (user to decide).
+  - Checked with Playwright (mocked backend, made-up students): saving 4 existing students gives the same `saveStudent` payload, settings, timeHist and rates as Version 182; 23 feature checks (class type switches keep slots, Save names dropped slots, Back/sheets/discard, Paused, new student errors and save, Portfolio scopes, rail tap, Billing and back); no sideways scroll, rail visible, 44/36 px controls and no text under 12 px at 360, 390, 414, 768, 820, 1024, 1280, 1440 px. Not checked: the phone, Android Back in the WebView, the live sheet.
+- Next task: user OK to merge Version 183 to `main`; then on the phone add and edit a student and press Android Back from a sheet.
 - Done in Version 182 (merged to `main` with Version 181 on 2026-12-28, live once GitHub Pages publishes): new Add / Edit Student page from the user's `student-form-handover.zip` mockup (`stform.js`).
   - Same connectors and rules: the page keeps the old field ids (`sName`, `sLoc`, `sRate`, `sEff`, `sYr`, `.dayc/.dayt/.dayf/.spl`, `.grpi`, `#sSubCols .sbB`, `sAlBox`, `sTrial`…), so `saveStudent` in index.html (wrapped by invoice.js) still validates and saves. Required fields unchanged: name, location name, and for a new student the rate (> 0) and its start date. Everything else optional.
   - New, all optional: per-slot duration (`_dh` {sid:{Mon:2}}; `schedAt(s, iso).h` and new `hrsOn(s, iso)` return it, so attendance, planner, alarms, invoices and holiday/cancel lessons use it; `pushTmHist(..., force)` keeps old durations for past classes); location type Online/Student's Home/Tutor's Center/Other (`_lt`, only when it differs from the guess from the name; Online hides the address and fills "Online" if the name is empty); commute "Others" in minutes (1–600, the existing `commute` column); per-student commute and class-end alarm switches (`alarmCfg.c.on`/`e.on` = false, read by `alarmPlans` in planner2.js); trial switch (on without a date = the start date); FM sitting (`fixStudents` no longer drops it); rate change on Save (confirm box, `addRate` only, never deletes; same date = correction); read-only rate history = Rates rows before the current one (newest first, `[]` when only one), upcoming rates listed with Remove.

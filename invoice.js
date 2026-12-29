@@ -35,8 +35,9 @@
     if (v) { iso = parseDMY(v); if (!iso) { toast('Enter the trial class date as DD/MM/YY, for example 16/12/26.', true); return; } }
     if (!id && !window._stId) window._stId = uid();   // so the new student's id is known here too
     var nid = id || window._stId;
+    window._stSaved = null;
     var r = ss0.apply(this, arguments);
-    if (!document.getElementById('drawer').classList.contains('show') && el) { setTrial(nid, iso); stash(); }   // saved (the form closed)
+    if (window._stSaved && el) { setTrial(nid, iso); stash(); }   // saved (saveStudent sets _stSaved only when it went through)
     return r;
   };
 

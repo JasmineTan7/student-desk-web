@@ -793,7 +793,8 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
   }
   var prevStudents = PAGES.students;
   PAGES.students = function () {
-    if (ui.stTab !== 'pf') return tabs() + prevStudents();
+    if (ui.stTab === 'pf') ui.stTab = 'list';   // Version 183: the portfolio is a tab of the student page (sp.js); no Students/Portfolio switch
+    if (ui.stTab !== 'pf') return prevStudents();
     var list = activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; });
     if (!ui.pf.sid || !stuOf(ui.pf.sid)) ui.pf.sid = list.length ? list[0].id : '';
     if (!ui.pf.sid) return tabs() + '<div class="card empty">Add a student first.</div>';
@@ -811,6 +812,30 @@ var cm = t.slice(0, 7), cd = attDetail(sid, cm), lists = '';
     if ((P.profile.phone || '').trim() !== ph) { P.profile.phone = ph; save(sid, P); }
     if (ph) siblings(sid).forEach(function (x) { var Q = get(x.id); if ((Q.profile.phone || '').trim() !== ph) { Q.profile.phone = ph; save(x.id, Q); } });
   };
+  /* ---- Version 183: the student page's Portfolio tab ---- */
+  P_.scopes = function (sid) {   // what the "Showing" menu lists: the student's own portfolio (all subjects or one), and each group class
+    var st = stuOf(sid); if (!st) return [];
+    var o = [], alone = showsAlone(st), tl = subjTabs(st);
+    if (alone) { if (tl.length > 1) { o.push({ v: 'ov', l: 'All subjects' }); tl.forEach(function (x) { o.push({ v: 'sub:' + x.toLowerCase().replace(/'/g, ''), l: x }); }); } else o.push({ v: 'me', l: tl[0] || st.subject || st.name }); }
+    groupsOf(st).forEach(function (g) { var k = g.toLowerCase(); if (!alone) o.push({ v: 'gst:' + k, l: st.name + ' in ' + g }); o.push({ v: 'grp:' + k, l: 'Group class: ' + g }); });
+    return o;
+  };
+  P_.pane = function (sid, scope) {
+    var st = stuOf(sid); if (!st) return { scope: '', html: '' };
+    ui.pf.sid = sid; var list = listNow(); if (!list.some(function (x) { return x.id === sid; })) list = list.concat([st]);
+    var sc = P_.scopes(sid); if (!sc.some(function (x) { return x.v === scope; })) scope = sc.length ? sc[0].v : 'me';
+    var h;
+    if (/^(grp|gst):/.test(scope)) { ui.pf.gk = scope.slice(4); ui.pf.gov = scope.indexOf('grp:') === 0; h = groupPage(sid, list); }
+    else { ui.pf.gk = ''; ui.pf.gd = ''; ui.pf.ss = scope === 'ov' ? '~' : scope.indexOf('sub:') === 0 ? scope.slice(4) : undefined; h = personPage(sid, list); }
+    return { scope: scope, html: '<div id="pfroot">' + h + '</div>' };
+  };
+  P_.resetNav = function () { resetNav(); };
+  P_.owedOf = function (sid) { try { return monthsOf(sid, function (l) { var s0 = stuOf(baseId(sid)); return billable(l) && !!(s0 && window.indPart ? indPart(s0, l) : l); }).reduce(function (a, m) { return a + billMonth(sid, m).owed; }, 0); } catch (e) { return null; } };
+  P_.tierOf = function (sid) { try { return get(sid).tier || ''; } catch (e) { return ''; } };
+  P_.setTierFor = function (sid, v) { var P = get(sid); if ((P.tier || '') === v) return; P.tier = v; P.trk.tier = v; save(sid, P); };
+  P_.schoolOf = function (sid) { try { return get(sid).profile.school || ''; } catch (e) { return ''; } };
+  P_.setSchoolFor = function (sid, v) { var P = get(sid); if ((P.profile.school || '') === v) return; P.profile.school = v; save(sid, P); };
+  P_.edxOn = function (sid) { try { return !!edxOf(sid, get(sid)); } catch (e) { return false; } };
   P_.phoneFor = function (sid) { try { return phoneOf(sid, get(sid)); } catch (e) { return ''; } };
   function listNow() { return activeStudents().filter(function (s) { return typeof isActive !== 'function' || isActive(s) || s.id === ui.pf.sid; }); }
   function resetNav() { ui.pf.y = ''; ui.pf.sit = ''; ui.pf.sub = 0; }

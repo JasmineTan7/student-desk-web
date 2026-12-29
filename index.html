@@ -5,21 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Student Desk</title>
 <link rel="manifest" href="manifest.webmanifest">
-<script src="lib.js?v=182" defer></script>
-<script src="accounts.js?v=182" defer></script>
-<script src="layout.js?v=182" defer></script>
-<script src="planner2.js?v=182" defer></script>
-<script src="v38.js?v=182" defer></script>
-<script src="pay.js?v=182" defer></script>
-<script src="exams.js?v=182" defer></script>
-<script src="edx.js?v=182" defer></script>
-<script src="portfolio.js?v=182" defer></script>
-<script src="resources.js?v=182" defer></script>
-<script src="reorg.js?v=182" defer></script>
-<script src="sendbills.js?v=182" defer></script>
-<script src="invoice.js?v=182" defer></script>
-<script src="todo.js?v=182" defer></script>
-<script src="stform.js?v=182" defer></script>
+<script src="lib.js?v=183" defer></script>
+<script src="accounts.js?v=183" defer></script>
+<script src="layout.js?v=183" defer></script>
+<script src="planner2.js?v=183" defer></script>
+<script src="v38.js?v=183" defer></script>
+<script src="pay.js?v=183" defer></script>
+<script src="exams.js?v=183" defer></script>
+<script src="edx.js?v=183" defer></script>
+<script src="portfolio.js?v=183" defer></script>
+<script src="resources.js?v=183" defer></script>
+<script src="reorg.js?v=183" defer></script>
+<script src="sendbills.js?v=183" defer></script>
+<script src="invoice.js?v=183" defer></script>
+<script src="todo.js?v=183" defer></script>
+<script src="stform.js?v=183" defer></script>
+<script src="sp.js?v=183" defer></script>
+<script src="sdnav.js?v=183" defer></script>
 <meta name="theme-color" content="#0F4C5C">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="mobile-web-app-capable" content="yes">
@@ -727,6 +729,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
  .plnav{flex-wrap:wrap!important}.plnav .pld{flex:1 0 100%!important;order:-1;margin:0 0 2px!important}
 }
 </style>
+<link rel="stylesheet" href="sp.css?v=183">
 </head>
 <body>
 <a class="skip" href="#view">Skip to content</a>
@@ -742,7 +745,7 @@ ul.ck>li[data-c="1"]{text-decoration:line-through;color:var(--mut)}ul.ck>li[data
     <div class="spacer"></div>
     <button class="nav" data-p="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Settings</span></button>
     <div class="sync"><i class="dot" id="dot"></i><span id="syncTx">Synced</span></div>
-    <div class="sync verl"><span style="opacity:.75">Version 182</span></div>
+    <div class="sync verl"><span style="opacity:.75">Version 183</span></div>
   </aside>
   <main class="main">
     <div class="mtop"><button class="mnav" id="mnav" aria-label="Open menu" aria-controls="side" aria-expanded="false" onclick="dock(true)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><span>Student Desk</span></div>
@@ -823,7 +826,7 @@ function sdOf(st){var a=sdMap()[st.id]||'',p=firstPresent(st.id);return a&&p&&p<
 function startOf(st){return sdOf(st)||firstPresent(st.id)||((ratesOf(st.id)[0]||{}).effectiveFrom)||''}
 function beforeStart(st,iso){var s=st&&startOf(st);return !!s&&String(iso)<s}
 function setSd(id,iso){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._sd=o._sd||{};if((o._sd[id]||'')===(iso||''))return;if(iso)o._sd[id]=iso;else delete o._sd[id];if(!Object.keys(o._sd).length)delete o._sd;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
-function isActiveOn(st,iso){var sd=sdOf(st);if(sd&&iso<sd)return false;var lc=stLast(st);if(lc&&iso>lc)return false;var f=stFrom(st);if(f)return iso>=f;if(stFlag(st))return true;var a=arMap()[st.id];return !!a&&iso<=a}
+function isActiveOn(st,iso){var sd=sdOf(st);if(sd&&iso<sd)return false;var lc=stLast(st);if(lc&&iso>lc)return false;var f=stFrom(st),a=arMap()[st.id];if(f){if(iso>=f)return true;return !stFlag(st)&&!!a&&iso<=a}if(stFlag(st))return true;return !!a&&iso<=a}
 /* the day a student was archived: classes up to that day can still be marked in Attendance, so the month's bill is complete */
 function arMap(){try{return (JSON.parse((S.settings||{}).alarmDefaults||'{}')||{})._ar||{}}catch(e){return {}}}
 function setArch(id,iso){var o={};try{o=JSON.parse((S.settings||{}).alarmDefaults||'{}')||{}}catch(e){}o._ar=o._ar||{};if(iso)o._ar[id]=iso;else delete o._ar[id];if(!Object.keys(o._ar).length)delete o._ar;var js=JSON.stringify(o);S.settings=S.settings||{};S.settings.alarmDefaults=js;op('saveSettings',{alarmDefaults:js})}
@@ -1090,8 +1093,8 @@ var PAGES={};
 /* ‹ › buttons: drawn chevrons, so the arrow sits in the exact centre of its button */
 var ARW_L='<svg class="arwi" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6"/></svg>',ARW_R='<svg class="arwi" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
 
-function openPortfolio(id){ui.page='students';ui.stTab='pf';ui.pf=Object.assign(ui.pf||{},{sid:id,gk:'',gd:'',gdg:'',ss:undefined,gov:true,ovw:false,y:'',sit:'',sub:0});render();$('view').scrollTop=0}
-function openStudent(id){ui.page='students';render();$('view').scrollTop=0;studentForm(id)}
+function openPortfolio(id){ui.pf=Object.assign(ui.pf||{},{sid:id,gk:'',gd:'',gdg:'',ss:undefined,gov:true,ovw:false,y:'',sit:'',sub:0});studentForm(id,'portfolio')}
+function openStudent(id){studentForm(id)}
 function activeDetails(){
   var act=S.students.filter(isActive);
   if(!act.length)return '<div class="sub" style="margin-top:8px">No active students yet.</div>';
@@ -1431,7 +1434,7 @@ function saveStudent(id){
     if(pre.length){S.lessons=S.lessons.filter(function(l){return pre.indexOf(l)<0});pre.forEach(function(l){op('deleteLesson',{id:l.id})})}}
   setSb(nid,sbRead());setStFrom(nid,fromIso);setLast(nid,lastIso);if(!p.active&&wasOn)setArch(nid,todayISO());else if(p.active)setArch(nid,'');if(p.active&&!wasOn&&ix>=0&&window.markReactivated)markReactivated(nid);setWeekly(nid,$('sPay').value==='w');
   if(phv!==null&&window.pf&&pf.setPhone)pf.setPhone(nid,phv);
-  window._stId_new=null;stash();closeDrawer();toast('Student saved');render();
+  window._stId_new=null;window._stSaved=nid;stash();closeDrawer();toast('Student saved');render();
   op('saveStudent',p);   // sent in the background with the other changes
 
 }
@@ -1450,7 +1453,7 @@ function changeRate(id){
     +'<div class="sub">Lessons before '+dmy(iso)+' keep their current rate. Other students are not affected.</div>','Confirm rate change')
   .then(function(ok){if(!ok)return;S.rates=S.rates.filter(function(r){return !(r.studentId===id&&r.effectiveFrom===iso)});S.rates.push({studentId:id,effectiveFrom:iso,rate:rate});op('addRate',{studentId:id,effectiveFrom:iso,rate:rate});stash();toast('Rate scheduled from '+dmy(iso));studentForm(id);render()});
 }
-function delRate(id,eff){confirmBox('Remove this rate?','<div class="sub">Lessons from '+dmy(eff)+' will use the previous rate.</div>','Remove').then(function(ok){if(!ok)return;S.rates=S.rates.filter(function(r){return !(r.studentId===id&&r.effectiveFrom===eff)});op('deleteRate',{studentId:id,effectiveFrom:eff});stash();studentForm(id);render()})}
+function delRate(id,eff){confirmBox('Remove this rate?','<div class="sub">Lessons from '+dmy(eff)+' will use the previous rate.</div>','Remove').then(function(ok){if(!ok)return;S.rates=S.rates.filter(function(r){return !(r.studentId===id&&r.effectiveFrom===eff)});op('deleteRate',{studentId:id,effectiveFrom:eff});stash();if(window.spRateRemoved&&spRateRemoved(id)){render();return}studentForm(id);render()})}
 function delStudent(id){confirmBox('Delete '+stName(id)+'?','<div class="sub">Only possible if no lessons exist. Otherwise archive the student.</div>','Delete').then(function(ok){if(!ok)return;if(S.lessons.some(function(l){return l.studentId===id})){toast('This student has lessons. Archive the student instead.',true);return}S.students=S.students.filter(function(x){return x.id!==id});S.rates=S.rates.filter(function(r){return r.studentId!==id});op('deleteStudent',{id:id});stash();closeDrawer();toast('Student deleted');render()})}
 
 PAGES.billing=function(){
@@ -1629,7 +1632,7 @@ function fixStudents(){
     s.syllabus=normSyl(s.syllabus);
     var sit=String(s.sitting==null?'':s.sitting).trim(), yr=String(s.sitYear==null?'':s.sitYear).trim().replace(/\.0+$/,'');
     var t=(sit+' '+yr).toLowerCase();
-    var season=/\bfm\b|^fm|feb|mar\b|march/.test(t)?'FM':/may|jun|mj|m\/j/.test(t)?'MJ':/oct|nov|\bon\b|^on|o\/n/.test(t)?'ON':'';   // FM kept (it was dropped before Version 182)
+    var season=/\bfm\b|^fm|feb|mar\b|march/.test(t)?'FM':/may|jun|mj|m\/j/.test(t)?'MJ':/oct|nov|\bon\b|^on|o\/n/.test(t)?'ON':'';   // FM kept (it was dropped before Version 183)
     var d=t.match(/(\d{2,4})\D*$/); var y2=d?d[1].slice(-2):'';
     s.sitting=s.syllabus==='Checkpoint'?'':season; s.sitYear=y2;
   });
