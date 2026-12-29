@@ -29,7 +29,7 @@
 
 /* cards */
 .sp .cols{display:flex;flex-direction:column;gap:12px;min-width:0}
-.sp .col{display:contents}
+.sp .col{display:contents}   /* one column at every width (Version 185); cards keep the phone order */
 .sp-card{background:var(--panel);border:1px solid var(--bd);border-radius:14px;padding:14px 16px;min-width:0}
 .sp-card[hidden],.sp [hidden]{display:none!important}
 .sp-card .f{margin:0 0 12px;min-width:0}
@@ -140,8 +140,13 @@
 .sp-menu button{min-height:40px;border:0;background:none;text-align:left;padding:0 12px;border-radius:8px;font:inherit;color:var(--tx);cursor:pointer}
 .sp-menu button:hover,.sp-menu button:focus-visible{background:var(--panel2)}
 .sp-menu button.dng{color:var(--red)}
-.sp-ret{position:absolute;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:14;display:inline-flex;align-items:center;gap:6px;box-shadow:0 6px 18px rgba(0,0,0,.18);max-width:calc(100% - 24px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Back bar on pages opened from the student page (every screen size) */
+.sp-retbar{position:sticky;top:0;z-index:5;display:flex;align-items:center;margin:-4px 0 12px;padding:4px 0;background:var(--bg)}
+.sp-ret{display:inline-flex;align-items:center;gap:4px;min-height:36px;max-width:100%;padding:0 12px 0 4px;border:1px solid var(--bd);border-radius:10px;background:var(--panel);color:var(--teal);font:inherit;font-weight:600;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-ret:hover{background:var(--panel2)}
+.sp-ret span{overflow:hidden;text-overflow:ellipsis}
 .sp-ret svg{flex:none}
+@media (pointer:coarse){.sp-ret{min-height:44px}}
 
 /* sheets opened from the page: a bottom sheet on phones */
 @media (max-width:767px){
@@ -166,11 +171,11 @@
   .sp-row{min-height:48px}
 }
 
-/* iPad and up: two columns, accordions start open (stform.js) */
+/* iPad and up: still one column, at most 760 px wide and centred; accordions start open (stform.js) */
 @media (min-width:768px){
   .sp-scroll{padding:16px 20px 32px}
-  .sp .cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
-  .sp .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .sp .sp-pane:not(#spP-pf){max-width:760px;margin-left:auto;margin-right:auto}
+  .sp .cols{gap:16px}
   .sp-tab{flex:0 0 auto;padding:0 20px}
 }
 /* desktop: side panel; Details and Classes & Billing in one scroll */
@@ -178,7 +183,7 @@
   .sp-side{display:flex;flex:none;width:280px;flex-direction:column;gap:14px;padding:20px;background:var(--panel);border-right:1px solid var(--bd);overflow-y:auto}
   .sp-top,.sp-tabs,.sp-bar{display:none!important}
   .sp-scroll{padding:24px 28px 40px}
-  .sp:not([data-tab=pf]) #spP-details,.sp:not([data-tab=pf]) #spP-billing{display:block;max-width:1160px}
+  .sp:not([data-tab=pf]) #spP-details,.sp:not([data-tab=pf]) #spP-billing{display:block;max-width:760px}
   .sp:not([data-tab=pf]) #spP-billing{margin-top:16px}
   .sp-back{display:inline-flex;align-items:center;gap:4px;align-self:flex-start;min-height:36px;padding:0 8px 0 2px;border:0;border-radius:8px;background:none;color:var(--teal);font:inherit;font-weight:600;cursor:pointer}
   .sp-back:hover{background:var(--panel2)}

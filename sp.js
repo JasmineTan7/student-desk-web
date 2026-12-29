@@ -172,15 +172,33 @@
     if (a === 'order') pf.order(); else if (a === 'hidden') pf.hidden(); else if (a === 'report') pf.report();
   };
 
-  /* ---------- leaving for Billing ("Monthly bills and invoices") and coming back ---------- */
+  /* ---------- leaving for another page (Billing, Attendance, Resources) and coming back ----------
+     The page reached this way gets a Back bar at the top of its view, on every screen size (Version 185).
+     Back (the bar, Android Back, browser Back, Esc) returns to the student page as it was; with nothing to
+     return to, the bar's fallback is the parent page (sdBackBar(label, fallback)). */
+  var awayName = '';
   SP.away = function (p) {
     if (!SP.cur) return;
-    awayFrom = ui.page; $('sp').hidden = true; go0(p);
-    var nm = ($('sName') && $('sName').value.trim()) || 'student';
-    var b = document.createElement('button'); b.id = 'spReturn'; b.type = 'button'; b.className = 'btn pri sp-ret'; b.innerHTML = BACK + '<span>Back to ' + esc(nm) + '</span>'; b.onclick = function () { SDNav.back(); };
-    (document.querySelector('main.main') || document.body).appendChild(b);
-    awayL = SDNav.open({ close: function () { awayL = null; var r = $('spReturn'); if (r) r.remove(); if (awayFrom) go0(awayFrom); var sp = $('sp'); if (sp) { sp.hidden = false; if (SP.cur && SP.cur.tab === 'pf') pfDraw(1); if (window.spPaint) spPaint(); } } });
+    awayFrom = ui.page; awayName = ($('sName') && $('sName').value.trim()) || 'student';
+    $('sp').hidden = true;
+    awayL = SDNav.open({ close: function () { awayL = null; awayName = ''; if (ui.rs) ui.rs.st = null; var r = $('spReturn'); if (r) r.remove(); if (awayFrom) go0(awayFrom); var sp = $('sp'); if (sp) { sp.hidden = false; if (SP.cur && SP.cur.tab === 'pf') pfDraw(1); if (window.spPaint) spPaint(); } } });
+    go0(p); awayBar();
   };
+  SP.isAway = function () { return !!awayL; };
+  function awayBar() { if (awayL) sdBackBar('Back to ' + awayName, function () { SDNav.back(); }); }
+  /* a Back bar as the first row of the current view; fallback runs when Back has nothing to go back to */
+  window.sdBackBar = function (label, fallback) {
+    var v = $('view'), r = $('spReturn'); if (!v) return;
+    if (!r || r.parentNode !== v) {
+      if (r) r.remove();
+      r = document.createElement('div'); r.id = 'spReturn'; r.className = 'sp-retbar';
+      r.innerHTML = '<button type="button" class="sp-ret">' + BACK + '<span></span></button>';
+      v.insertBefore(r, v.firstChild);
+    }
+    var b = r.firstChild; b.lastChild.textContent = label; b.setAttribute('aria-label', label); b.onclick = fallback;
+  };
+  /* buttons inside the student page that open another page: come back to the page instead of closing it */
+  window.sdGo = function (p) { if (SP.cur && $('sp') && !$('sp').hidden) SP.away(p); else go(p); };
 
   /* ---------- app hooks ---------- */
   var go0 = function (p) { return (window._spGo0 || window.go)(p); };
@@ -194,6 +212,7 @@
     window.render = function () {
       var x = r0.apply(this, arguments);
       if (SP.cur && $('sp') && !$('sp').hidden) { if (SP.cur.tab === 'pf' && SP.cur.id) pfDraw(1); if (window.spPaint) spPaint(); }
+      awayBar();   // render() replaces the view, so put the Back bar back
       return x;
     };
     var fc0 = window.formCheck;

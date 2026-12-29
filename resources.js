@@ -6,7 +6,7 @@
   var BOARDS = ['AQA', 'CIE', 'Edexcel', 'IB', 'OCR', 'Oxford AQA', 'School'], LEVELS = ['A Level', 'IGCSE', 'School'];
   function resLevel(l) { return /^(AS|A2|A Level|A-Level|A levels?)$/i.test(String(l || '').trim()) ? 'A Level' : l; }   // AS and A2 both belong to A Level
   window.resLevel = resLevel;
-  ui.rs = ui.rs || { board: '', level: '' };
+  ui.rs = ui.rs || { board: '', level: '', st: null };   // st: the student the page is limited to (opened from a portfolio), else null
   function eh(s) { return esc(s == null ? '' : s); }
   function row() { return (S.portfolio || []).filter(function (r) { return r.studentId === '_res'; })[0]; }
   function load() {
@@ -79,8 +79,27 @@
       + '<div style="margin-bottom:12px"><div class="sub" style="margin-bottom:4px">Syllabus</div>' + sy + '</div>'
       + '<div class="sub" style="margin-bottom:2px">Teaching materials</div>' + listHtml(g) + '</div>';
   }
+  /* ---- one student's resources: only the subjects that student takes, each with its own exam board and the student's level ----
+     scope = {sid, name, pairs: [{board, level, subject}]}. A pair with no board or level matches any board or level; the subject must match. */
+  function low(x) { return String(x || '').trim().toLowerCase(); }
+  function inScope(g, scope) {
+    return (scope.pairs || []).some(function (p) {
+      return low(p.subject) && low(g.subject) === low(p.subject) && (!low(p.board) || low(g.board) === low(p.board)) && (!low(p.level) || low(resLevel(g.level)) === low(resLevel(p.level)));
+    });
+  }
+  function scopedPage(o, gs, sc) {
+    var vis = gs.filter(function (g) { return inScope(g, sc); }), nm = eh(sc.name || 'this student');
+    var miss = (sc.pairs || []).filter(function (p) { return !vis.some(function (g) { return inScope(g, { pairs: [p] }); }); });
+    var pl = function (p) { return eh([p.board, p.level, p.subject].filter(Boolean).join(' · ')); };
+    var back = window.SP && SP.isAway && SP.isAway() ? '' : '<div class="sp-retbar" id="spReturn"><button type="button" class="sp-ret" onclick="rs.back()" aria-label="Back to ' + nm + '"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Back to ' + nm + '</span></button></div>';
+    return back + '<div class="head"><h1>Resources · ' + nm + '</h1><span class="rsh">' + btn('+ Add subject', 'rs.addFor(0)', 'pri') + '</span></div>'
+      + '<div class="sub rsscope" style="margin:-4px 0 12px">Only the subjects ' + nm + ' takes: ' + ((sc.pairs || []).map(pl).join(', ') || 'none set') + '. All resources are under Resources in the menu.</div>'
+      + vis.map(groupHtml).join('')
+      + (miss.length ? '<div class="card empty">' + (vis.length ? 'Nothing yet for ' : 'No resources yet for ') + miss.map(function (p, i) { return pl(p) + ' ' + btn('+ Add', 'rs.addFor(' + sc.pairs.indexOf(p) + ')'); }).join(', ') + '</div>' : '');
+  }
   PAGES.resources = function () {
     var o = load(), gs = o.groups.slice().sort(cmp), f = ui.rs; if (o._changed) store(o);
+    if (f.st) return scopedPage(o, gs, f.st);
     var boards = Array.from(new Set(o.groups.map(function (g) { return g.board; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); }), levels = Array.from(new Set(o.groups.map(function (g) { return g.level; }).filter(Boolean))).sort(function (a, b) { return a.localeCompare(b); });
     var vis = gs.filter(function (g) { return (!f.board || g.board === f.board) && (!f.level || g.level === f.level); });
     function sel(id, arr, val, label) { return '<select onchange="ui.rs.' + id + '=this.value;render()" aria-label="' + label + '"><option value="">All ' + label.toLowerCase() + 's</option>' + arr.map(function (x) { return '<option' + (x === val ? ' selected' : '') + '>' + eh(x) + '</option>'; }).join('') + '</select>'; }
@@ -100,6 +119,18 @@
       + '<div><label>Subject</label><input id="rsS" list="rsSl" value="' + eh(g.subject || '') + '" placeholder="e.g. Physics"><datalist id="rsSl">' + subjectsList().map(function (b) { return '<option value="' + eh(b) + '">'; }).join('') + '</datalist></div>',
       '<span style="flex:1"></span><button class="btn" onclick="closeDrawer()">Cancel</button><button class="btn pri" onclick="rs.saveG(\'' + (g.id || '') + '\')">Save</button>');
   }
+  R.forScope = function (scope) { return load().groups.filter(function (g) { return inScope(g, scope || {}); }).sort(cmp); };
+  R.inScope = inScope;
+  R.openStudent = function (scope) {   // from a portfolio: the student page stays open behind it, Back returns there
+    ui.rs.st = scope; ui.rs.board = ''; ui.rs.level = '';
+    if (window.sdGo) sdGo('resources'); else go('resources');
+  };
+  R.back = function () {   // only when no student page is waiting behind: go to that student's portfolio
+    var sid = ui.rs.st && ui.rs.st.sid; ui.rs.st = null;
+    var base = String(sid || '').split('::')[0], ok = (S.students || []).some(function (s) { return s.id === base; });
+    if (ok && window.openPortfolio) openPortfolio(base); else go('students');
+  };
+  R.addFor = function (i) { var p = (ui.rs.st && ui.rs.st.pairs || [])[i] || {}; gForm({ board: p.board || '', level: p.level || '', subject: p.subject || '' }); };
   R.openFor = function (board, level) {
     var o = load(), b = o.groups.some(function (g) { return g.board === board; }) ? board : '', l = resLevel(level), has = o.groups.some(function (g) { return g.level === l; });
     ui.rs.board = b; ui.rs.level = has ? l : ''; go('resources');
@@ -210,7 +241,7 @@
     var ex = document.querySelector('.nav[data-p="exams"]') || document.querySelector('.nav[data-p="planner"]'); if (!ex || document.querySelector('.nav[data-p="resources"]')) return;
     var b = document.createElement('button'); b.className = 'nav'; b.dataset.p = 'resources';
     b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5M9 7h6M9 11h6"/></svg><span>Resources</span>';
-    b.onclick = function () { go('resources'); };
+    b.onclick = function () { ui.rs.st = null; go('resources'); };
     ex.parentNode.insertBefore(b, ex.nextSibling);
   })();
 })();
