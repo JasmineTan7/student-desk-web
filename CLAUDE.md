@@ -24,6 +24,7 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - `tmcore.js`: class timing by date (pure functions, `window.TMC`; also loaded by the Node tests). Loaded without defer before index.html's script.
 - `timing.js`: Change class timing from a date (sheet, page notice, Students list tag).
 - `tests/`: Node unit tests and a Playwright browser test (made-up students).
+- `rows.css` + `rows.js`: one row standard for every data row (Version 186) and the tooltip for cut-off text.
 - `sw.js`: service worker cache (bump version on release).
 
 ## Tech stack
@@ -61,6 +62,7 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 | `tmcore.js` | `TMC.at(cur, hist, pend, iso)` (timing in force on a date: past period, else the scheduled change once its day has come, else the row), `validate` (effective date required, valid, not in the past; days, 24-hour times, 0.25–12 h, ends by midnight, not the same as the timing in force, no overlap with another student's class), `build`, `apply` (old timing becomes a past period ending the day before; safe to run twice), `due`. |
 | `timing.js` | `tchg.open/save/cancel/note`, `tfPill`. Student page → Classes & Billing → Weekly classes → "Change timing from a date". One scheduled change per student; saving again replaces it ("Replace the scheduled change?"); a change dated today is applied at once. Group classmates in the same group are not a clash. |
 | `sdnav.js` | `SDNav` back stack (layers with close/guard/ask; history mirrors depth). Wraps `openDrawer/closeDrawer`, `confirmBox` (Back = No) and `dock` (phone menu). |
+| `rows.css` / `rows.js` | Row standard (Version 186), loaded after sp.css: `--row-h` 37 px with a mouse, 44 px on touch screens (`pointer:coarse`); `--row-ctl` (28/36 px) for buttons and inputs inside rows. Covers `td`, `.trow` (Attendance daily; on phones ≤560 px the Cancel lesson/Note button stays under the name), `.prow` (Planner: time, title · details on one line), `.sp-row`, `.rsrow`, `.sbrow`. One line, centred, cut-off text ends in … and rows.js shows it in full as a tooltip. Rules start with `html` to beat the CSS that resources.js and sendbills.js inject. Headers (`th`) untouched (already 37 px). Not covered (not data rows): `.row2`/`.xadd`/`.tc-row` forms (`.xadd` does follow it with a mouse), menus, the planner time grid, to-do items (rich text). |
 | `sw.js` | Service worker: caches app files, never intercepts Google data requests. |
 | `manifest.webmanifest`, `icon-*.png` | PWA install metadata and icons. |
 | `alarms/` | Full-screen alarm themes (HTML/video) also bundled into the Android app's assets. |
@@ -72,6 +74,7 @@ The Android app (repo `student-desk-android`) is a WebView wrapper around this s
 - Escape user text with `esc()`. Dates are ISO strings (`todayISO()`, `addD(iso, n)`).
 - Extra settings that need no Apps Script change are stored as JSON inside `S.settings.alarmDefaults` under underscore keys (`_lc`, `_ar`, `_st`, `_pw`, `_td`), then saved with `op('saveSettings', {alarmDefaults})`.
 - Forms open in the side drawer (`openDrawer(title, html, footer)`); confirmations use `confirmBox()`.
+- A new data row or table: let rows.css size it (no vertical padding or fixed heights of its own); text that must not wrap goes in an element the tooltip selector in rows.js covers, or gets class `rw-1`.
 - Keep touch targets at least 44px and text contrast at WCAG AA; respect `prefers-reduced-motion`. The student page uses 44 px visible controls on touch screens (`pointer:coarse`) and 36 px on desktop, text 12 px or more, the app's tokens and system font.
 - Timing by date: use `schedAt(s, iso)` (times `t`, hours `h`, `days`) and `schedDays(s, iso)` whenever a date is known; `studentTimes(s)`/`schedDays(s)` without a date are the row (what is in force now). A scheduled change lives in `alarmDefaults._tf` {sid: {from, days, t, h, dh, sf, at}} and is applied by `tfApplyDue()` (called from `fixStudents`, so on every render) when its day comes. timeHist entries now carry `d` (the class days of that period); older entries without it use the row's days.
 - A button inside the student page that opens another page must use `sdGo(page)` (or `SP.away(page)`), not `go()`: `go` is wrapped so that it means "leave the student page". `SP.away` hides the page, opens the other one with a Back bar (`#spReturn`, `sdBackBar(label, fallback)`) at the top of the view on every screen size, and Back returns to the page as it was. The student page itself is one column at every width (max 760 px, centred).
@@ -90,6 +93,11 @@ At the end of every session, before the last reply, update **Current Status** be
 
 ## Current Status
 _Last updated: 2026-12-29_
+- Built Version 186 on branch `claude/rows-v186` (made from the Version 185 branch, so it contains 184 and 185; pushed, NOT merged to `main`; ask the user before merging, since that publishes): one row height and alignment for every data row.
+  - New `rows.css` / `rows.js` (see the file map). With a mouse every data row is 37 px (Students, Billing, Attendance records, portfolio tables, Attendance daily, Planner list, student page rows, Resources items, Send bills); on touch screens 44 px (the touch-target rule; the user asked for 37 everywhere, so this is flagged to them). Contents centred, one line, cut-off text with … and a tooltip.
+  - Fixed on the way: Attendance daily name and Cancel lesson button now on one line (button stays under the name on phones ≤560 px, the one exception, and no longer wraps to two lines); Planner title and details on one line; Students table colour dots were above the pill's centre; Records/group rows grew to 47 px because of the Edit button; "+ Add extra class" on wide screens was squeezed to 40 px and wrapped onto 3 clipped lines (old bug).
+  - Checked: `node --test tests/*.test.js` 29/29; `node --check` every file; scratchpad row scan (every data row 37 px at 1440 px and 44 px at 390 px, nothing off-centre except the phone attendance exception), page checks 23/23, layout scan at 8 widths ok; before/after screenshots. Not checked: the phone, pages the made-up data leaves empty (Accounts table, Exams, To-do, Dashboard lists) beyond the shared `td` rule.
+- Next task: user OK to merge Versions 184 + 185 + 186.
 - Built Version 185 on branch `claude/student-ui-v185` (made from the Version 184 branch, so it contains 184; pushed, NOT merged to `main`; ask the user before merging, since that publishes):
   - Student page Details and Classes & Billing are one column at every width (were two columns from 768 px); cards at most 760 px wide, centred, 16 px apart, in the phone order.
   - Portfolio → Resources shows only that student's subjects (each subject's own board, the student's level; A Level covers AS/A2), titled "Resources · NAME", with "+ Add" for subjects not set up yet. Before, it filtered by board and level only (every subject at that level) and fell back to the whole list; it also closed the student page.

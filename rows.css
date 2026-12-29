@@ -1,0 +1,91 @@
+/* Row standard (Version 186): every data row is one line, var(--row-h) tall, contents centred.
+   37 px with a mouse; 44 px on touch screens (the app's touch-target rule, CLAUDE.md).
+   Loaded after sp.css; rules start with `html` so they also win over the styles resources.js and
+   sendbills.js add at run time. Header rows (th) are not touched: they are already 37 px.
+   Not data rows, left alone: form rows (.row2, .xadd, .tc-row), menus (.mrow, .mitem, .tdpl),
+   the planner timetable grid, and to-do items (.tdr, rich text). */
+:root { --row-h: 37px; --row-ctl: 28px; --row-lh: 20px; }
+@media (pointer: coarse) { :root { --row-h: 44px; --row-ctl: 36px; } }
+
+/* one-line text that does not fit ends in "…" (rows.js puts the full text in a tooltip) */
+html .rw-1 { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* ---------- native tables: Students, Billing, Attendance records, Accounts, Portfolio ---------- */
+html td {
+  height: var(--row-h); box-sizing: border-box; padding-top: 0; padding-bottom: 0;
+  vertical-align: middle; line-height: var(--row-lh); white-space: nowrap;
+}
+html td:not(:has(button, input, select, a, .pill, .badge)) { max-width: 360px; overflow: hidden; text-overflow: ellipsis; }
+html td > * { vertical-align: middle; }
+html td .btn, html td .btn.sm { height: var(--row-ctl); min-height: var(--row-ctl) !important; padding-top: 0; padding-bottom: 0; display: inline-flex; align-items: center; }
+html td .badge { display: inline-flex; align-items: center; line-height: 18px; vertical-align: middle; }
+html td .pill { vertical-align: middle; line-height: 18px; }
+html td .sub { line-height: var(--row-lh); }
+@media (pointer: coarse) { html tr[onclick] > td { height: var(--row-h); } }
+
+/* ---------- Attendance → Daily: one row per class ---------- */
+html .trow:not(.xadd) { min-height: var(--row-h); height: var(--row-h); box-sizing: border-box; padding-top: 0; padding-bottom: 0; flex-wrap: nowrap; gap: 8px; align-items: center; }
+html .trow:not(.xadd) .nmc { flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+html .trow:not(.xadd) .nmc .nm { flex: 0 1 auto; min-width: 0; line-height: var(--row-lh); }
+html .trow:not(.xadd) .nmc .chipl { flex: none; flex-wrap: nowrap; }
+html .trow:not(.xadd) .nmc .chipl .btn.sm { height: 26px !important; min-height: 26px !important; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: inline-flex; align-items: center; }
+html .trow:not(.xadd) input[type=checkbox] { width: 20px; height: 20px; }
+html #view .trow:not(.xadd) input.hrs { height: var(--row-ctl); min-height: var(--row-ctl) !important; }
+html .trow:not(.xadd) .trt, html .trow:not(.xadd) > .sub { line-height: var(--row-lh); }
+@media (pointer: coarse) {
+  html .trow:not(.xadd) input[type=checkbox] { width: 26px; height: 26px; }
+  html #view .trow:not(.xadd) input.hrs { height: 32px; min-height: 32px !important; }
+}
+/* the add-class row at the end of the list: a form row, but with a mouse it matches the rows above it */
+@media (pointer: fine) {
+  html .trow.xadd { min-height: var(--row-h); height: var(--row-h); box-sizing: border-box; padding-top: 0; padding-bottom: 0; align-items: center; }
+  html #view .trow.xadd select, html #view .trow.xadd input, html #view .trow.xadd .btn { height: var(--row-ctl) !important; min-height: var(--row-ctl) !important; }
+}
+/* phones: the name, time, hours and Cancel lesson button do not fit one line at 390 px, so the
+   button stays under the name there (the one exception); everything is still centred */
+@media (max-width: 560px) {
+  html .trow:not(.xadd) { height: auto; min-height: var(--row-h); padding-top: 4px; padding-bottom: 4px; }
+  html .trow:not(.xadd) .nmc:has(.chipl:not(:empty)) { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; }
+  html .trow:not(.xadd) .nmc .nm { max-width: 100%; }
+}
+
+/* ---------- Planner list: time, title · details on one line ---------- */
+html .prow, html .prow.c-commute, html .prow.c-wake { min-height: var(--row-h); height: var(--row-h); box-sizing: border-box; padding-top: 0; padding-bottom: 0; align-items: center; }
+html .prow > .mono { flex: none; line-height: var(--row-lh); white-space: nowrap; }
+html .prow .nm { flex: 1 1 auto; min-width: 0; flex-direction: row; align-items: baseline; gap: 0; overflow: hidden; white-space: nowrap; }
+html .prow .nm .tt { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--row-lh); }
+html .prow .nm .sub { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--row-lh); }
+html .prow .nm .tt + .sub::before { content: "·"; padding: 0 6px; }
+
+/* ---------- Student page rows (Version 183 page) ---------- */
+html .sp-row { min-height: var(--row-h); height: var(--row-h); box-sizing: border-box; padding-top: 0; padding-bottom: 0; flex-wrap: nowrap; align-items: center; line-height: var(--row-lh); }
+html .sp-row > * { min-width: 0; white-space: nowrap; }
+html .sp-row > .t, html .sp-row > span:not(.chev):not(.dot) { overflow: hidden; text-overflow: ellipsis; }
+html .sp-row .btn.sm { height: var(--row-ctl); min-height: var(--row-ctl) !important; }
+
+/* ---------- Resources: teaching-material items ---------- */
+html .rsrow { min-height: var(--row-h); height: var(--row-h); box-sizing: border-box; padding-top: 0; padding-bottom: 0; align-items: center; }
+html .rsrow .rsname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--row-lh); }
+html .rsrow .rsact .btn { height: var(--row-ctl); min-height: var(--row-ctl) !important; padding-top: 0 !important; padding-bottom: 0 !important; display: inline-flex; align-items: center; }
+
+/* ---------- Send bills: one Bill to per row ---------- */
+html .sbrow { min-height: var(--row-h); height: var(--row-h); box-sizing: border-box; padding-top: 0; padding-bottom: 0; font-size: 14px; align-items: center; }
+html .sbrow input.sbck { width: 20px; height: 20px; }
+html .sbrow .sbn { flex: 1 1 auto; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; line-height: var(--row-lh); }
+html .sbrow .sbn b { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+html .sbrow .sbn .sub { flex: 0 1000 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; }
+html .sbrow .sba { line-height: var(--row-lh); }
+@media (pointer: coarse) { html .sbrow input.sbck { width: 24px; height: 24px; } }
+
+/* fixes found in the screenshots */
+/* name and button start next to the checkbox (the old stacked layout centred them, which pushed a one-line row to the middle) */
+html .trow:not(.xadd) .nmc { flex: 1 1 auto; justify-content: flex-start; }
+/* phones: the button under the name stays inside the name column (it ran into the class time) */
+@media (max-width: 560px) {
+  html .trow:not(.xadd) .nmc .chipl { max-width: 100%; }
+  html .trow:not(.xadd) .nmc .chipl .btn.sm { font-size: 12px !important; padding: 0 6px !important; }
+}
+/* Attendance: "+ Add extra class" was squeezed to 40 px on wide screens and wrapped onto 3 clipped lines */
+@media (min-width: 721px) {
+  html #view .athd > .athp:has(.only-d) { width: auto; padding: 0 14px !important; white-space: nowrap; flex: none; }
+}
